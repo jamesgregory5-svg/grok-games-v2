@@ -261,7 +261,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.0.3";
+    const HUB_BUILD = "2.1.0";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -369,6 +369,14 @@
         accent: "linear-gradient(160deg, #1a1010 0%, #5a1212 48%, #0a0606 100%)"
       },
       {
+        id: "pong",
+        art: "v2/img/pong.jpg",
+        title: "Pong 1v1",
+        description: "Neon Pong: solo vs CPU or online 1v1. First to 7.",
+        href: "games/pong/index.html",
+        accent: "linear-gradient(160deg, #ff3fb4 0%, #6a1b9a 55%, #27e6ff 100%)"
+      },
+      {
         id: "mlb-gm",
         art: "v2/img/mlb.jpg",
         title: "MLB GM Mode",
@@ -407,7 +415,7 @@
 
     /* Tour Sim "Modern Clean" flag-in-cup mark (cream on deep green) */
     const TS_MARK = '<svg viewBox="10 0 70 108" xmlns="http://www.w3.org/2000/svg"><circle cx="36" cy="82" r="16" stroke="#F3F1EB" stroke-width="6" fill="none"/><circle cx="36" cy="82" r="7" fill="#0E3324"/><rect x="34" y="8" width="4" height="74" fill="#F3F1EB"/><circle cx="36" cy="8" r="2" fill="#F3F1EB"/><path d="M36 10L76 14.5L76 33.5L36 40Z" fill="#F3F1EB"/></svg>';
-    const MAIN = ["tour-sim", "city-sim", "casino", "mlb-gm"];
+    const MAIN = ["tour-sim", "city-sim", "casino", "pong"];
     const TOOLS = ["friends", "messages", "leaderboard", "pass"];
     const tilesEl = document.getElementById("tiles");
     const moreEl = document.getElementById("more");

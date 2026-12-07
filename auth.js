@@ -829,8 +829,10 @@
             "</div>" +
           "</div>";
       } else if (item.kind === "invite") {
-        var gameName = item.game === "tour-sim" ? "Tour Sim" : "City Sim";
-        var detail = item.game === "tour-sim"
+        var gameName = item.game === "tour-sim" ? "Tour Sim" : item.game === "pong" ? "Pong 1v1" : "City Sim";
+        var detail = item.game === "pong"
+          ? (item.fromName || "Someone") + " invited you to a Pong 1v1 match."
+          : item.game === "tour-sim"
           ? (item.fromName || "Someone") + " invited you to a Tour Sim room."
           : item.game === "city-ffa"
           ? (item.fromName || "Someone") + (item.kind === "tvt"
@@ -920,6 +922,13 @@
           try { window.__ggJoinCityFfa(item); return; } catch (e) {}
         }
         location.href = gamesPageUrl("city-sim", "ffa=" + encodeURIComponent(item.mid || ""));
+        return;
+      }
+      if (item.game === "pong") {
+        if (typeof window.__ggJoinPong === "function") {
+          try { window.__ggJoinPong(item); return; } catch (e) {}
+        }
+        location.href = gamesPageUrl("pong", "join=" + encodeURIComponent(item.mid || ""));
         return;
       }
       if (item.game === "tour-sim") {
@@ -1114,6 +1123,7 @@
     var stopCity = startInviteWatch("citysim/invites/", "city-sim", ["mid", "bestOf"]);
     var stopTour = startInviteWatch("toursim/invites/", "tour-sim", ["code"]);
     var stopFfa = startInviteWatch("citysim/ffaInv/", "city-ffa", ["mid", "kind"]);
+    var stopPong = startInviteWatch("pong/inv/", "pong", ["mid"]);
     var stopMsg = startMessageWatch();
     var stopSocial = startSocialWatch();
     startAnnounceWatch();
@@ -1125,6 +1135,7 @@
       try { stopCity(); } catch (e) {}
       try { stopTour(); } catch (e) {}
       try { stopFfa(); } catch (e) {}
+      try { stopPong(); } catch (e) {}
       try { stopMsg(); } catch (e) {}
       try { stopSocial(); } catch (e) {}
       if (presenceState.annOff) { try { presenceState.annOff(); } catch (e) {} presenceState.annOff = null; }

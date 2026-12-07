@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pong 1v1 · Grok Games</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  button { font: inherit; cursor: pointer; }
+  .app { width: min(980px, calc(100% - 24px)); margin: 12px auto; min-height: 0 !important; padding-bottom: 16px; }
+  .top { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; }
+  .top h1 { margin: 0; flex: 1; }
+  .rec { font-size: 13px; color: #8af3ff; letter-spacing: .08em; text-shadow: 0 0 8px rgba(39,230,255,.6); }
+  .hidden { display: none !important; }
+  .lobby { padding: 18px 18px 6px; display: grid; gap: 16px; grid-template-columns: 1fr 1fr; }
+  .box { border: 1.5px solid rgba(255,63,180,.7); border-radius: 14px; padding: 16px; background: rgba(8,2,18,.55); box-shadow: inset 0 0 16px rgba(255,63,180,.12); }
+  .box h2 { margin: 0 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .14em; }
+  .box p { margin: 0 0 12px; font-size: 13px; color: #c9a4dc; line-height: 1.45; }
+  .big { width: 100%; height: 48px; border-radius: 12px; border: 2px solid #ff3fb4; background: rgba(255,63,180,.2); color: #ffe3f6; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; box-shadow: 0 0 12px rgba(255,63,180,.55), inset 0 0 10px rgba(255,63,180,.25); transition: all .25s; }
+  .big:hover:not(:disabled) { border-color: #27e6ff; background: rgba(39,230,255,.2); color: #d4fbff; box-shadow: 0 0 14px rgba(39,230,255,.7), inset 0 0 10px rgba(39,230,255,.25); }
+  .big:disabled { opacity: .45; cursor: default; }
+  .big.alt { border-color: #27e6ff; background: rgba(39,230,255,.12); color: #d4fbff; box-shadow: 0 0 10px rgba(39,230,255,.5); }
+  .big.alt:hover:not(:disabled) { border-color: #ff3fb4; background: rgba(255,63,180,.22); color: #ffe3f6; box-shadow: 0 0 14px rgba(255,63,180,.7); }
+  .diff { display: flex; gap: 6px; margin: 0 0 10px; }
+  .diff button { flex: 1; height: 34px; border-radius: 17px; border: 1px solid rgba(39,230,255,.5); background: rgba(39,230,255,.06); color: #d4fbff; font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .diff button.on { background: rgba(255,63,180,.25); border-color: #ff3fb4; color: #fff; box-shadow: 0 0 10px rgba(255,63,180,.6); }
+  .plist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; max-height: 190px; overflow: auto; }
+  .plist li { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .plist li span.n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .plist li small { color: #c9a4dc; font-size: 11px; }
+  .plist .inv { height: 30px; padding: 0 12px; border-radius: 8px; border: 1px solid #ff3fb4; background: rgba(255,63,180,.18); color: #ffe3f6; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+  .plist .inv:hover { border-color: #27e6ff; background: rgba(39,230,255,.2); }
+  .msg { grid-column: 1 / -1; min-height: 22px; text-align: center; font-size: 14px; color: #8af3ff; letter-spacing: .04em; }
+  .msg.err { color: #ff8aa6; }
+  #game { padding: 8px 14px 0; text-align: center; }
+  .stage { position: relative; width: 100%; max-width: 940px; margin: 0 auto; aspect-ratio: 8 / 5; }
+  canvas { width: 100% !important; height: 100% !important; display: block; border-radius: 12px; touch-action: none; cursor: none; }
+  .ov { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; background: rgba(8,2,18,.6); border-radius: 12px; }
+  .ov h2 { margin: 0; font-size: clamp(22px, 4vw, 38px); text-transform: uppercase; letter-spacing: .1em; color: #ffd7f1; text-shadow: 0 0 14px #ff3fb4; }
+  .ov p { margin: 0; color: #d9c2e8; font-size: 15px; }
+  .ov .row2 { display: flex; gap: 10px; }
+  .ov .big { width: auto; min-width: 150px; padding: 0 20px; }
+  .hint { margin-top: 8px; font-size: 12px; color: #c9a4dc; }
+  @media (max-width: 760px) { .lobby { grid-template-columns: 1fr; } }
+</style>
+<link rel="stylesheet" href="../../v2/theme.css">
+<script src="../../v2/theme.js"></script>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="top"><a class="btn" href="../../index.html" aria-label="Back to Grok Games">&larr;</a><h1>Pong 1v1</h1><span class="rec" id="rec"></span></div>
+
+  <div class="lobby" id="lobby">
+    <div class="box">
+      <h2>Solo vs CPU</h2>
+      <p>No network needed. First to 7.</p>
+      <div class="diff" id="diff"><button type="button" data-d="0">Easy</button><button type="button" data-d="1" class="on">Normal</button><button type="button" data-d="2">Hard</button></div>
+      <button class="big alt" id="solo" type="button">Play Solo</button>
+    </div>
+    <div class="box">
+      <h2>Online 1v1</h2>
+      <p>Get matched with another player who is searching, or invite someone who is online.</p>
+      <button class="big" id="find" type="button">Find Match</button>
+    </div>
+    <div class="box" style="grid-column:1 / -1">
+      <h2>Invite an online player</h2>
+      <ul class="plist" id="plist"><li><small>Looking for players…</small></li></ul>
+    </div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div id="game" class="hidden">
+    <div class="stage" id="stage">
+      <canvas id="cv" width="800" height="500"></canvas>
+      <div class="ov hidden" id="ov"><h2 id="ovt"></h2><p id="ovp"></p><div class="row2"><button class="big" id="rematch" type="button">Rematch</button><button class="big alt" id="leave" type="button">Lobby</button></div></div>
+    </div>
+    <div class="hint">Move: mouse or touch, W / S, or arrow keys. First to 7 wins. <button class="btn" id="quit" type="button" style="height:28px;margin-left:8px">Leave match</button></div>
+  </div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var W = 800, H = 500, PW = 14, PH = 90, LX = 24, RX = W - 24 - PW, BR = 8, WIN = 7;
+  var $ = function (id) { return document.getElementById(id); };
+  var cv = $("cv"), ctx = cv.getContext("2d");
+  var ONLINE = false, db = null, me = null, myName = "Player", offset = 0;
+  var diff = 1;
+  var G = null;          // current match
+  var net = null;        // online session
+  var inp = { y: H / 2, up: false, down: false };
+  var fx = { shake: 0, flash: 0 };
+  var trail = [];
+  var actx = null;
+
+  function msg(t, err) { var m = $("msg"); m.textContent = t || ""; m.className = "msg" + (err ? " err" : ""); }
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function beep(f, d, type) {
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || "square"; o.frequency.value = f; g.gain.value = 0.05;
+      o.connect(g); g.connect(actx.destination); o.start();
+      g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + d); o.stop(actx.currentTime + d);
+    } catch (e) {}
+  }
+
+  /* ---------------- match state + host/solo simulation ---------------- */
+  function newMatch(mode, names) {
+    G = { mode: mode, names: names, x: W / 2, y: H / 2, vx: 0, vy: 0, py1: H / 2, py2: H / 2, s1: 0, s2: 0, ph: 1, cdEnd: performance.now() + 3200,
+      speed: 440, evt: 0, over: false, win: 0, recorded: false, started: false, cpuY: H / 2, cpuT: 0, cpuErr: 0, remY: H / 2, bx: W / 2, by: H / 2, bvx: 0, bvy: 0, brt: performance.now(), dx: W / 2, dy: H / 2, lastB: performance.now() };
+    trail = []; fx.shake = 0; fx.flash = 0;
+  }
+  function serve(dir) {
+    G.speed = 440; G.x = W / 2; G.y = H / 2;
+    var a = (Math.random() - 0.5) * 0.7;
+    G.vx = Math.cos(a) * G.speed * dir; G.vy = Math.sin(a) * G.speed;
+    G.ph = 2;
+  }
+  function paddleHit(py, dir) {
+    var off = clamp((G.y - py) / (PH / 2), -1, 1);
+    var ang = off * 0.96;
+    G.speed = Math.min(980, G.speed * 1.06);
+    G.vx = Math.cos(ang) * G.speed * dir; G.vy = Math.sin(ang) * G.speed;
+    G.evt++; beep(dir > 0 ? 440 : 330, 0.07); fx.shake = Math.max(fx.shake, 2);
+  }
+  function goal(left) {      // left=true: left player scored
+    if (left) G.s1++; else G.s2++;
+    G.evt++; fx.flash = 1; fx.shake = 9; beep(left ? 660 : 220, 0.25, "sawtooth");
+    G.vx = 0; G.vy = 0;
+    if (G.s1 >= WIN || G.s2 >= WIN) { G.ph = 3; G.over = true; G.win = G.s1 > G.s2 ? 1 : 2; G.x = W / 2; G.y = H / 2; return; }
+    G.ph = 1; G.cdEnd = performance.now() + 1400; G.next = left ? 1 : -1;   // serve toward the player who conceded
+    G.x = W / 2; G.y = H / 2;
+  }
+  function cpuStep(dt, now) {
+    var lvl = [{ sp: 300, err: 70, rx: 0.5 }, { sp: 400, err: 38, rx: 0.3 }, { sp: 520, err: 14, rx: 0.15 }][diff];
+    if (now > G.cpuT) { G.cpuT = now + 260 + Math.random() * 120; G.cpuErr = (Math.random() - 0.5) * 2 * lvl.err; }
+    var target = H / 2;
+    if (G.vx > 0 && G.x > W * lvl.rx) {
+      // predict where the ball will arrive, folding off the walls
+      var t = (RX - G.x) / G.vx, py = G.y + G.vy * t, span = H - 2 * BR;
+      py = ((py - BR) % (2 * span) + 2 * span) % (2 * span); if (py > span) py = 2 * span - py; target = py + BR;
+    }
+    target += G.cpuErr;
+    var d = clamp(target - G.py2, -lvl.sp * dt, lvl.sp * dt);
+    G.py2 = clamp(G.py2 + d, PH / 2, H - PH / 2);
+  }
+  function simStep(dt, now) {
+    // left paddle (me when solo/host)
+    if (inp.up) inp.y -= 560 * dt; if (inp.down) inp.y += 560 * dt;
+    inp.y = clamp(inp.y, PH / 2, H - PH / 2);
+    G.py1 = inp.y;
+    if (G.mode === "solo") cpuStep(dt, now);
+    else G.py2 = clamp(G.py2 + (G.remY - G.py2) * Math.min(1, dt * 22), PH / 2, H - PH / 2);
+    if (G.ph === 1 && now >= G.cdEnd) { G.started = true; serve(G.next || (Math.random() < 0.5 ? 1 : -1)); G.next = 0; }
+    if (G.ph !== 2) return;
+    G.x += G.vx * dt; G.y += G.vy * dt;
+    if (G.y < BR) { G.y = BR; G.vy = Math.abs(G.vy); G.evt++; beep(520, 0.03); }
+    if (G.y > H - BR) { G.y = H - BR; G.vy = -Math.abs(G.vy); G.evt++; beep(520, 0.03); }
+    if (G.vx < 0 && G.x - BR <= LX + PW && G.x + BR >= LX && Math.abs(G.y - G.py1) <= PH / 2 + BR) { G.x = LX + PW + BR; paddleHit(G.py1, 1); }
+    else if (G.vx > 0 && G.x + BR >= RX && G.x - BR <= RX + PW && Math.abs(G.y - G.py2) <= PH / 2 + BR) { G.x = RX - BR; paddleHit(G.py2, -1); }
+    if (G.x < -BR) goal(false); else if (G.x > W + BR) goal(true);
+  }
+
+  /* ---------------- guest: smooth the host's ball ---------------- */
+  function guestStep(dt, now) {
+    if (inp.up) inp.y -= 560 * dt; if (inp.down) inp.y += 560 * dt;
+    inp.y = clamp(inp.y, PH / 2, H - PH / 2);
+    G.py2 = inp.y;
+    G.py1 += (G.hostY - G.py1) * Math.min(1, dt * 22);
+    var tx = G.bx, ty = G.by;
+    if (G.ph === 2) {
+      var e = (now - G.brt) / 1000; if (e > 0.25) e = 0.25;
+      tx = G.bx + G.bvx * e; ty = G.by + G.bvy * e;
+      var span = H - 2 * BR; ty = ((ty - BR) % (2 * span) + 2 * span) % (2 * span); if (ty > span) ty = 2 * span - ty; ty += BR;
+    } else { tx = G.bx; ty = G.by; }
+    var k = Math.min(1, dt * 18);
+    if (Math.abs(tx - G.x) > 90 || Math.abs(ty - G.y) > 90 || G.ph !== 2) { G.x = tx; G.y = ty; } else { G.x += (tx - G.x) * k; G.y += (ty - G.y) * k; }
+  }
+
+  /* ---------------- drawing ---------------- */
+  function glowRect(x, y, w, h, color) {
+    ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 24; ctx.fillStyle = color;
+    ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, 7); else ctx.rect(x, y, w, h); ctx.fill();
+    ctx.shadowBlur = 8; ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.55; ctx.fillRect(x + w / 2 - 2, y + 6, 4, h - 12); ctx.restore();
+  }
+  function draw(now) {
+    ctx.save();
+    var sx = 0, sy = 0;
+    if (fx.shake > 0.1) { sx = (Math.random() - 0.5) * fx.shake * 2; sy = (Math.random() - 0.5) * fx.shake * 2; fx.shake *= 0.88; }
+    ctx.translate(sx, sy);
+    var bg = ctx.createLinearGradient(0, 0, 0, H); bg.addColorStop(0, "#1a0833"); bg.addColorStop(0.55, "#12051f"); bg.addColorStop(1, "#2a0a40");
+    ctx.fillStyle = bg; ctx.fillRect(-20, -20, W + 40, H + 40);
+    // neon grid floor
+    ctx.strokeStyle = "rgba(255,63,180,.12)"; ctx.lineWidth = 1;
+    for (var gx = 0; gx <= W; gx += 50) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke(); }
+    for (var gy = 0; gy <= H; gy += 50) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke(); }
+    // borders
+    ctx.save(); ctx.shadowColor = "#27e6ff"; ctx.shadowBlur = 14; ctx.strokeStyle = "#27e6ff"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, 1.5); ctx.lineTo(W, 1.5); ctx.moveTo(0, H - 1.5); ctx.lineTo(W, H - 1.5); ctx.stroke(); ctx.restore();
+    // center line
+    ctx.save(); ctx.setLineDash([14, 14]); ctx.strokeStyle = "rgba(255,200,240,.45)"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(W / 2, 8); ctx.lineTo(W / 2, H - 8); ctx.stroke(); ctx.restore();
+    if (G) {
+      // score + names
+      ctx.textAlign = "center"; ctx.font = "700 64px 'Avenir Next','Century Gothic',sans-serif";
+      ctx.save(); ctx.shadowBlur = 20; ctx.shadowColor = "#ff3fb4"; ctx.fillStyle = "#ffd3f0"; ctx.fillText(G.s1, W / 2 - 80, 78);
+      ctx.shadowColor = "#27e6ff"; ctx.fillStyle = "#d6fbff"; ctx.fillText(G.s2, W / 2 + 80, 78); ctx.restore();
+      ctx.font = "600 15px 'Avenir Next','Century Gothic',sans-serif"; ctx.fillStyle = "#ff9ad8"; ctx.textAlign = "left"; ctx.fillText(G.names[0], 20, 28);
+      ctx.fillStyle = "#8af3ff"; ctx.textAlign = "right"; ctx.fillText(G.names[1], W - 20, 28);
+      glowRect(LX, G.py1 - PH / 2, PW, PH, "#ff3fb4");
+      glowRect(RX, G.py2 - PH / 2, PW, PH, "#27e6ff");
+      // ball + trail
+      if (G.ph === 2 || G.ph === 1 || G.ph === 3) {
+        if (G.ph === 2) { trail.push({ x: G.x, y: G.y }); if (trail.length > 16) trail.shift(); } else trail.length = 0;
+        for (var i = 0; i < trail.length; i++) { var a = (i + 1) / trail.length; ctx.fillStyle = "rgba(138,243,255," + (a * 0.35) + ")"; ctx.beginPath(); ctx.arc(trail[i].x, trail[i].y, BR * a * 0.9, 0, 7); ctx.fill(); }
+        ctx.save(); ctx.shadowColor = "#8af3ff"; ctx.shadowBlur = 26; ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(G.x, G.y, BR, 0, 7); ctx.fill(); ctx.restore();
+      }
+      // countdown
+      if (G.ph === 1) {
+        var left = (G.mode === "guest") ? G.cdLeft - (now - G.brt) : G.cdEnd - now;
+        if (left > 0) { var n = Math.ceil(left / 1000); ctx.textAlign = "center"; ctx.font = "800 110px 'Avenir Next',sans-serif"; ctx.save(); ctx.shadowBlur = 30; ctx.shadowColor = "#ff3fb4"; ctx.fillStyle = "#fff"; ctx.globalAlpha = 0.9; ctx.fillText(G.started ? "" : n, W / 2, H / 2 + 38); ctx.restore(); }
+      }
+    }
+    if (fx.flash > 0.02) { ctx.fillStyle = "rgba(255,120,210," + (fx.flash * 0.35) + ")"; ctx.fillRect(-20, -20, W + 40, H + 40); fx.flash *= 0.9; }
+    ctx.restore();
+  }
+
+  /* ---------------- main loop ---------------- */
+  var last = performance.now(), bAcc = 0, pAcc = 0, prevTot = 0, running = false;
+  function frame(now) {
+    if (!running) return;
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (G) {
+      if (G.mode === "guest") guestStep(dt, now); else if (!G.over || G.ph !== 3) simStep(dt, now);
+      var tot = G.s1 + G.s2;
+      if (tot !== prevTot) { if (G.mode === "guest" && tot > prevTot) { fx.flash = 1; fx.shake = 9; beep(330, 0.25, "sawtooth"); } prevTot = tot; }
+      if (net) {
+        if (G.mode === "host") { bAcc += dt; if (bAcc >= 0.05) { bAcc = 0; sendBall(now); } }
+        if (G.mode === "guest") { pAcc += dt; if (pAcc >= 0.05) { pAcc = 0; net.seq++; net.gp.set(Math.round(G.py2) + "," + net.seq).catch(function () {}); } }
+        netWatchdog(now);
+      }
+      if (G.mode === "guest" && G.ph === 3 && !G.over) finish(G.s2 > G.s1 ? 2 : 1);
+      if (G.mode !== "guest" && G.over && !G.ended) finish(G.win);
+    }
+    draw(now);
+    requestAnimationFrame(frame);
+  }
+  function startLoop() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(frame); }
+
+  /* ---------------- match end ---------------- */
+  function finish(winner, forfeit) {
+    if (!G || G.ended) return;
+    G.ended = true; G.over = true; G.win = winner;
+    var meSide = G.mode === "guest" ? 2 : 1, won = winner === meSide;
+    if (G.mode === "solo") { $("ovt").textContent = won ? "You win!" : "CPU wins"; $("ovp").textContent = G.s1 + " – " + G.s2; }
+    else if (forfeit) { $("ovt").textContent = "You win by forfeit"; $("ovp").textContent = "Your opponent disconnected."; }
+    else { $("ovt").textContent = won ? "You win!" : (G.names[winner - 1] + " wins"); $("ovp").textContent = G.s1 + " – " + G.s2; }
+    $("rematch").classList.toggle("hidden", !!forfeit);
+    $("rematch").disabled = false; $("rematch").textContent = "Rematch";
+    $("ov").classList.remove("hidden");
+    if (G.mode !== "solo" && G.started && !G.recorded) { G.recorded = true; recordResult(won); }
+    if (forfeit) net && net.cleanup(true);
+    if (won) beep(880, 0.3, "triangle");
+  }
+  function recordResult(won) {
+    if (!db || !me) return;
+    try { db.ref("pong/stats/" + me).transaction(function (v) { v = v || { w: 0, l: 0 }; if (won) v.w = (v.w || 0) + 1; else v.l = (v.l || 0) + 1; return v; }); } catch (e) {}
+  }
+  function loadRecord() {
+    if (!db || !me) { $("rec").textContent = ""; return; }
+    db.ref("pong/stats/" + me).once("value").then(function (s) { var v = s.val() || { w: 0, l: 0 }; $("rec").textContent = "Record " + (v.w || 0) + "W – " + (v.l || 0) + "L"; }).catch(function () {});
+  }
+
+  /* ---------------- online ---------------- */
+  function rid() { var c = "abcdefghjkmnpqrstuvwxyz23456789", s = ""; for (var i = 0; i < 14; i++) s += c[Math.floor(Math.random() * c.length)]; return s; }
+  function sendBall(now) {
+    var cd = G.ph === 1 ? Math.max(0, G.cdEnd - now) : 0;
+    net.b.set([G.x, G.y, G.vx, G.vy, G.py1, G.s1, G.s2, G.ph, cd, ++net.seq, G.evt].map(function (n) { return Math.round(n * 10) / 10; }).join(",")).catch(function () {});
+  }
+  function onBall(snap) {
+    var s = snap.val(); if (typeof s !== "string" || !G || G.mode !== "guest") return;
+    var p = s.split(",").map(Number); if (p.length < 11) return;
+    var now = performance.now();
+    G.bx = p[0]; G.by = p[1]; G.bvx = p[2]; G.bvy = p[3]; G.hostY = p[4]; G.s1 = p[5]; G.s2 = p[6]; G.cdLeft = p[8]; G.brt = now; G.lastB = now;
+    var ph = p[7];
+    if (ph === 1 && G.ph !== 1) { G.started = G.started || (p[5] + p[6] > 0); }
+    if (ph === 2) G.started = true;
+    if (G.ph === 3 && ph !== 3) { $("ov").classList.add("hidden"); G.over = false; G.ended = false; G.recorded = false; }
+    G.ph = ph;
+    if (ph === 3) finish(G.s1 > G.s2 ? 1 : 2);
+  }
+  function netWatchdog(now) {
+    if (!net || G.ended || net.closing) return;
+    if (G.mode === "guest" && G.started && now - G.lastB > 7000) { finish(2, true); }
+    if (G.mode === "host" && G.started && now - net.lastGp > 7000) { finish(1, true); }
+  }
+  function openNet(mode, id, oppName, oppUid) {
+    var room = db.ref("pong/rooms/" + id);
+    net = { mode: mode, id: id, room: room, b: room.child("b"), gp: room.child("gp"), gr: room.child("gr"), seq: 0, lastGp: performance.now(), closing: false, offs: [], oppUid: oppUid };
+    try { room.onDisconnect().remove(); } catch (e) {}
+    net.listen = function (ref, ev, fn) { ref.on(ev, fn); net.offs.push(function () { ref.off(ev, fn); }); };
+    // opponent left / room deleted
+    net.listen(room.child("m"), "value", function (s) {
+      if (net && !net.closing && !s.exists() && net.opened) { if (G && !G.ended) { if (G.started) finish(mode === "host" ? 1 : 2, true); else { net.cleanup(true); toLobby("Your opponent left."); } } else if (G && G.ended) { $("rematch").disabled = true; $("rematch").textContent = "Opponent left"; } }
+      if (s.exists()) net.opened = true;
+    });
+    net.cleanup = function (keepUi) {
+      if (!net) return; var n = net; n.closing = true;
+      n.offs.forEach(function (f) { try { f(); } catch (e) {} });
+      try { n.room.onDisconnect().cancel(); } catch (e) {}
+      try { n.room.remove(); } catch (e) {}
+      if (n.invRef) { try { n.invRef.remove(); } catch (e) {} }
+      if (n.invTimer) clearTimeout(n.invTimer);
+      net = null;
+    };
+    return net;
+  }
+  function beginHost(id, oppUid, oppName) {
+    var n = openNet("host", id, oppName, oppUid);
+    var lastN = 0, guestWants = false;
+    msg("Waiting for " + oppName + "…");
+    n.listen(n.gr, "value", function (s) {
+      var v = s.val(); if (!v || !net) return;
+      if (!G) { clearTimeout(n.invTimer); showGame(); newMatch("host", [myName, oppName]); G.remY = H / 2; prevTot = 0; n.lastGp = performance.now(); if (n.invRef) { n.invRef.remove(); } startLoop(); }
+      else if (G.over && v.n > lastN) { guestWants = true; $("ovp").textContent = oppName + " wants a rematch"; maybeRematch(); }
+      lastN = v.n;
+    });
+    n.listen(n.gp, "value", function (s) { var v = s.val(); if (typeof v !== "string" || !G) return; var p = v.split(","); G.remY = clamp(+p[0], PH / 2, H - PH / 2); n.lastGp = performance.now(); });
+    n.hostWants = false;
+    n.maybeRematch = maybeRematch;
+    function maybeRematch() { if (G && G.over && n.hostWants && guestWants) { guestWants = false; n.hostWants = false; var names = G.names; newMatch("host", names); G.remY = G.py2; prevTot = 0; $("ov").classList.add("hidden"); net.lastGp = performance.now(); } }
+  }
+  function beginGuest(id) {
+    var room = db.ref("pong/rooms/" + id);
+    room.child("m").once("value").then(function (s) {
+      var m = s.val();
+      if (!m || m.g !== me) { msg("That game is no longer available.", true); return; }
+      var n = openNet("guest", id, m.hn, m.h);
+      n.opened = true; n.gn = 1;
+      showGame(); newMatch("guest", [m.hn, myName]); G.hostY = H / 2; prevTot = 0; startLoop();
+      n.listen(n.b, "value", onBall);
+      n.gr.set({ n: 1 }).catch(function () {});
+    }).catch(function () { msg("Could not join the game.", true); });
+  }
+  function rematch() {
+    if (!G) return;
+    if (G.mode === "solo") { var names = G.names; newMatch("solo", names); prevTot = 0; $("ov").classList.add("hidden"); return; }
+    if (G.mode === "host") { net.hostWants = true; $("rematch").disabled = true; $("rematch").textContent = "Waiting…"; net.maybeRematch(); }
+    else { net.gn++; net.gr.set({ n: net.gn }).catch(function () {}); $("rematch").disabled = true; $("rematch").textContent = "Waiting…"; }
+  }
+
+  /* matchmaking */
+  var mm = null;
+  function startSearch() {
+    if (!ONLINE) return;
+    stopSearch();
+    var q = db.ref("pong/queue/" + me), mine = db.ref("pong/mm/" + me), all = db.ref("pong/queue");
+    mm = { q: q, mine: mine, all: all, busy: false };
+    mine.remove().catch(function () {});
+    try { q.onDisconnect().remove(); } catch (e) {}
+    var beat = function () { q.set({ name: myName, at: firebase.database.ServerValue.TIMESTAMP }).catch(function () {}); };
+    beat(); mm.timer = setInterval(beat, 6000);
+    mm.onMm = function (s) { if (!mm || !s.exists()) return; var id = s.val(); stopSearch(); beginGuest(id); };
+    mm.onQ = function (s) {
+      if (!mm || mm.busy) return;
+      var v = s.val() || {}, now = Date.now() + offset;
+      var c = Object.keys(v).filter(function (u) { return u !== me && me < u && v[u] && now - v[u].at < 20000; }).sort(function (a, b) { return v[a].at - v[b].at; });
+      if (!c.length) return;
+      var other = c[0], on = v[other].name || "Player", id = rid();
+      mm.busy = true;
+      var room = db.ref("pong/rooms/" + id);
+      room.child("m").set({ h: me, hn: myName, g: other, gn: on })
+        .then(function () { return db.ref("pong/mm/" + other).set(id); })
+        .then(function () { stopSearch(); beginHost(id, other, on); })
+        .catch(function () { room.remove().catch(function () {}); if (mm) mm.busy = false; });
+    };
+    mine.on("value", mm.onMm); all.on("value", mm.onQ);
+    $("find").textContent = "Cancel search"; $("find").onclick = function () { stopSearch(); msg(""); };
+    msg("Searching for an opponent…");
+  }
+  function stopSearch() {
+    if (!mm) { $("find").textContent = "Find Match"; $("find").onclick = startSearch; return; }
+    clearInterval(mm.timer); try { mm.mine.off("value", mm.onMm); mm.all.off("value", mm.onQ); } catch (e) {}
+    try { mm.q.onDisconnect().cancel(); } catch (e) {} mm.q.remove().catch(function () {});
+    mm = null; $("find").textContent = "Find Match"; $("find").onclick = startSearch;
+  }
+  function invite(uid, name) {
+    if (!ONLINE || net) return;
+    stopSearch();
+    var id = rid(), room = db.ref("pong/rooms/" + id), inv = db.ref("pong/inv/" + uid + "/" + me);
+    msg("Inviting " + name + "…");
+    room.child("m").set({ h: me, hn: myName, g: uid, gn: name }).then(function () {
+      return inv.set({ from: me, fromName: myName, mid: id, at: firebase.database.ServerValue.TIMESTAMP, status: "pending" });
+    }).then(function () {
+      beginHost(id, uid, name);
+      net.invRef = inv; try { inv.onDisconnect().remove(); } catch (e) {}
+      net.listen(inv, "value", function (s) { var v = s.val(); if (v && v.status === "declined") { net.cleanup(); toLobby(name + " declined the invite."); } });
+      net.invTimer = setTimeout(function () { if (net && !G) { net.cleanup(); toLobby("No answer from " + name + "."); } }, 45000);
+      $("find").disabled = true; msg("Invite sent to " + name + ". Waiting for them to accept…");
+    }).catch(function () { room.remove().catch(function () {}); msg("Could not send the invite.", true); });
+  }
+  window.__ggJoinPong = function (item) { if (ONLINE && !G && !net) { stopSearch(); beginGuest(item.mid); } else if (item && item.mid) location.href = "index.html?join=" + encodeURIComponent(item.mid); };
+
+  /* ---------------- UI ---------------- */
+  function showGame() { $("lobby").classList.add("hidden"); $("game").classList.remove("hidden"); $("ov").classList.add("hidden"); msg(""); window.scrollTo(0, 0); }
+  function toLobby(text) {
+    running = false; G = null; if (net) net.cleanup();
+    $("game").classList.add("hidden"); $("lobby").classList.remove("hidden"); $("ov").classList.add("hidden"); $("find").disabled = !ONLINE;
+    stopSearch(); msg(text || ""); loadRecord();
+  }
+  function leave() { if (G && G.mode !== "solo" && net && !G.ended) { /* forfeit by leaving */ } toLobby(); }
+  var list = $("plist");
+  function renderPlayers(rows) {
+    if (!ONLINE) { list.innerHTML = '<li><small>Online play needs the live site.</small></li>'; return; }
+    rows = (rows || []).filter(function (u) { return !u.me; });
+    list.innerHTML = rows.length ? rows.map(function (u) {
+      return '<li><span class="n">' + esc(u.name) + '</span><small>' + esc(u.st === "game" ? "in a game" : u.st === "away" ? "away" : "online") + '</small><button class="inv" data-u="' + esc(u.uid) + '" data-n="' + esc(u.name) + '" type="button">Invite</button></li>';
+    }).join("") : '<li><small>Nobody else is online right now. Try Find Match.</small></li>';
+  }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  list.addEventListener("click", function (e) { var b = e.target.closest(".inv"); if (b) invite(b.getAttribute("data-u"), b.getAttribute("data-n")); });
+  $("diff").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; diff = +b.getAttribute("data-d"); [].forEach.call($("diff").children, function (x) { x.classList.toggle("on", x === b); }); });
+  $("solo").addEventListener("click", function () { showGame(); newMatch("solo", [myName, "CPU"]); prevTot = 0; net = null; startLoop(); });
+  $("rematch").addEventListener("click", rematch);
+  $("leave").addEventListener("click", leave);
+  $("quit").addEventListener("click", leave);
+  $("find").onclick = startSearch;
+
+  /* input */
+  function setY(clientY) { var r = cv.getBoundingClientRect(); inp.y = clamp((clientY - r.top) / r.height * H, PH / 2, H - PH / 2); }
+  cv.addEventListener("mousemove", function (e) { setY(e.clientY); });
+  cv.addEventListener("touchstart", function (e) { setY(e.touches[0].clientY); e.preventDefault(); }, { passive: false });
+  cv.addEventListener("touchmove", function (e) { setY(e.touches[0].clientY); e.preventDefault(); }, { passive: false });
+  window.addEventListener("keydown", function (e) {
+    var k = e.key; if (k === "w" || k === "W" || k === "ArrowUp") { inp.up = true; e.preventDefault(); } else if (k === "s" || k === "S" || k === "ArrowDown") { inp.down = true; e.preventDefault(); }
+  });
+  window.addEventListener("keyup", function (e) { var k = e.key; if (k === "w" || k === "W" || k === "ArrowUp") inp.up = false; else if (k === "s" || k === "S" || k === "ArrowDown") inp.down = false; });
+  window.addEventListener("pagehide", function () { if (net) { try { net.room.remove(); } catch (e) {} } if (mm) { try { mm.q.remove(); } catch (e) {} } });
+
+  /* boot */
+  draw(performance.now());
+  GrokAuth.whenReady().then(function () {
+    myName = (GrokAuth.currentUser && GrokAuth.currentUser()) || "Player";
+    me = GrokAuth.currentUid && GrokAuth.currentUid();
+    ONLINE = !!(GrokAuth.usesOnlineAccounts && GrokAuth.usesOnlineAccounts() && me && window.firebase && firebase.database);
+    if (ONLINE) {
+      db = firebase.database();
+      try { db.ref(".info/serverTimeOffset").on("value", function (s) { offset = Number(s.val()) || 0; }); } catch (e) {}
+      GrokAuth.watchOnline(renderPlayers);
+      loadRecord();
+      var j = new URLSearchParams(location.search).get("join");
+      if (j && /^[a-z0-9]{6,20}$/i.test(j)) beginGuest(j);
+    } else {
+      $("find").disabled = true; renderPlayers([]); msg("Online play needs the live site. Solo vs CPU works anywhere.");
+    }
+  });
+})();
+</script>
+</body>
+</html>

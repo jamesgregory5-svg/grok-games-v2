@@ -843,6 +843,97 @@
           }
         }
       }
+    },
+    "pong": {
+      "queue": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "!newData.exists() || (newData.hasChildren(['name','at']) && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('at').isNumber())",
+          "name": {
+            ".validate": true
+          },
+          "at": {
+            ".validate": true
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "mm": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && (auth.uid === $uid || !data.exists())",
+          ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 20)"
+        }
+      },
+      "stats": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "!newData.exists() || (newData.hasChildren(['w','l']) && newData.child('w').isNumber() && newData.child('l').isNumber())",
+          "w": {
+            ".validate": true
+          },
+          "l": {
+            ".validate": true
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "inv": {
+        "$to": {
+          ".read": "auth != null && auth.uid === $to",
+          "$from": {
+            ".read": "auth != null && (auth.uid === $from || auth.uid === $to)",
+            ".write": "auth != null && (auth.uid === $from || (auth.uid === $to && data.exists() && (!newData.exists() || (newData.child('from').val() === data.child('from').val() && newData.child('mid').val() === data.child('mid').val() && newData.child('fromName').val() === data.child('fromName').val() && newData.child('at').val() === data.child('at').val()))))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['from','fromName','mid','at','status']) && newData.child('from').val() === $from && $from !== $to && root.child('pong/rooms/' + newData.child('mid').val() + '/m/h').val() === $from && root.child('pong/rooms/' + newData.child('mid').val() + '/m/g').val() === $to)",
+            "from": {
+              ".validate": "newData.isString()"
+            },
+            "fromName": {
+              ".validate": "newData.isString() && newData.val().length <= 24"
+            },
+            "mid": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "status": {
+              ".validate": "newData.val() === 'pending' || newData.val() === 'accepted' || newData.val() === 'declined'"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "rooms": {
+        "$rid": {
+          ".read": "auth != null && (data.child('m/h').val() === auth.uid || data.child('m/g').val() === auth.uid)",
+          ".write": "auth != null && !newData.exists() && (data.child('m/h').val() === auth.uid || data.child('m/g').val() === auth.uid)",
+          "m": {
+            ".write": "auth != null && ((!data.exists() && newData.child('h').val() === auth.uid) || (data.exists() && data.child('h').val() === auth.uid))",
+            ".validate": "newData.hasChildren(['h','hn','g','gn']) && newData.child('hn').val().length <= 24 && newData.child('gn').val().length <= 24 && newData.child('g').val() !== newData.child('h').val()"
+          },
+          "b": {
+            ".write": "auth != null && root.child('pong/rooms/' + $rid + '/m/h').val() === auth.uid",
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "gp": {
+            ".write": "auth != null && root.child('pong/rooms/' + $rid + '/m/g').val() === auth.uid",
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "gr": {
+            ".write": "auth != null && root.child('pong/rooms/' + $rid + '/m/g').val() === auth.uid",
+            ".validate": "newData.hasChildren(['n']) && newData.child('n').isNumber()"
+          }
+        }
+      }
     }
   }
 }
