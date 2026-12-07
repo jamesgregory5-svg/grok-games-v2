@@ -8,6 +8,14 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.0.2 (City Sim v3.20.2)
+
+- City Sim: the empty grey pill above the duel score is gone (it only shows when it has text).
+- City Sim: no more floating buildings. Cedar Hills houses, trees and the outer-ring buildings now sit on the ground, and the plain yellow box houses are now proper brick/stucco buildings.
+- City Sim: removed stray clutter: the glowing teal boxes on the sidewalks, and the old shop/clinic/watch boards (two of them floated with no pole).
+- City Sim: when running, every gun is carried in one hand with a natural arm swing; the machine guns stay two-handed. Aiming or firing uses the normal pose. Works for all characters and online.
+- City Sim: the Volt Wedge is now brushed stainless steel with reflections that follow day, sunset and sunrise.
+
 ## V2.0.1
 
 - Members Online ignores stale sessions (heartbeat older than 2 minutes), dedupes by player, and cleans up when a page closes.

@@ -198,6 +198,7 @@
   #wbox button.wep.on{border-color:#ff7ab0;box-shadow:0 0 0 1px #ff7ab055;background:#2a1430}
   #obj{display:none;position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:5;color:#3fe0b0;font:13px/1.35 var(--font-body);text-align:center;text-shadow:0 1px 3px #000,0 0 12px #0008;max-width:min(560px,78vw);pointer-events:none;background:rgba(8,12,16,.55);border:1px solid rgba(63,224,176,.25);border-radius:12px;padding:10px 16px 8px}
   body.playing #obj, body.paused #obj{display:block}
+  body.playing #obj:not(:has(div:not(:empty), li)), body.paused #obj:not(:has(div:not(:empty), li)){display:none}
   #obj #objtitle{font-weight:700;color:#ffe08a;margin:0 0 2px;text-align:center;font-size:12px;letter-spacing:.04em;text-transform:uppercase;opacity:.9}
   #obj #objnow{margin:0;color:#f4fff8;font:800 22px/1.2 var(--font-body);text-align:center;text-shadow:0 1px 3px #000,0 0 16px #3fe0b055}
   #obj ol{display:none;margin:0;padding:0 0 0 18px}
@@ -27029,7 +27030,7 @@ void main() {
   function initPolish(a) {
     api = a;
     if (a.worldScene && !propsBuilt) {
-      addPropertyMarkers(a.worldScene);
+      // v2.0.2: the glowing teal "property" boxes were leftovers from the old deed system (unused) - not added anymore
       makeRain(a.worldScene);
       propsBuilt = true;
     }
@@ -28129,6 +28130,8 @@ void main() {
     }
   }
   function addWorldProps(scene2) {
+    // v2.0.2: the old shop/clinic/watch boards (two of them floating with no pole, no building behind) are gone
+    if (!window.__csOldSigns) return;
     const sign = new Mesh(new BoxGeometry(1.6, 0.7, 0.08), new MeshStandardMaterial({ color: 2759186, roughness: 0.7 }));
     sign.position.set(SHOP_POS.x, 2.4, SHOP_POS.z);
     scene2.add(sign);
@@ -32175,7 +32178,9 @@ void main() {
     const u = Math.max(0, (z - 200) / 180);
     const v = Math.max(0, (-x - 40) / 280);
     const w = Math.max(0, (x - 40) / 220);
-    return 0.2 + 6.2 * Math.min(1, u * 0.75 + v * 0.55 + w * 0.4);
+    // v2.0.2: the visible Cedar Hills lawn is flat (top at y 0.14). The old hill curve put houses,
+    // trees and ring buildings up to 6 m in the air above it, so the hill is now flat too.
+    return 0.14 + 0 * (u + v + w);
   }
   function inElmPond(x, z) {
     return Math.hypot(x + 268, z + 20) < 18 || Math.hypot(x + 340, z + 280) < 14;
@@ -34246,6 +34251,18 @@ void main() {
       n++;
     }
   }
+  function cedarHouse(target, x, y, z, w, d, i) {
+    const grp = new Group();
+    grp.position.set(x, y, z);
+    grp.rotation.y = (i % 4) * Math.PI / 2;
+    markOuter(grp);
+    target.add(grp);
+    const rb = makeBuilding2(w, d, 6.4, bld2Style("cedar", i, false), i);
+    grp.add(rb.group);
+    grp.updateMatrixWorld(true);
+    addColliderFromObject(rb.body, 0.2, "house");
+    try { mergeMeshesIn(rb.group, 2); } catch (e) {}
+  }
   function addCedarHills(target) {
     const lawn = new MeshStandardMaterial({ color: 4876856, roughness: 1 });
     const houseMat = new MeshStandardMaterial({ color: 9346614, roughness: 0.85 });
@@ -34288,26 +34305,8 @@ void main() {
       if (onBeltway(x, z) || onRamp(x, z)) continue;
       const y = cedarHillHeight(x, z);
       const w = 7.4 + i % 3 * 0.8, d = 6.6 + i % 2 * 0.7, h = 4.2 + i % 4 * 0.45;
-      const body = new Mesh(new BoxGeometry(w, h, d), houseMat);
-      body.position.set(x, y + h / 2, z);
-      body.castShadow = true;
-      body.receiveShadow = true;
-      body.frustumCulled = true;
-      markOuter(body);
-      target.add(body);
-      addColliderFromObject(body, 0.2, "house");
-      const roof = new Mesh(new BoxGeometry(w + 0.6, 1.1, d + 0.6), roofMat);
-      roof.position.set(x, y + h + 0.4, z);
-      roof.rotation.y = (i % 2) * 0.3;
-      roof.castShadow = true;
-      roof.frustumCulled = true;
-      markOuter(roof);
-      target.add(roof);
-      const porch = new Mesh(new BoxGeometry(w * 0.45, 0.4, 1.6), trimMat);
-      porch.position.set(x, y + 0.25, z + d / 2 + 0.4);
-      porch.frustumCulled = true;
-      markOuter(porch);
-      target.add(porch);
+      // v2.0.2: plain yellow box + slab roof replaced with the same realistic facade build as the city
+      cedarHouse(target, x, y, z, w, d, i);
       i++;
     }
   }
@@ -35846,7 +35845,9 @@ void main() {
     const g = new Group();
     g.name = "csWedge";
     const env = wedgeEnvTex(), brush = wedgeBrushTex();
-    const steel = new MeshStandardMaterial({ side: DoubleSide, name: "wedgeSteel", color: 13225168, metalness: 0.9, roughness: 0.35, roughnessMap: brush, envMap: env, envMapIntensity: 1.25, flatShading: true });
+    // v2.0.2: brushed stainless - silver-grey base, full metalness, moderate roughness, and its own reflection map
+    // that follows the sky (day / sunset / sunrise) so it reads as metal instead of flat white
+    const steel = new MeshStandardMaterial({ side: DoubleSide, name: "wedgeSteel", color: 0xc0c4c9, metalness: 1.0, roughness: 0.32, roughnessMap: brush, envMap: steelEnvTex(12965088), envMapIntensity: 1.15, flatShading: true });
     const glass = new MeshStandardMaterial({ side: DoubleSide, name: "wedgeGlass", color: 263172, metalness: 0.3, roughness: 0.12, envMap: env, envMapIntensity: 0.45, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     const trim = new MeshStandardMaterial({ side: DoubleSide, name: "wedgeTrim", color: 1381653, metalness: 0.05, roughness: 0.8, flatShading: true });
     const seam = new MeshBasicMaterial({ color: 5592405, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
@@ -35992,7 +35993,47 @@ void main() {
     g.userData.wheelBase = [WZ, -WZ].flatMap((z) => [-1, 1].map((s) => ({ x: s * WX, z, r: WR })));
     g.userData.proc = false;
     g.traverse((o) => { if (o.isMesh && o.material !== glowW && o.material !== glowR) { o.castShadow = true; o.receiveShadow = true; } });
+    let envHex = 12965088, envAt = 0;
+    const retint = (r, sc) => {
+      const t = performance.now();
+      if (t - envAt < 1500 || !sc || !sc.fog) return;
+      envAt = t;
+      const h = sc.fog.color.getHex();
+      const d = Math.abs((h >> 16) - (envHex >> 16)) + Math.abs((h >> 8 & 255) - (envHex >> 8 & 255)) + Math.abs((h & 255) - (envHex & 255));
+      if (d < 18) return;
+      envHex = h;
+      const old = steel.envMap;
+      steel.envMap = steelEnvTex(h);
+      if (old && old !== steel.envMap) old.dispose();
+    };
+    let hooked = 0;
+    g.traverse((o) => { if (!hooked && o.isMesh && o.material === steel) { hooked = 1; o.onBeforeRender = retint; } });
     return g;
+  }
+  function steelEnvTex(fogHex) {
+    // equirect reflection map: tinted sky over a bright horizon (fog colour), dark street below, a few building bands
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 128;
+    const x = c.getContext("2d");
+    const fr = fogHex >> 16 & 255, fg = fogHex >> 8 & 255, fb = fogHex & 255;
+    const mix = (a, b, k) => Math.round(a + (b - a) * k);
+    const rgb = (r, g2, b) => "rgb(" + r + "," + g2 + "," + b + ")";
+    const gr = x.createLinearGradient(0, 0, 0, 128);
+    gr.addColorStop(0, rgb(mix(fr, 70, 0.55), mix(fg, 105, 0.55), mix(fb, 150, 0.55)));
+    gr.addColorStop(0.42, rgb(fr, fg, fb));
+    gr.addColorStop(0.5, rgb(mix(fr, 255, 0.6), mix(fg, 255, 0.6), mix(fb, 255, 0.6)));
+    gr.addColorStop(0.52, rgb(mix(fr, 60, 0.7), mix(fg, 60, 0.7), mix(fb, 58, 0.7)));
+    gr.addColorStop(0.8, "rgb(52,51,48)");
+    gr.addColorStop(1, "rgb(34,34,32)");
+    x.fillStyle = gr; x.fillRect(0, 0, 256, 128);
+    x.fillStyle = rgb(mix(fr, 40, 0.65), mix(fg, 42, 0.65), mix(fb, 46, 0.65));
+    for (let i = 0; i < 12; i++) x.fillRect(i * 22 + (i % 3) * 3, 40 - (i % 4) * 5, 10 + (i % 3) * 5, 24 + (i % 4) * 5);
+    x.fillStyle = rgb(mix(fr, 255, 0.85), mix(fg, 250, 0.85), mix(fb, 240, 0.85));
+    x.fillRect(150, 26, 18, 9);
+    const t = new CanvasTexture(c);
+    t.mapping = EquirectangularReflectionMapping;
+    t.colorSpace = SRGBColorSpace;
+    return t;
   }
   function makeCivilianBike(colorHex) {
     const g = new Group();
@@ -36950,7 +36991,7 @@ void main() {
       const cols = palettes[d] || palettes.mid;
       const hex = cols[n % cols.length];
       const w = 8.5 + n % 4 * 1.1, depth = 7.6 + n % 3 * 1.0, h = (d === "oak" || d === "cedar" ? 5.5 : d === "iron" || d === "pier" ? 7.2 : 8.4) + n % 5 * 0.7;
-      const y = (d === "cedar" || d === "oak") ? cedarHillHeight(x, z) : 0;
+      const y = groundAt(x, z) > 0.13 ? groundAt(x, z) : 0;
       const grp = new Group();
       grp.position.set(x, y, z);
       markOuter(grp);
@@ -37016,19 +37057,9 @@ void main() {
       const [x, z] = extra[i];
       if (onBeltway(x, z) || onRamp(x, z) || onRoadX(x) != null || onRoadZ(z) != null) continue;
       if (distToRoadX(x) < 12 || distToRoadZ(z) < 12) continue;
-      const y = cedarHillHeight(x, z);
+      const y = groundAt(x, z) > 0.13 ? groundAt(x, z) : 0;
       const w = 7.2 + i % 3 * 0.8, d = 6.5 + i % 2 * 0.7, h = 4.1 + i % 4 * 0.4;
-      const body = new Mesh(new BoxGeometry(w, h, d), houseMat);
-      body.position.set(x, y + h / 2, z);
-      body.castShadow = true;
-      markOuter(body);
-      target.add(body);
-      addColliderFromObject(body, 0.2, "house");
-      const roof = new Mesh(new BoxGeometry(w + 0.6, 1.1, d + 0.6), roofMat);
-      roof.position.set(x, y + h + 0.4, z);
-      roof.castShadow = true;
-      markOuter(roof);
-      target.add(roof);
+      cedarHouse(target, x, y, z, w, d, i + 40);
     }
     // Elm / South Lawn expansion
     for (let z = -360; z < -190; ) {
@@ -42439,13 +42470,19 @@ void main() {
       if (p) p._aimUp = wantAim;
       const hot = wantAim || aimK > 0.35;
       const moving = spd > 0.3, running = spd > 2.7;
+      // v2.0.2: running (not aiming/firing) = one-handed carry with a natural arm swing; machine guns stay two-handed
+      const mgNow = !!(p && /^(mill|pier)$/.test(p.weaponId || ""));
+      const oneHand = set !== "u" && running && !hot && !mgNow && !car && !dying;
+      rec._oneHand = oneHand;
       let lc, lsp;
       if (!moving) { lc = set === "p" ? "pidle" : set === "r" ? "ridle" : "idle"; lsp = 1; }
       else if (!running) { lc = set === "u" ? "walk" : "pwalk"; lsp = Math.max(0.5, Math.min(1.8, spd / (set === "u" ? 1.9 : 2.7))) * fwdSign; }
+      else if (oneHand) { lc = "run"; lsp = Math.max(0.7, Math.min(2, spd / 5.2)) * fwdSign; }
       else { lc = set === "p" ? "prun" : set === "r" ? "rrun" : "run"; lsp = Math.max(0.6, Math.min(2, spd / (set === "p" ? 3.3 : set === "r" ? 3.43 : 6.05))) * fwdSign; }
       const le = play(LB, lc, lsp);
       let uc = lc, usp = lsp, uat = null;
-      if (set === "p") {
+      if (oneHand) { /* upper body follows the plain run clip: arms swing, gun in the gun hand */ }
+      else if (set === "p") {
         if (hot) { uc = "pshoot"; usp = 0; uat = 1.0; }
         else if (!running) { uc = "pidle"; usp = 1; }
       } else if (set === "r") {
@@ -42547,7 +42584,13 @@ void main() {
           const fx = Math.sin(ry), fz = Math.cos(ry);
           const side = SD === "Right" ? -1 : 1;
           const sx = -Math.cos(ry) * side * -1, sz = Math.sin(ry) * side * -1;
-          if (set === "p") {
+          if (oneHand) {
+            // gun arm drawn partly down toward the hip so it still swings with the run, a little out from the leg
+            mxPos(RA, _mxA); mxPos(RF || RH, _mxB); _mxC.subVectors(_mxB, _mxA).normalize();
+            _mxD.set(fx * 0.05 + sx * 0.22, -1, fz * 0.05 + sz * 0.22).normalize();
+            mxTurn(RA, _mxC, _mxD, (set === "p" ? 0.35 : 0.5) * lowW);
+            if (RF) { mxPos(RF, _mxA); mxPos(RH, _mxB); _mxC.subVectors(_mxB, _mxA).normalize(); _mxD.set(fx * 0.3 + sx * 0.1, -0.95, fz * 0.3 + sz * 0.1).normalize(); mxTurn(RF, _mxC, _mxD, 0.45 * lowW); }
+          } else if (set === "p") {
             // upper arm straight down a touch out, forearm angled forward: pistol by the thigh, muzzle down
             mxPos(RA, _mxA); mxPos(RF || RH, _mxB); _mxC.subVectors(_mxB, _mxA).normalize();
             _mxD.set(fx * 0.12 + sx * 0.14, -1, fz * 0.12 + sz * 0.14).normalize();
@@ -42637,6 +42680,7 @@ void main() {
             else {
               X = _mxD.copy(fing);
               if (aimW > 0.02) X.lerp(_mxB.subVectors(T, palm).normalize(), Math.min(1, aimW * 1.2)).normalize();
+              else if (oneHand && lowW > 0.02) { const ry = root.rotation.y; X.lerp(_mxB.set(Math.sin(ry) * (set === "p" ? 0.55 : 0.35), -0.85, Math.cos(ry) * (set === "p" ? 0.55 : 0.35)), 0.75 * lowW).normalize(); }
               else if (set === "r" && lowW > 0.02) { const ry = root.rotation.y; X.lerp(_mxB.set(Math.sin(ry) * 0.8, -0.6, Math.cos(ry) * 0.8), 0.6 * lowW).normalize(); }
             }
             const Y = _mxB.copy(_mxUp).addScaledVector(X, -X.dot(_mxUp));
@@ -45028,6 +45072,9 @@ void main() {
       }
       window.__csQA = {
       look: () => look,
+      scene: () => api2 && api2.worldScene, V3: Vector3, M4: Matrix4,
+      equipAny: (id) => { const p = player; if (!p) return false; p.loadout = p.loadout || {}; p.loadout[id] = { own: true, mag: 99, reserve: 99 }; p._duelW = id; p.weaponId = id; bindGunMesh(p, id); if (p.gunMesh) p.gunMesh.visible = true; return p.weaponId; },
+      oneHand: () => !!(player && player.toon && player.toon._oneHand),
       wallRay: (ox, oy, oz, dx, dy, dz, far) => { const L = Math.hypot(dx, dy, dz) || 1; const r = worldRayBlock({ x: ox, y: oy, z: oz }, { x: dx / L, y: dy / L, z: dz / L }, far || 100, 0); return r ? { dist: r.dist, src: r.source } : null; },
       wallBetween: (...a) => wallBetween(...a),
       todPick: (n) => duelRoundTod(n),
