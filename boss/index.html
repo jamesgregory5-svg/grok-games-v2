@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    (function () {
+      if (!/github\.io$/.test(location.hostname)) return;
+      var rest = location.pathname.replace(/^\/grok-games-v2\/?/, "").replace(/^\/grok-boss-v2\/?/, "");
+      if (!/^boss(\/|$)/.test(rest)) rest = "boss/" + rest.replace(/^\//, "");
+      location.replace("https://grok-games-v2.web.app/" + rest + location.search + location.hash);
+    })();
+  </script>
+  <script src="/auth.js?v=2.0.2"></script>
+  <meta charset="utf-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grok Boss v2</title>
+  <script>
+    (function () {
+      var p = location.pathname;
+      var base = "/boss/";
+      if (p.indexOf("/grok-games-v2/") === 0) base = "/grok-games-v2/boss/";
+      var el = document.createElement("base");
+      el.href = base;
+      document.head.insertBefore(el, document.head.firstChild);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+      --pink: #ff3ec8;
+      --pink-hot: #ff2bd6;
+      --pink-soft: rgba(255, 62, 200, 0.22);
+      --cyan: #00e8ff;
+      --cyan-soft: rgba(0, 232, 255, 0.22);
+      --text: #f6f3ff;
+      --muted: #b9a8d6;
+      --panel: rgba(12, 6, 28, 0.86);
+      --panel-2: rgba(18, 8, 40, 0.94);
+      --line: rgba(255, 62, 200, 0.4);
+      --ok: #5cffb0;
+      --warn: #ffd36a;
+      --err: #ff6b8a;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #0a0518;
+      color: var(--text);
+      min-height: 100vh;
+    }
+    .night-bg {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 18%, rgba(255, 80, 180, 0.18), transparent 60%),
+        linear-gradient(180deg, #09041a 0%, #1a0840 28%, #4a146e 52%, #c43b7a 72%, #2a0c48 86%, #0a0518 100%);
+    }
+    .night-bg .stars {
+      position: absolute; inset: 0;
+      background-image:
+        radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,.85), transparent),
+        radial-gradient(1px 1px at 28% 8%, rgba(255,255,255,.7), transparent),
+        radial-gradient(1.5px 1.5px at 63% 14%, rgba(255,255,255,.9), transparent),
+        radial-gradient(1px 1px at 81% 10%, rgba(255,255,255,.6), transparent),
+        radial-gradient(1px 1px at 91% 22%, rgba(255,255,255,.75), transparent),
+        radial-gradient(1px 1px at 44% 6%, rgba(255,255,255,.55), transparent),
+        radial-gradient(1.5px 1.5px at 6% 30%, rgba(180,255,255,.7), transparent);
+    }
+    .night-bg svg.horizon { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: min(42vh, 420px); display: block; }
+    .night-bg .vignette {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(5,0,16,.25) 0%, transparent 30%, transparent 70%, rgba(5,0,16,.55) 100%),
+                  radial-gradient(ellipse at center, transparent 40%, rgba(5,0,16,.45) 100%);
+    }
+    .wrap { position: relative; z-index: 1; width: min(1120px, calc(100% - 40px)); margin: 0 auto; padding: 28px 0 90px; }
+    header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .emblem { width: 56px; height: 56px; flex: 0 0 56px; filter: drop-shadow(0 0 8px rgba(0,232,255,.7)); }
+    .wordmark { display: flex; flex-direction: column; line-height: 0.9; }
+    .wordmark .grok, .wordmark .boss {
+      font-family: Audiowide, Inter, sans-serif;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .wordmark .grok {
+      font-size: 28px;
+      background: linear-gradient(180deg, #fff 0%, #ff9ae8 45%, #ff3ec8 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 10px rgba(255, 46, 200, 0.8));
+    }
+    .wordmark .boss {
+      font-size: 22px;
+      background: linear-gradient(180deg, #fff 0%, #7af4ff 45%, #00e8ff 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 10px rgba(0, 232, 255, 0.75));
+    }
+    .sub { color: var(--muted); font-size: 13px; margin-top: 8px; letter-spacing: 0.02em; }
+    button, input, select, textarea { font: inherit; color: var(--text); }
+    .card, #panel .toolbar, .user, .online-row, #rep-list .row, .auth, .denied {
+      background: linear-gradient(180deg, rgba(28, 12, 52, 0.92), rgba(12, 6, 28, 0.94));
+      border: 1px solid var(--line);
+      box-shadow: 0 0 0 1px rgba(0, 232, 255, 0.12), 0 0 24px rgba(255, 62, 200, 0.12), inset 0 1px 0 rgba(255,255,255,0.08);
+      border-radius: 16px;
+    }
+    .card { padding: 22px 24px; }
+    .auth h2, .denied h2 { margin: 0 0 8px; font-size: 22px; letter-spacing: -0.03em; }
+    .lead { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+    form { display: flex; flex-direction: column; gap: 12px; max-width: 360px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: #ead9ff; }
+    input, select, textarea {
+      height: 42px; padding: 0 12px;
+      border: 1px solid rgba(0, 232, 255, 0.28);
+      border-radius: 10px;
+      background: rgba(8, 4, 20, 0.85);
+      color: var(--text);
+    }
+    textarea { height: auto; padding: 10px 12px; resize: vertical; }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px var(--cyan-soft), 0 0 16px rgba(0, 232, 255, 0.25);
+    }
+    .error { min-height: 18px; margin: 0; color: var(--err); font-size: 13px; font-weight: 500; }
+    .btn, #ann-post, #save {
+      height: 42px; padding: 0 18px; border: 0; border-radius: 10px;
+      background: linear-gradient(180deg, #ff6de0, var(--pink-hot));
+      color: #fff; font-size: 13px; font-weight: 700; letter-spacing: 0.04em;
+      cursor: pointer;
+      box-shadow: 0 0 16px rgba(255, 46, 200, 0.45);
+      text-transform: uppercase;
+    }
+    a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+    .btn:hover, #ann-post:hover, #save:hover { filter: brightness(1.08); }
+    .btn[disabled], #ann-post[disabled], #save[disabled] { opacity: 0.6; cursor: default; }
+    .ghost, #rep-filter {
+      height: 34px; padding: 0 12px;
+      background: rgba(8, 4, 20, 0.7);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 232, 255, 0.45);
+      border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+      box-shadow: 0 0 10px rgba(0, 232, 255, 0.12);
+    }
+    .ghost:hover, #rep-filter:hover { background: rgba(0, 232, 255, 0.12); }
+    .denied { padding: 24px; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding: 12px 16px; }
+    .count { color: var(--muted); font-size: 13px; }
+    .user { margin: 0 0 10px; overflow: hidden; }
+    .user > button.row {
+      width: 100%; text-align: left; border: 0; background: transparent; padding: 14px 16px; cursor: pointer;
+      display: grid; grid-template-columns: 1fr auto; gap: 8px 16px; color: var(--text);
+    }
+    .user > button.row:hover { background: rgba(255, 62, 200, 0.08); }
+    .name { font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+    .meta { font-size: 13px; color: var(--muted); }
+    .last { font-size: 13px; font-weight: 600; color: var(--text); text-align: right; }
+    .last span { display: block; color: var(--muted); font-weight: 500; font-size: 12px; }
+    .detail { display: none; border-top: 1px solid rgba(255, 62, 200, 0.2); padding: 8px 8px 12px; background: rgba(8, 4, 20, 0.45); }
+    .user.open .detail { display: block; }
+    .event {
+      display: grid; grid-template-columns: 108px 88px 1fr; gap: 8px; padding: 8px 8px;
+      border-bottom: 1px solid rgba(255,255,255,0.06); font-size: 13px;
+    }
+    .event:last-child { border-bottom: 0; }
+    .when { color: var(--muted); }
+    .kind {
+      font-weight: 700; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase;
+      color: #ddd; align-self: start; padding-top: 2px;
+    }
+    .kind.game { color: var(--ok); }
+    .kind.search { color: var(--cyan); }
+    .kind.paste { color: #ffb07a; }
+    .what { color: var(--text); word-break: break-word; }
+    .empty { color: var(--muted); padding: 12px; font-size: 13px; }
+    .actions { display: flex; gap: 8px; padding: 0 16px 12px; }
+    .danger { background: rgba(255, 50, 90, 0.15); color: #ff8aa0; border-color: rgba(255, 80, 110, 0.55); box-shadow: none; }
+    .danger:hover { background: rgba(255, 50, 90, 0.28); }
+    .badge {
+      display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+      background: rgba(255, 50, 90, 0.2); color: #ff8aa0; border: 1px solid rgba(255, 80, 110, 0.5);
+      font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .hidden { display: none !important; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .tab {
+      height: 36px; padding: 0 16px;
+      border: 1px solid rgba(0, 232, 255, 0.35);
+      border-radius: 999px;
+      background: rgba(8, 4, 20, 0.7);
+      font-size: 13px; font-weight: 600; cursor: pointer; color: #d8f9ff;
+    }
+    .tab.on {
+      background: linear-gradient(180deg, #ff6de0, var(--pink-hot));
+      color: #fff; border-color: var(--pink);
+      box-shadow: 0 0 16px rgba(255, 46, 200, 0.45);
+    }
+    .chatlog { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .bub {
+      max-width: 80%; padding: 7px 11px; border-radius: 14px; font-size: 14px; line-height: 1.4;
+      white-space: pre-wrap; overflow-wrap: anywhere;
+      background: rgba(8, 4, 20, 0.8); border: 1px solid rgba(0, 232, 255, 0.28); color: var(--text);
+    }
+    .bub.r {
+      align-self: flex-end;
+      background: linear-gradient(180deg, rgba(255, 62, 200, 0.35), rgba(255, 43, 214, 0.22));
+      color: #fff; border-color: var(--pink);
+    }
+    .bub small { display: block; font-size: 11px; opacity: .75; margin-bottom: 2px; font-weight: 600; }
+    .more { align-self: center; margin: 4px 0; }
+    .readonly { font-size: 12px; color: var(--muted); padding: 2px 4px 6px; }
+    .dot {
+      display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+      background: var(--ok); margin-right: 8px; vertical-align: middle;
+      box-shadow: 0 0 8px var(--ok);
+    }
+    .online-row {
+      margin: 0 0 10px;
+      padding: 14px 16px; display: grid; grid-template-columns: 1fr auto auto; gap: 8px 12px; align-items: center;
+    }
+    .online-row .page { font-size: 13px; color: var(--muted); }
+    .online-row .ago { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; }
+    .online-row .stale { color: var(--warn); }
+    .alert-form { grid-column: 1 / -1; display: none; gap: 8px; }
+    .online-row.compose .alert-form { display: flex; flex-direction: column; }
+    .alert-form textarea {
+      width: 100%; min-height: 72px; padding: 10px 12px;
+      border: 1px solid rgba(0, 232, 255, 0.28); border-radius: 8px;
+      resize: vertical; font: inherit; background: rgba(8, 4, 20, 0.85); color: var(--text);
+    }
+    .alert-form textarea:focus { outline: none; border-color: var(--cyan); }
+    .alert-form .rowbtns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .okmsg { font-size: 13px; color: var(--ok); font-weight: 600; }
+    .errormsg { font-size: 13px; color: var(--err); font-weight: 600; }
+    #ann-form { display: grid; gap: 10px; max-width: 640px; }
+    #ann-form textarea {
+      width: 100%; padding: 10px; border-radius: 10px;
+      border: 1px solid rgba(0, 232, 255, 0.28); font: inherit;
+      background: rgba(8, 4, 20, 0.85); color: var(--text);
+    }
+    #ann-form > div { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    #rep-list .row {
+      display: block; cursor: default; padding: 12px 14px; margin-bottom: 8px; color: var(--text);
+    }
+    #rep-list .row b { color: #fff; }
+    #panel { }
+  </style>
+</head>
+<body>
+  <div class="night-bg" aria-hidden="true">
+    <div class="stars"></div>
+    <svg class="horizon" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice">
+      <!-- skyline -->
+      <g fill="#0b041c">
+        <rect x="0" y="300" width="1440" height="120"/>
+        <rect x="40" y="240" width="36" height="80"/>
+        <rect x="86" y="200" width="48" height="120"/>
+        <rect x="140" y="250" width="28" height="70"/>
+        <rect x="200" y="180" width="22" height="140"/>
+        <rect x="230" y="150" width="40" height="170"/>
+        <rect x="278" y="210" width="34" height="110"/>
+        <rect x="360" y="190" width="70" height="130"/>
+        <rect x="440" y="230" width="30" height="90"/>
+        <rect x="520" y="160" width="26" height="160"/>
+        <rect x="554" y="120" width="44" height="200"/>
+        <rect x="606" y="200" width="50" height="120"/>
+        <rect x="700" y="170" width="36" height="150"/>
+        <rect x="746" y="140" width="58" height="180"/>
+        <rect x="812" y="210" width="28" height="110"/>
+        <rect x="880" y="155" width="42" height="165"/>
+        <rect x="930" y="200" width="64" height="120"/>
+        <rect x="1010" y="130" width="30" height="190"/>
+        <rect x="1050" y="100" width="48" height="220"/>
+        <rect x="1106" y="180" width="36" height="140"/>
+        <rect x="1180" y="160" width="54" height="160"/>
+        <rect x="1244" y="210" width="40" height="110"/>
+        <rect x="1340" y="175" width="44" height="145"/>
+        <!-- pointed tower -->
+        <polygon points="1050,100 1074,48 1098,100"/>
+        <polygon points="554,120 576,70 598,120"/>
+      </g>
+      <!-- neon windows -->
+      <g>
+        <g fill="#00e8ff" opacity="0.7">
+          <rect x="242" y="170" width="4" height="6"/><rect x="252" y="170" width="4" height="6"/>
+          <rect x="242" y="184" width="4" height="6"/><rect x="252" y="184" width="4" height="6"/>
+          <rect x="564" y="140" width="4" height="6"/><rect x="574" y="140" width="4" height="6"/>
+          <rect x="564" y="154" width="4" height="6"/><rect x="574" y="154" width="4" height="6"/>
+          <rect x="756" y="160" width="4" height="6"/><rect x="768" y="160" width="4" height="6"/>
+          <rect x="1060" y="120" width="4" height="6"/><rect x="1070" y="120" width="4" height="6"/>
+          <rect x="1060" y="134" width="4" height="6"/><rect x="1070" y="134" width="4" height="6"/>
+        </g>
+        <g fill="#ff3ec8" opacity="0.8">
+          <rect x="96" y="220" width="5" height="7"/><rect x="108" y="220" width="5" height="7"/>
+          <rect x="890" y="175" width="5" height="7"/><rect x="902" y="175" width="5" height="7"/>
+          <rect x="1190" y="180" width="5" height="7"/><rect x="1202" y="180" width="5" height="7"/>
+        </g>
+      </g>
+      <!-- neon sign suggestion -->
+      <g fill="none" stroke="#ff3ec8" stroke-width="2" opacity="0.55">
+        <rect x="360" y="200" width="70" height="18" rx="2"/>
+      </g>
+      <g fill="none" stroke="#00e8ff" stroke-width="2" opacity="0.5">
+        <rect x="930" y="208" width="64" height="16" rx="2"/>
+      </g>
+    </svg>
+    <div class="vignette"></div>
+  </div>
+
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="brand">
+          <svg class="emblem" viewBox="0 0 64 64" aria-hidden="true">
+            <defs>
+              <linearGradient id="wing" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#7af4ff"/>
+                <stop offset="1" stop-color="#00e8ff"/>
+              </linearGradient>
+              <linearGradient id="core" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fff"/>
+                <stop offset="0.45" stop-color="#ff9ae8"/>
+                <stop offset="1" stop-color="#ff3ec8"/>
+              </linearGradient>
+            </defs>
+            <path d="M6 32 L22 18 L22 24 L12 32 L22 40 L22 46 Z" fill="url(#wing)"/>
+            <path d="M58 32 L42 18 L42 24 L52 32 L42 40 L42 46 Z" fill="url(#wing)"/>
+            <polygon points="32,8 38,20 32,18 26,20" fill="url(#core)"/>
+            <circle cx="32" cy="32" r="8.5" fill="none" stroke="url(#core)" stroke-width="2.5"/>
+            <circle cx="32" cy="32" r="3.2" fill="url(#core)"/>
+            <polygon points="32,56 26,44 32,46 38,44" fill="url(#core)"/>
+          </svg>
+          <div class="wordmark">
+            <span class="grok">Grok</span>
+            <span class="boss">Boss</span>
+          </div>
+        </div>
+        <div class="sub">Owner activity panel · v2 · not linked from the public hub</div>
+      </div>
+      <button type="button" class="ghost hidden" id="signout">Sign out</button>
+    </header>
+
+    <section class="card auth" id="gate">
+      <h2 id="gate-title">Owner only</h2>
+      <p class="lead" id="gate-lead">Checking your Grok Games hub sign-in…</p>
+      <p class="count" id="auth-status"></p>
+      <p class="error" id="error" role="alert"></p>
+      <a class="btn hidden" id="gate-hub" href="/?return=%2Fboss%2F">Go to Grok Games</a>
+    </section>
+
+    <section class="hidden" id="panel">
+      <div class="tabs" role="tablist">
+        <button type="button" class="tab on" id="tab-online" role="tab">Who's online</button>
+        <button type="button" class="tab" id="tab-users" role="tab">Users</button>
+        <button type="button" class="tab" id="tab-chats" role="tab">All chats</button>
+        <button type="button" class="tab" id="tab-reports" role="tab">Reports</button>
+        <button type="button" class="tab" id="tab-announce" role="tab">Announcement</button>
+      </div>
+      <div id="online-view">
+        <div class="toolbar">
+          <div class="count" id="online-count">Connecting…</div>
+        </div>
+        <div id="online-list"></div>
+      </div>
+      <div id="users-view" class="hidden">
+      <div class="toolbar">
+        <div class="count" id="count">Loading users…</div>
+        <button type="button" class="ghost" id="reload">Refresh</button>
+      </div>
+      <div id="list"></div>
+      </div>
+      <div id="chats-view" class="hidden">
+        <div class="toolbar">
+          <div class="count" id="chat-count">Loading chats…</div>
+          <button type="button" class="ghost" id="chat-reload">Refresh</button>
+        </div>
+        <div id="chat-list"></div>
+        <div style="text-align:center"><button type="button" class="ghost hidden" id="chat-more">Load more chats</button></div>
+      </div>
+      <div id="reports-view" class="hidden">
+        <div class="toolbar">
+          <div class="count" id="rep-count">Loading reports…</div>
+          <select id="rep-filter" class="ghost" style="height:34px"><option value="open">Open</option><option value="all">All</option></select>
+          <button type="button" class="ghost" id="rep-reload">Refresh</button>
+        </div>
+        <div id="rep-list"></div>
+      </div>
+      <div id="announce-view" class="hidden">
+        <div class="toolbar"><div class="count" id="ann-now">Loading…</div></div>
+        <form id="ann-form">
+          <textarea id="ann-text" maxlength="300" rows="3" placeholder="Message shown at the top of every page for everyone signed in (max 300 characters)"></textarea>
+          <div>
+            <label>Style <select id="ann-tone"><option value="info">Info (blue)</option><option value="event">Event (purple)</option><option value="warn">Warning (amber)</option></select></label>
+            <button type="submit" id="ann-post">Post announcement</button>
+            <button type="button" class="ghost" id="ann-clear">Clear announcement</button>
+          </div>
+          <div class="count" id="ann-msg"></div>
+        </form>
+      </div>
+    </section>
+  </div>
+
+<script>
+    const ZONE = "America/New_York";
+    const EMAIL_DOMAIN = "users.grok-games-hub.web.app";
+    const ADMIN_UID = "Mv5DlgpDkKdNcAo2ET19icf67ho1";
+    function bootBoss() {
+    const gate = document.getElementById("gate");
+    const panel = document.getElementById("panel");
+    const list = document.getElementById("list");
+    const count = document.getElementById("count");
+    const signoutBtn = document.getElementById("signout");
+    const errorEl = document.getElementById("error");
+    const gateLead = document.getElementById("gate-lead");
+    const gateHub = document.getElementById("gate-hub");
+    const HUB_SIGNIN = "/?return=" + encodeURIComponent("/boss/");
+
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+    const rtdb = firebase.database();
+
+    function accountEmail(username) {
+      return String(username || "").trim().toLowerCase() + "@" + EMAIL_DOMAIN;
+    }
+
+    function formatTime(ms) {
+      if (!ms) return "Never";
+      const d = new Date(ms);
+      const date = new Intl.DateTimeFormat("en-US", {
+        timeZone: ZONE, weekday: "short", month: "short", day: "numeric", year: "numeric"
+      }).format(d);
+      const time = new Intl.DateTimeFormat("en-US", {
+        timeZone: ZONE, hour: "numeric", minute: "2-digit", second: "2-digit"
+      }).format(d);
+      return date + " · " + time + " ET";
+    }
+
+    function relative(ms) {
+      if (!ms) return "";
+      const diff = Date.now() - ms;
+      const min = Math.round(diff / 60000);
+      if (min < 1) return "just now";
+      if (min < 60) return min + " min ago";
+      const hr = Math.round(min / 60);
+      if (hr < 24) return hr + " hour" + (hr === 1 ? "" : "s") + " ago";
+      const day = Math.round(hr / 24);
+      return day + " day" + (day === 1 ? "" : "s") + " ago";
+    }
+
+    function kindLabel(type) {
+      if (type === "game") return "Game";
+      if (type === "search") return "Search";
+      if (type === "paste") return "Pasted link";
+      return type || "Activity";
+    }
+
+    function describe(ev) {
+      if (ev.type === "game") return "Opened " + (ev.title || ev.game || "a game");
+      if (ev.type === "search") return ev.query ? ("Searched for “" + ev.query + "”") : "Ran a feed search";
+      if (ev.type === "paste") return ev.url ? ("Pasted " + ev.url) : "Pasted a YouTube link";
+      return ev.path || "Visited the site";
+    }
+
+    function stripSecrets(obj) {
+      if (!obj || typeof obj !== "object") return obj;
+      const out = {};
+      Object.keys(obj).forEach(function (k) {
+        if (/pass/i.test(k) || /hash/i.test(k)) return;
+        out[k] = obj[k];
+      });
+      return out;
+    }
+
+    function withTimeout(promise, ms, label) {
+      return new Promise(function (resolve, reject) {
+        const t = setTimeout(function () { reject(new Error(label || "timeout")); }, ms);
+        promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+      });
+    }
+
+    async function isAdmin(uid) {
+      if (uid === ADMIN_UID) return true;
+      try {
+        const adminDoc = await withTimeout(db.collection("admins").doc(uid).get(), 8000, "admin-check-timeout");
+        return adminDoc.exists;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function sessionName() {
+      try {
+        if (window.GrokAuth && GrokAuth.currentUser && GrokAuth.currentUser()) return GrokAuth.currentUser();
+        const u = firebase.auth().currentUser;
+        if (u && u.email) return String(u.email).split("@")[0];
+      } catch (e) {}
+      return "another account";
+    }
+
+    function clearLists() {
+      list.innerHTML = "";
+      chatList.innerHTML = "";
+      chatsLoaded = false;
+      stopOnlineWatch();
+      showTab("online");
+    }
+
+    function showGate(lead, goHub, autoRedirect) {
+      gate.classList.remove("hidden");
+      panel.classList.add("hidden");
+      signoutBtn.classList.add("hidden");
+      clearLists();
+      if (gateLead) gateLead.textContent = lead || "Owner only.";
+      if (gateHub) {
+        gateHub.href = HUB_SIGNIN;
+        if (goHub) gateHub.classList.remove("hidden");
+        else gateHub.classList.add("hidden");
+      }
+      if (autoRedirect) {
+        setTimeout(function () {
+          try { location.replace(HUB_SIGNIN); } catch (e) { location.href = HUB_SIGNIN; }
+        }, 600);
+      }
+    }
+
+    function showDenied() {
+      showGate("You're signed in as " + sessionName() + ". This panel is owner only, so nothing here is shown. Sign in on the Grok Games hub with the owner account, then open this page again.", true, false);
+    }
+
+    function showPanel() {
+      gate.classList.add("hidden");
+      panel.classList.remove("hidden");
+      signoutBtn.classList.remove("hidden");
+    }
+
+    async function loadActivity(uid, host) {
+      host.innerHTML = '<div class="empty">Loading activity…</div>';
+      try {
+        const snap = await db.collection("users").doc(uid).collection("activity")
+          .orderBy("at", "desc").limit(250).get();
+        if (snap.empty) {
+          host.innerHTML = '<div class="empty">No recorded activity yet.</div>';
+          return;
+        }
+        host.innerHTML = "";
+        snap.forEach(function (doc) {
+          const ev = stripSecrets(doc.data() || {});
+          const row = document.createElement("div");
+          row.className = "event";
+          row.innerHTML =
+            '<div class="when">' + formatTime(ev.at) + "</div>" +
+            '<div class="kind ' + (ev.type || "") + '">' + kindLabel(ev.type) + "</div>" +
+            '<div class="what">' + escapeHtml(describe(ev)) + "</div>";
+          host.appendChild(row);
+        });
+      } catch (err) {
+        host.innerHTML = '<div class="empty">Could not load activity.</div>';
+      }
+    }
+
+    function escapeHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      });
+    }
+
+    async function setBlocked(uid, blocked) {
+      await db.collection("users").doc(uid).update({ blocked: !!blocked });
+    }
+
+    async function loadUsers() {
+      count.textContent = "Loading users…";
+      list.innerHTML = "";
+      const snap = await db.collection("users").orderBy("lastSeen", "desc").get();
+      count.textContent = snap.size + " user" + (snap.size === 1 ? "" : "s");
+      if (snap.empty) {
+        list.innerHTML = '<div class="card empty">No users yet. Create the owner account on the Grok Games hub first.</div>';
+        return;
+      }
+      snap.forEach(function (doc) {
+        const u = stripSecrets(doc.data() || {});
+        if (u.username) nameByUid[doc.id] = u.username;
+        const el = document.createElement("article");
+        el.className = "user";
+        const last = formatTime(u.lastSeen);
+        const ago = relative(u.lastSeen);
+        const blocked = !!u.blocked;
+        const isOwner = doc.id === ADMIN_UID;
+        el.innerHTML =
+          '<button type="button" class="row">' +
+            '<div><div class="name">' + escapeHtml(u.username || doc.id) +
+              (blocked ? '<span class="badge">Blocked</span>' : "") + "</div>" +
+            '<div class="meta">Joined ' + escapeHtml(formatTime(u.createdAt)) +
+              (u.lastPath ? " · last page " + escapeHtml(u.lastPath) : "") + "</div></div>" +
+            '<div class="last">Last on the site<br><span>' + escapeHtml(last) + (ago ? " · " + ago : "") + "</span></div>" +
+          "</button>" +
+          (isOwner ? "" : '<div class="actions">' +
+            (blocked
+              ? '<button type="button" class="ghost" data-act="unblock">Unblock</button>'
+              : '<button type="button" class="ghost danger" data-act="block">Block</button>') +
+            "</div>") +
+          '<div class="detail"><div class="empty">Open to load activity.</div></div>';
+        const btn = el.querySelector("button.row");
+        const detail = el.querySelector(".detail");
+        let loaded = false;
+        btn.addEventListener("click", function () {
+          const open = el.classList.toggle("open");
+          if (open && !loaded) {
+            loaded = true;
+            loadActivity(doc.id, detail);
+          }
+        });
+        el.querySelectorAll("[data-act]").forEach(function (b) {
+          b.addEventListener("click", async function (ev) {
+            ev.preventDefault();
+            ev.stopPropagation();
+            b.disabled = true;
+            try {
+              await setBlocked(doc.id, b.getAttribute("data-act") === "block");
+              await loadUsers();
+            } catch (err) {
+              b.disabled = false;
+              alert("Could not update block status.");
+            }
+          });
+        });
+        list.appendChild(el);
+      });
+    }
+
+    // ---- All chats (read-only; Firestore rules give the owner UID read access) ----
+    const PAGE = 50;
+    const nameByUid = {};
+    let chatCursor = null, chatTotal = 0, chatsLoaded = false;
+    const chatList = document.getElementById("chat-list");
+    const chatCount = document.getElementById("chat-count");
+    const chatMore = document.getElementById("chat-more");
+
+    function chatName(c, uid) {
+      return nameByUid[uid] || (c.names && c.names[uid]) || uid.slice(0, 6);
+    }
+
+    async function loadChats(more) {
+      if (!more) {
+        chatCursor = null; chatTotal = 0;
+        chatList.innerHTML = "";
+        chatCount.textContent = "Loading chats…";
+      }
+      let q = db.collection("conversations").orderBy("lastAt", "desc").limit(PAGE);
+      if (more && chatCursor) q = q.startAfter(chatCursor);
+      let snap;
+      try { snap = await q.get(); }
+      catch (err) { chatCount.textContent = "Could not load chats."; return; }
+      chatsLoaded = true;
+      if (snap.docs.length) chatCursor = snap.docs[snap.docs.length - 1];
+      chatTotal += snap.size;
+      chatCount.textContent = chatTotal ? (chatTotal + " chat" + (chatTotal === 1 ? "" : "s") + (snap.size === PAGE ? "+" : "") + " · newest first · read-only") : "No chats yet.";
+      chatMore.classList.toggle("hidden", snap.size < PAGE);
+      snap.forEach(function (doc) {
+        const c = doc.data() || {};
+        const m = c.members || doc.id.split("_");
+        const a = m[0], b = m[1];
+        const el = document.createElement("article");
+        el.className = "user";
+        el.innerHTML =
+          '<button type="button" class="row">' +
+            '<div><div class="name">' + escapeHtml(chatName(c, a)) + " &amp; " + escapeHtml(chatName(c, b)) + "</div>" +
+            '<div class="meta">' + escapeHtml((c.lastFrom ? chatName(c, c.lastFrom) + ": " : "") + (c.lastText || "")) + "</div></div>" +
+            '<div class="last">Last message<br><span>' + escapeHtml(formatTime(c.lastAt)) + (c.lastAt ? " · " + relative(c.lastAt) : "") + "</span></div>" +
+          "</button>" +
+          '<div class="detail"><div class="empty">Open to load messages.</div></div>';
+        const detail = el.querySelector(".detail");
+        let loaded = false;
+        el.querySelector("button.row").addEventListener("click", function () {
+          const open = el.classList.toggle("open");
+          if (open && !loaded) { loaded = true; loadMessages(doc.id, c, a, detail); }
+        });
+        chatList.appendChild(el);
+      });
+    }
+
+    async function loadMessages(cid, c, leftUid, host) {
+      host.innerHTML = '<div class="empty">Loading messages…</div>';
+      const shown = [];
+      let cursor = null, hasMore = false;
+      async function page() {
+        let q = db.collection("conversations").doc(cid).collection("messages").orderBy("at", "desc").limit(PAGE);
+        if (cursor) q = q.startAfter(cursor);
+        const snap = await q.get();
+        if (snap.docs.length) cursor = snap.docs[snap.docs.length - 1];
+        hasMore = snap.size === PAGE;
+        snap.forEach(function (d) { shown.push(d.data() || {}); });
+      }
+      function render() {
+        if (!shown.length) { host.innerHTML = '<div class="empty">No messages in this chat.</div>'; return; }
+        const rows = shown.slice().sort(function (x, y) { return (x.at || 0) - (y.at || 0); });
+        host.innerHTML = '<div class="chatlog">' +
+          '<div class="readonly">Read-only view. Times in ET.</div>' +
+          (hasMore ? '<button type="button" class="ghost more">Load older messages</button>' : "") +
+          rows.map(function (m) {
+            return '<div class="bub' + (m.from === leftUid ? "" : " r") + '"><small>' + escapeHtml(chatName(c, m.from || "")) + " · " + escapeHtml(formatTime(m.at)) + "</small>" + escapeHtml(m.text) + "</div>";
+          }).join("") + "</div>";
+        const btn = host.querySelector(".more");
+        if (btn) btn.addEventListener("click", async function (ev) {
+          ev.stopPropagation();
+          btn.disabled = true;
+          try { await page(); render(); } catch (e) { btn.disabled = false; }
+        });
+      }
+      try { await page(); render(); }
+      catch (err) { host.innerHTML = '<div class="empty">Could not load messages.</div>'; }
+    }
+
+    const onlineCount = document.getElementById("online-count");
+    const onlineList = document.getElementById("online-list");
+    let presenceUnsub = null;
+    let presenceTick = null;
+    let lastPresence = {};
+
+    function onlineSessions(val) {
+      const users = [];
+      Object.keys(val || {}).forEach(function (uid) {
+        const sessions = val[uid] || {};
+        let latest = null, tabs = 0;
+        Object.keys(sessions).forEach(function (sid) {
+          const s = sessions[sid];
+          if (!s || typeof s !== "object") return;
+          tabs += 1;
+          if (!latest || (s.at || 0) > (latest.at || 0)) {
+            latest = Object.assign({ uid: uid, sid: sid }, s);
+          }
+        });
+        if (latest) {
+          latest.tabs = tabs;
+          users.push(latest);
+        }
+      });
+      users.sort(function (a, b) {
+        return (b.at || 0) - (a.at || 0) || String(a.name || "").localeCompare(String(b.name || ""));
+      });
+      return users;
+    }
+
+    function describePage(row) {
+      const page = String(row.page || "").trim();
+      if (page) return page;
+      const path = String(row.path || "").trim();
+      if (!path || path === "/" || /index\.html$/.test(path)) return "Hub";
+      return path;
+    }
+
+    async function sendAlert(uid, text) {
+      const trimmed = String(text || "").trim();
+      if (!trimmed) throw new Error("Type a message first.");
+      if (trimmed.length > 500) throw new Error("Keep the alert to 500 characters.");
+      await rtdb.ref("alerts/" + uid).push({
+        text: trimmed,
+        at: firebase.database.ServerValue.TIMESTAMP,
+        from: "james"
+      });
+    }
+
+    function renderOnline(val) {
+      lastPresence = val || {};
+      const users = onlineSessions(lastPresence);
+      const n = users.length;
+      onlineCount.textContent = n ? (n + " online") : "Nobody is online right now.";
+      if (!n) {
+        onlineList.innerHTML = '<div class="card empty">No signed-in players are on the site right now.</div>';
+        return;
+      }
+      const openFor = {};
+      onlineList.querySelectorAll(".online-row.compose").forEach(function (row) {
+        openFor[row.getAttribute("data-uid")] = row.querySelector("textarea") ? row.querySelector("textarea").value : "";
+      });
+      onlineList.innerHTML = "";
+      users.forEach(function (row) {
+        const uid = row.uid;
+        const name = row.name || uid;
+        const page = describePage(row);
+        const stale = row.at && (Date.now() - row.at > 120000);
+        const ago = row.at ? relative(row.at) : "";
+        const extra = row.tabs > 1 ? " · " + row.tabs + " tabs" : "";
+        const el = document.createElement("article");
+        el.className = "online-row" + (openFor.hasOwnProperty(uid) ? " compose" : "");
+        el.setAttribute("data-uid", uid);
+        el.innerHTML =
+          '<div><div class="name"><span class="dot" aria-hidden="true"></span>' + escapeHtml(name) + "</div>" +
+            '<div class="page">On ' + escapeHtml(page) + escapeHtml(extra) + "</div></div>" +
+          '<div class="ago' + (stale ? " stale" : "") + '">' + escapeHtml(stale ? "Last update " + ago : (ago || "just now")) + "</div>" +
+          '<button type="button" class="btn" data-act="compose">Send alert</button>' +
+          '<form class="alert-form">' +
+            '<textarea maxlength="500" rows="3" placeholder="Write an alert for ' + escapeHtml(name) + '…"></textarea>' +
+            '<div class="rowbtns">' +
+              '<button type="submit" class="btn">Send to ' + escapeHtml(name) + "</button>" +
+              '<button type="button" class="ghost" data-act="cancel">Cancel</button>' +
+              '<span class="okmsg" hidden></span>' +
+              '<span class="errormsg" hidden></span>' +
+            "</div>" +
+          "</form>";
+        const form = el.querySelector("form");
+        const area = el.querySelector("textarea");
+        if (openFor.hasOwnProperty(uid)) area.value = openFor[uid];
+        el.querySelector('[data-act="compose"]').addEventListener("click", function () {
+          el.classList.add("compose");
+          try { area.focus(); } catch (e) {}
+        });
+        el.querySelector('[data-act="cancel"]').addEventListener("click", function () {
+          el.classList.remove("compose");
+          form.querySelector(".okmsg").hidden = true;
+          form.querySelector(".errormsg").hidden = true;
+        });
+        form.addEventListener("submit", async function (ev) {
+          ev.preventDefault();
+          const ok = form.querySelector(".okmsg");
+          const err = form.querySelector(".errormsg");
+          ok.hidden = true; err.hidden = true;
+          const btn = form.querySelector('button[type="submit"]');
+          btn.disabled = true;
+          try {
+            await sendAlert(uid, area.value);
+            area.value = "";
+            ok.textContent = "Alert sent to " + name + ".";
+            ok.hidden = false;
+          } catch (e) {
+            err.textContent = (e && e.message) ? e.message : "Could not send the alert.";
+            err.hidden = false;
+          } finally {
+            btn.disabled = false;
+          }
+        });
+        onlineList.appendChild(el);
+      });
+    }
+
+    function startOnlineWatch() {
+      if (presenceUnsub || !rtdb || !auth.currentUser) return;
+      const pref = rtdb.ref("presence");
+      const handler = pref.on("value", function (snap) {
+        renderOnline(snap.val() || {});
+      }, function () {
+        onlineCount.textContent = "Could not load who's online.";
+        onlineList.innerHTML = '<div class="card empty">The live list is not available. Check that Realtime Database rules have been deployed.</div>';
+      });
+      presenceUnsub = function () { try { pref.off("value", handler); } catch (e) {} };
+      if (presenceTick) clearInterval(presenceTick);
+      presenceTick = setInterval(function () { renderOnline(lastPresence); }, 15000);
+    }
+
+    function stopOnlineWatch() {
+      if (presenceUnsub) {
+        try { presenceUnsub(); } catch (e) {}
+        presenceUnsub = null;
+      }
+      if (presenceTick) {
+        clearInterval(presenceTick);
+        presenceTick = null;
+      }
+      lastPresence = {};
+      onlineList.innerHTML = "";
+      onlineCount.textContent = "Connecting…";
+    }
+
+    function showTab(which) {
+      document.getElementById("tab-online").classList.toggle("on", which === "online");
+      document.getElementById("tab-users").classList.toggle("on", which === "users");
+      document.getElementById("tab-chats").classList.toggle("on", which === "chats");
+      document.getElementById("online-view").classList.toggle("hidden", which !== "online");
+      document.getElementById("users-view").classList.toggle("hidden", which !== "users");
+      document.getElementById("chats-view").classList.toggle("hidden", which !== "chats");
+      document.getElementById("tab-reports").classList.toggle("on", which === "reports");
+      document.getElementById("tab-announce").classList.toggle("on", which === "announce");
+      document.getElementById("reports-view").classList.toggle("hidden", which !== "reports");
+      document.getElementById("announce-view").classList.toggle("hidden", which !== "announce");
+      if (which === "reports") loadReports();
+      if (which === "announce") watchAnnounce();
+      if (which === "chats" && !chatsLoaded) loadChats(false);
+      if (which === "online") startOnlineWatch();
+    }
+    document.getElementById("tab-online").addEventListener("click", function () { showTab("online"); });
+    document.getElementById("tab-users").addEventListener("click", function () { showTab("users"); });
+    document.getElementById("tab-chats").addEventListener("click", function () { showTab("chats"); });
+    document.getElementById("chat-reload").addEventListener("click", function () { loadChats(false); });
+    document.getElementById("tab-reports").addEventListener("click", function () { showTab("reports"); });
+    document.getElementById("tab-announce").addEventListener("click", function () { showTab("announce"); });
+    document.getElementById("rep-reload").addEventListener("click", function () { loadReports(); });
+    document.getElementById("rep-filter").addEventListener("change", function () { loadReports(); });
+
+    const REASONS = { spam: "Spam", mean: "Being mean / bullying", cheating: "Cheating", inappropriate: "Inappropriate", other: "Other" };
+    async function loadReports() {
+      const host = document.getElementById("rep-list"), cnt = document.getElementById("rep-count");
+      const only = document.getElementById("rep-filter").value;
+      cnt.textContent = "Loading reports…";
+      let snap;
+      try { snap = await db.collection("reports").orderBy("at", "desc").limit(200).get(); }
+      catch (e) { cnt.textContent = "Could not load reports."; return; }
+      const rows = [];
+      snap.forEach(function (d) { const r = d.data() || {}; r.id = d.id; if (only === "all" || r.status === "open") rows.push(r); });
+      const open = rows.filter(function (r) { return r.status === "open"; }).length;
+      cnt.textContent = rows.length ? rows.length + " report" + (rows.length === 1 ? "" : "s") + (only === "all" ? " (" + open + " open)" : "") : (only === "open" ? "No open reports." : "No reports yet.");
+      host.innerHTML = rows.map(function (r) {
+        return '<div class="row" style="display:block;cursor:default;padding:12px 14px;margin-bottom:8px">' +
+          '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap"><b>' + escapeHtml(r.fromName) + ' reported ' + escapeHtml(r.targetName) + '</b><span class="count">' + escapeHtml(formatTime(r.at)) + '</span></div>' +
+          '<div style="margin:6px 0"><b>' + escapeHtml(REASONS[r.reason] || r.reason) + '</b>' + (r.context ? ' · ' + escapeHtml(r.context) : '') + '</div>' +
+          (r.details ? '<div style="white-space:pre-wrap;margin-bottom:8px">' + escapeHtml(r.details) + '</div>' : '') +
+          '<div style="display:flex;gap:8px;align-items:center">Status: <b>' + escapeHtml(r.status) + '</b>' +
+          (r.status !== "resolved" ? '<button type="button" class="ghost" data-rid="' + escapeHtml(r.id) + '" data-st="resolved">Mark resolved</button>' : '') +
+          (r.status !== "dismissed" ? '<button type="button" class="ghost" data-rid="' + escapeHtml(r.id) + '" data-st="dismissed">Dismiss</button>' : '') +
+          (r.status !== "open" ? '<button type="button" class="ghost" data-rid="' + escapeHtml(r.id) + '" data-st="open">Reopen</button>' : '') +
+          '</div></div>';
+      }).join("");
+      host.querySelectorAll("[data-rid]").forEach(function (b) {
+        b.addEventListener("click", async function () {
+          b.disabled = true;
+          try { await db.collection("reports").doc(b.dataset.rid).update({ status: b.dataset.st }); loadReports(); }
+          catch (e) { b.disabled = false; alert("Could not update that report."); }
+        });
+      });
+    }
+
+    let annWatching = false;
+    function watchAnnounce() {
+      if (annWatching) return;
+      annWatching = true;
+      firebase.database().ref("announce").on("value", function (s) {
+        const v = s.val();
+        document.getElementById("ann-now").textContent = v && v.text ? "Showing now (posted " + formatTime(v.at) + "): " + v.text : "No announcement is showing.";
+      }, function () { document.getElementById("ann-now").textContent = "Could not load the announcement."; });
+    }
+    document.getElementById("ann-form").addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      const text = document.getElementById("ann-text").value.trim().slice(0, 300), msg = document.getElementById("ann-msg");
+      if (!text) { msg.textContent = "Type a message first."; return; }
+      try {
+        await firebase.database().ref("announce").set({ text: text, at: firebase.database.ServerValue.TIMESTAMP, id: "a" + Date.now().toString(36), from: "Boss", tone: document.getElementById("ann-tone").value });
+        msg.textContent = "Posted. Everyone signed in will see it at the top of the page.";
+        document.getElementById("ann-text").value = "";
+      } catch (e) { msg.textContent = "Could not post the announcement."; }
+    });
+    document.getElementById("ann-clear").addEventListener("click", async function () {
+      const msg = document.getElementById("ann-msg");
+      try { await firebase.database().ref("announce").remove(); msg.textContent = "Cleared."; }
+      catch (e) { msg.textContent = "Could not clear it."; }
+    });
+    chatMore.addEventListener("click", function () { loadChats(true); });
+
+    async function afterAuth(user) {
+      if (!user) {
+        showGate("Owner only. Sign in on the Grok Games hub first — this panel has no sign-in of its own.", true, true);
+        return;
+      }
+      try {
+        const ok = await withTimeout(isAdmin(user.uid), 8000, "admin-check-timeout");
+        if (!ok) {
+          showDenied();
+          return;
+        }
+        showPanel();
+        startOnlineWatch();
+        await withTimeout(loadUsers(), 12000, "user-list-timeout").catch(function () {});
+      } catch (err) {
+        const msg = (err && err.message) || "";
+        if (/CONFIGURATION_NOT_FOUND/i.test(msg) || (err && err.code === "permission-denied") || /timeout/i.test(msg)) {
+          showDenied();
+          return;
+        }
+        if (errorEl) errorEl.textContent = "Could not load the panel. Open the Grok Games hub, sign in, and try this page again.";
+        showGate("Could not open the owner panel.", true, false);
+      }
+    }
+
+    async function goSignOut() {
+      try { await withTimeout(Promise.resolve(GrokAuth.signOut()), 8000, "signout-timeout"); }
+      catch (e) {
+        try { await firebase.auth().signOut(); } catch (e2) {}
+      }
+      try { location.replace("/"); } catch (e) { location.href = "/"; }
+    }
+
+    signoutBtn.addEventListener("click", function () { goSignOut(); });
+    document.getElementById("reload").addEventListener("click", function () { loadUsers().catch(function () {}); });
+    auth.onAuthStateChanged(function (user) { afterAuth(user); });
+    }
+    function startBoss() {
+      const ready = (window.GrokAuth && GrokAuth.whenReady) ? GrokAuth.whenReady() : Promise.resolve();
+      const timeout = new Promise(function (resolve) { setTimeout(resolve, 8000); });
+      Promise.race([ready, timeout]).then(bootBoss).catch(function () { bootBoss(); });
+    }
+    startBoss();
+  </script>
+</body>
+</html>

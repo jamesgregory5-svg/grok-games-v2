@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script>
+    (function () {
+      if (!/github\.io$/.test(location.hostname)) return;
+      location.replace("https://grok-games-v2.web.app/boss/set-password/" + location.search + location.hash);
+    })();
+  </script>
+  <script src="/auth.js?v=2.0.2"></script>
+<meta charset="utf-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Set password · Grok Boss v2</title>
+  <script>
+    (function () {
+      var p = location.pathname;
+      var base = "/boss/set-password/";
+      if (p.indexOf("/grok-games-v2/") === 0) base = "/grok-games-v2/boss/set-password/";
+      var el = document.createElement("base");
+      el.href = base;
+      document.head.insertBefore(el, document.head.firstChild);
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Audiowide&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #0a0518;
+      color: #f6f3ff;
+      min-height: 100vh;
+    }
+    .night-bg {
+      position: fixed; inset: 0; z-index: 0; pointer-events: none;
+      background:
+        radial-gradient(ellipse 80% 50% at 50% 18%, rgba(255, 80, 180, 0.18), transparent 60%),
+        linear-gradient(180deg, #09041a 0%, #1a0840 28%, #4a146e 52%, #c43b7a 72%, #2a0c48 86%, #0a0518 100%);
+    }
+    .wrap { position: relative; z-index: 1; width: min(440px, calc(100% - 32px)); margin: 0 auto; padding: 40px 0 80px; }
+    .wordmark { font-family: Audiowide, Inter, sans-serif; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 6px; }
+    .wordmark span { display: inline; }
+    .grok {
+      background: linear-gradient(180deg, #fff 0%, #ff9ae8 45%, #ff3ec8 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 10px rgba(255, 46, 200, 0.8));
+      font-size: 22px;
+    }
+    .boss {
+      background: linear-gradient(180deg, #fff 0%, #7af4ff 45%, #00e8ff 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 0 10px rgba(0, 232, 255, 0.75));
+      font-size: 22px;
+    }
+    h1 { margin: 10px 0 8px; font-size: 26px; letter-spacing: -0.04em; }
+    .lead { margin: 0 0 22px; color: #b9a8d6; font-size: 14px; line-height: 1.5; }
+    .card {
+      background: linear-gradient(180deg, rgba(28, 12, 52, 0.92), rgba(12, 6, 28, 0.94));
+      border: 1px solid rgba(255, 62, 200, 0.4);
+      box-shadow: 0 0 0 1px rgba(0, 232, 255, 0.12), 0 0 24px rgba(255, 62, 200, 0.12), inset 0 1px 0 rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 22px 24px;
+    }
+    form { display: flex; flex-direction: column; gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+    input {
+      height: 42px; padding: 0 12px; border: 1px solid rgba(0, 232, 255, 0.28); border-radius: 10px;
+      background: rgba(8, 4, 20, 0.85); font: inherit; color: #f6f3ff;
+    }
+    input:focus { outline: none; border-color: #00e8ff; box-shadow: 0 0 0 3px rgba(0,232,255,.22); }
+    #save {
+      height: 42px; margin-top: 4px; padding: 0 16px; border: 0; border-radius: 10px;
+      background: linear-gradient(180deg, #ff6de0, #ff2bd6); color: #fff; font: inherit;
+      font-size: 13px; font-weight: 700; letter-spacing: 0.04em; cursor: pointer;
+      box-shadow: 0 0 16px rgba(255, 46, 200, 0.45); text-transform: uppercase;
+    }
+    #save:hover { filter: brightness(1.08); }
+    #save[disabled] { opacity: 0.6; cursor: default; }
+    #msg { min-height: 18px; margin: 4px 0 0; font-size: 13px; font-weight: 500; }
+    #msg.error { color: #ff6b8a; }
+    #msg.ok { color: #5cffb0; }
+    .hidden { display: none !important; }
+    a.back { color: #00e8ff; font-size: 13px; text-decoration: none; }
+    a.back:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="night-bg" aria-hidden="true"></div>
+  <div class="wrap">
+    <div class="wordmark"><span class="grok">Grok</span> <span class="boss">Boss</span></div>
+    <h1>Set password</h1>
+    <p class="lead">Change the Grok Boss owner password. It must be at least 6 characters. Passwords are sent only to the sign-in service and are never stored on this page.</p>
+    <section class="card" id="gate">
+      <p class="lead" id="gate-lead">Checking your Grok Games hub sign-in…</p>
+      <p><a class="back hidden" id="gate-hub" href="/?return=%2Fboss%2Fset-password%2F">Go to Grok Games</a></p>
+    </section>
+    <section class="card hidden" id="pw-card">
+      <form id="form" autocomplete="off" novalidate>
+        <label>Current password
+          <input id="current" name="current" type="password" autocomplete="current-password" required>
+        </label>
+        <label>New password
+          <input id="newpw" name="newpw" type="password" autocomplete="new-password" required minlength="6">
+        </label>
+        <label>Confirm new password
+          <input id="confirm" name="confirm" type="password" autocomplete="new-password" required minlength="6">
+        </label>
+        <button type="submit" id="save">Save</button>
+        <p id="msg" role="status"></p>
+      </form>
+    </section>
+    <p style="margin-top:18px"><a class="back" href="/boss/">Back to Grok Boss</a></p>
+  </div>
+<script>
+    const ADMIN_UID = "Mv5DlgpDkKdNcAo2ET19icf67ho1";
+    const HUB_SIGNIN = "/?return=" + encodeURIComponent("/boss/set-password/");
+
+    function withTimeout(promise, ms, label) {
+      return new Promise(function (resolve, reject) {
+        const t = setTimeout(function () { reject(new Error(label || "timeout")); }, ms);
+        promise.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+      });
+    }
+
+    function boot() {
+    const form = document.getElementById("form");
+    const current = document.getElementById("current");
+    const newpw = document.getElementById("newpw");
+    const confirm = document.getElementById("confirm");
+    const save = document.getElementById("save");
+    const msg = document.getElementById("msg");
+    const gate = document.getElementById("gate");
+    const gateLead = document.getElementById("gate-lead");
+    const gateHub = document.getElementById("gate-hub");
+    const pwCard = document.getElementById("pw-card");
+    const auth = firebase.auth();
+
+    function setMsg(text, ok) {
+      msg.textContent = text || "";
+      msg.className = ok ? "ok" : (text ? "error" : "");
+    }
+
+    function showGate(lead, goHub, autoRedirect) {
+      gate.classList.remove("hidden");
+      pwCard.classList.add("hidden");
+      if (gateLead) gateLead.textContent = lead || "Owner only.";
+      if (gateHub) {
+        if (goHub) gateHub.classList.remove("hidden");
+        else gateHub.classList.add("hidden");
+      }
+      if (autoRedirect) {
+        setTimeout(function () {
+          try { location.replace(HUB_SIGNIN); } catch (e) { location.href = HUB_SIGNIN; }
+        }, 600);
+      }
+    }
+
+    function showForm() {
+      gate.classList.add("hidden");
+      pwCard.classList.remove("hidden");
+    }
+
+    form.addEventListener("submit", async function (ev) {
+      ev.preventDefault();
+      setMsg("");
+      const user = auth.currentUser;
+      if (!user || user.uid !== ADMIN_UID) {
+        showGate("Owner only. Sign in on the Grok Games hub first.", true, true);
+        return;
+      }
+      const cur = current.value;
+      const next = newpw.value;
+      const again = confirm.value;
+      if (!cur) {
+        setMsg("Enter the current password.");
+        return;
+      }
+      if (!next || next.length < 6) {
+        setMsg("The new password must be at least 6 characters.");
+        return;
+      }
+      if (next !== again) {
+        setMsg("The new passwords do not match.");
+        return;
+      }
+      save.disabled = true;
+      try {
+        const cred = firebase.auth.EmailAuthProvider.credential(user.email, cur);
+        await withTimeout(user.reauthenticateWithCredential(cred), 15000, "sign-in is taking too long. Try again.");
+        await user.updatePassword(next);
+        setMsg("Password changed", true);
+        current.value = "";
+        newpw.value = "";
+        confirm.value = "";
+      } catch (err) {
+        const code = err && err.code;
+        const emsg = (err && err.message) || "";
+        if (code === "auth/wrong-password" || code === "auth/invalid-credential" || code === "auth/invalid-login-credentials" || code === "auth/user-not-found") {
+          setMsg("Current password is incorrect.");
+        } else if (code === "auth/weak-password") {
+          setMsg("The new password must be at least 6 characters.");
+        } else if (code === "auth/requires-recent-login") {
+          setMsg("Please enter the current password again and try once more.");
+        } else if (/too long/i.test(emsg)) {
+          setMsg(emsg);
+        } else {
+          setMsg(emsg || "Could not change the password.");
+        }
+      } finally {
+        save.disabled = false;
+      }
+    });
+
+    function afterAuth(user) {
+      if (!user) {
+        showGate("Owner only. Sign in on the Grok Games hub first — this page has no sign-in of its own.", true, true);
+        return;
+      }
+      if (user.uid !== ADMIN_UID) {
+        showGate("Owner only. The account signed in on the hub cannot change this password.", true, false);
+        return;
+      }
+      showForm();
+    }
+
+    auth.onAuthStateChanged(afterAuth);
+    }
+
+    var ready = (window.GrokAuth && GrokAuth.whenReady) ? GrokAuth.whenReady() : Promise.resolve();
+    var timeout = new Promise(function (resolve) { setTimeout(resolve, 8000); });
+    Promise.race([ready, timeout]).then(boot).catch(function () { boot(); });
+  </script>
+</body>
+</html>

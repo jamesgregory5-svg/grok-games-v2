@@ -646,7 +646,7 @@
       else if (GrokAuth.isSignedIn()) {
         // came from a game page with no session: go back there after signing in
         var back = params.get("return") || "";
-        if (/^\/(?:[a-z0-9._-]+\/)*games\/[a-z0-9-]+\/[^\s]*$/i.test(back) && back.indexOf("//") < 0) {
+        if ((/^\/(?:[a-z0-9._-]+\/)*games\/[a-z0-9-]+\/[^\s]*$/i.test(back) || /^\/boss(?:\/[a-z0-9._-]*)?\/?$/.test(back)) && back.indexOf("//") < 0) {
           try { location.replace(back); return; } catch (e) {}
         }
         showLauncher();
