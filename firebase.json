@@ -1,0 +1,11 @@
+{
+  "hosting": {
+    "site": "grok-games-v2",
+    "public": ".",
+    "ignore": ["firebase.json", "**/.*", "**/node_modules/**", "README.md"],
+    "headers": [
+      { "source": "**", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
+      { "source": "**/*.@(png|jpg|jpeg|gif|webp|ico|mp3|ogg|wav|m4a|woff|woff2|ttf)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
+    ]
+  }
+}

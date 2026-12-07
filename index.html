@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grok Games V2</title>
   <meta name="theme-color" content="#12051f">
+  <script>if (/github\.io$/.test(location.hostname)) location.replace("https://grok-games-v2.web.app/" + location.search + location.hash);</script>
   <style>
     :root { --pink:#ff3fb4; --pink2:#ff7ad0; --cyan:#27e6ff; --cyan2:#8af3ff; --ink:#fbeaff; --panel:rgba(14,6,26,.84); }
     * { box-sizing: border-box; }
@@ -264,7 +265,7 @@
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
     const HUB_BUILD = "2.0.0";
-    const ONLINE_BASE = "https://jamesgregory5-svg.github.io/grok-games-v2/";
+    const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
         return ONLINE_BASE + g.href.replace(/index\.html(\?.*)?$/, "") + "?build=" + HUB_BUILD;

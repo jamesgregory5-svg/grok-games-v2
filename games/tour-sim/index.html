@@ -4015,7 +4015,7 @@ function crUse(i){crStash();const s=crSlot(i);const sv=store('ts.round');if(sv&&
 function crDelSlot(i){store(crSlotKey(i),null);if(i===crAct()){store('ts.career',null);const sv=store('ts.round');if(sv&&sv.r&&sv.r.car)store('ts.round',null)}}
 function crBuild(){const C=crLoad();return C&&CR_BUILDS[C.bld]?C.bld:'bal'}
 /* v1.15.1: export / import career saves between the zip (file://) and the online site */
-const TS_ONLINE_BASE='https://jamesgregory5-svg.github.io/grok-games-v2/games/tour-sim/';
+const TS_ONLINE_BASE='https://grok-games-v2.web.app/games/tour-sim/';
 function crIsSaveKey(k){return typeof k==='string'&&(k.startsWith('ts.')||k.startsWith('ds.'))}
 function crCollectSaves(){
   const keys={};

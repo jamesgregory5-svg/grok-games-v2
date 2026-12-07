@@ -2,9 +2,9 @@
 
 The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](games/tour-sim/), [City Sim](games/city-sim/), [Grok Casino](games/casino/) (now with online Hold'em tables), [MLB GM Mode](games/mlb-gm/), [Grok Blast](games/grok-blast/), [Grok Snake](games/grok-snake/), [2048](games/2048/), [Grok Asylum](games/grok-asylum/), the [Link Player](games/feed/), plus Friends, Messages, Leaderboard and the Season Pass.
 
-**Play online:** https://jamesgregory5-svg.github.io/grok-games-v2/
+**Play online:** https://grok-games-v2.web.app/
 
-**Where github.io is blocked:** click the green **Code** button, then **Download ZIP**, unzip it, and open `index.html`.
+**Where your network blocks the online site:** click the green **Code** button, then **Download ZIP**, unzip it, and open `index.html`.
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
@@ -46,7 +46,6 @@ Accounts carry over from Grok Games v1 (same username and password). This is not
 
 - **Download:** unzip the [latest release](https://github.com/jamesgregory5-svg/grok-games/releases) and open `index.html` in Chrome. It works from `file://` on Windows — no server required.
 - **Online:** https://grok-games-hub.web.app/  
-  Backups: https://grokgameshub.netlify.app/ (Netlify) and https://jamesgregory5-svg.github.io/grok-games/ (GitHub Pages).
 
 On the online site, the first visit is sign-up: enter a unique name and a password to create an account, or sign in if you already have one. That account stays linked to this device and stays signed in after you close the browser. Activity on the site — including games you open, feed searches, and pasted links — is visible to the site owner. On the live site, your account name and the game or page you are on are also shown in the owner's Who's online list, and the owner can send you an alert that appears on your screen. Every signed-in player also has a **Who's online** button on the hub home that shows a live list of online account names and which game or page each is on (RTDB `online/`, name and page only). Signed-in players also get an in-app notification (the same overlay used for owner alerts) when a new Messages text arrives — it shows the sender and a preview, and Open takes you to that chat — and when someone invites them to Tour Sim online multiplayer or challenges them to a City Sim duel, even if they are in a different game or on the hub home. Those invite notices have a **Join** button that accepts and takes you into the room or duel, plus Decline. Account passwords are stored only by the sign-in service, never in the hub files or activity log. In the downloaded zip, opened as `file://`, the games open without a site password and the zip does not upload activity; sign in on the live site for Messages, multiplayer, and other online features.
 

@@ -1673,7 +1673,7 @@
     }).then(markReady).catch(function (err) {
       console.warn("GrokAuth: online accounts unavailable", err && err.message ? err.message : err);
       if (location.protocol === "file:") {
-        var hosted = "https://jamesgregory5-svg.github.io/grok-games-v2/";
+        var hosted = "https://grok-games-v2.web.app/";
         try { location.replace(hosted); } catch (e) { location.href = hosted; }
         return;
       }
