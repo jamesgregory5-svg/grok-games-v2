@@ -64,6 +64,8 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   .msg.err { color: #b42318; }
   .notice { margin: 24px 16px; padding: 12px 14px; border-radius: 8px; background: #f4f4f4; font-size: 14px; line-height: 1.45; }
 </style>
+<link rel="stylesheet" href="../../v2/theme.css">
+<script src="../../v2/theme.js"></script>
 </head>
 <body>
 <div class="app">
@@ -299,7 +301,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     if (t.id === "rep-open") {
       var pm = $("prof-msg");
       pm.classList.remove("err");
-      pm.innerHTML = '<div style="text-align:left;max-width:420px;margin:0 auto;color:#111"><b>Report ' + esc($("prof-h").textContent) + ' to the site owner</b>' +
+      pm.innerHTML = '<div style="text-align:left;max-width:420px;margin:0 auto;color:inherit"><b>Report ' + esc($("prof-h").textContent) + ' to the site owner</b>' +
         '<select id="rep-reason" style="display:block;width:100%;height:38px;margin:8px 0;border:1px solid #e6e6e6;border-radius:8px;padding:0 8px">' +
         '<option value="mean">Being mean or bullying</option><option value="spam">Spam</option><option value="cheating">Cheating</option><option value="inappropriate">Inappropriate name or messages</option><option value="other">Something else</option></select>' +
         '<textarea id="rep-details" maxlength="300" placeholder="What happened? (optional)" style="width:100%;height:70px;border:1px solid #e6e6e6;border-radius:8px;padding:8px;resize:none"></textarea>' +

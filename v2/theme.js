@@ -1,0 +1,19 @@
+/* Grok Games V2 shared nav for hub-level pages. Pages live at games/<name>/index.html. */
+(function () {
+  function build() {
+    if (!document.body || document.querySelector(".v2nav")) return;
+    var path = location.pathname.replace(/index\.html$/, "");
+    var links = [["Hub", "../../index.html", ""], ["Friends", "../friends/index.html", "/friends/"], ["Messages", "../messages/index.html", "/messages/"],
+      ["Leaderboard", "../leaderboard/index.html", "/leaderboard/"], ["Season Pass", "../pass/index.html", "/pass/"]];
+    var bar = document.createElement("div");
+    bar.className = "v2nav";
+    bar.innerHTML = '<a class="brand" href="../../index.html" aria-label="Grok Games hub"><svg viewBox="0 0 120 132" aria-hidden="true">' +
+      '<g fill="none" stroke-linejoin="round" stroke-linecap="round"><path d="M60 3 L114 30 L100 100 L60 127 L20 100 L6 30 Z" stroke="#ff3fb4" stroke-width="3"/><path d="M60 14 L100 34 L90 92 L60 112 L30 92 L20 34 Z" stroke="#27e6ff" stroke-width="2"/></g>' +
+      '<text x="60" y="84" text-anchor="middle" font-family="Georgia,serif" font-size="68" font-weight="700" fill="#ffd3f0" stroke="#ff3fb4" stroke-width="1.5">G</text></svg>' +
+      '<span class="wm"><span>GROK</span><span>GAMES</span></span></a><nav aria-label="Hub pages">' +
+      links.map(function (l) { return '<a href="' + l[1] + '"' + (l[2] && path.indexOf(l[2]) >= 0 ? ' class="on"' : "") + ">" + l[0] + "</a>"; }).join("") + "</nav>";
+    document.body.setAttribute("data-v2", "1");
+    document.body.insertBefore(bar, document.body.firstChild);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build); else build();
+})();

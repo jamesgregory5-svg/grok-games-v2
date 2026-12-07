@@ -740,18 +740,19 @@
     css.id = "gg-owner-alert-style";
     css.textContent =
       "#gg-owner-alert{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;" +
-      "background:rgba(0,0,0,.55);font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;padding:16px;}" +
-      "#gg-owner-alert .gg-box{width:min(420px,100%);background:#fff;color:#111;border-radius:14px;padding:22px 20px 18px;" +
-      "box-shadow:0 16px 50px rgba(0,0,0,.35);}" +
-      "#gg-owner-alert h2{margin:0 0 6px;font-size:18px;letter-spacing:-.03em;}" +
+      "background:rgba(8,2,18,.72);font-family:'Avenir Next','Century Gothic','Segoe UI',Montserrat,system-ui,sans-serif;padding:16px;backdrop-filter:blur(3px);}" +
+      "#gg-owner-alert .gg-box{width:min(420px,100%);background:rgba(14,6,26,.96);color:#fbeaff;border:2px solid #ff3fb4;border-radius:16px;padding:22px 20px 18px;" +
+      "box-shadow:0 0 18px #ff3fb4,0 0 48px rgba(255,63,180,.4),inset 0 0 18px rgba(255,63,180,.18);}" +
+      "#gg-owner-alert h2{margin:0 0 6px;font-size:18px;letter-spacing:.08em;text-transform:uppercase;color:#ffd7f1;text-shadow:0 0 10px #ff3fb4;}" +
       "#gg-owner-alert p{margin:0 0 16px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;}" +
-      "#gg-owner-alert .gg-sub{margin:0 0 10px;color:#555;font-size:12px;font-weight:600;}" +
-      "#gg-owner-alert button{height:40px;padding:0 16px;border:0;border-radius:8px;background:#111;color:#fff;" +
-      "font-size:14px;font-weight:650;cursor:pointer;width:100%;}" +
+      "#gg-owner-alert .gg-sub{margin:0 0 10px;color:#c9a4dc;font-size:12px;font-weight:600;}" +
+      "#gg-owner-alert button{height:42px;padding:0 16px;border:2px solid #ff3fb4;border-radius:10px;background:rgba(255,63,180,.2);color:#ffe3f6;" +
+      "font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;width:100%;box-shadow:0 0 10px rgba(255,63,180,.55),inset 0 0 8px rgba(255,63,180,.25);}" +
+      "#gg-owner-alert button:hover{background:rgba(255,63,180,.38);}" +
       "#gg-owner-alert .gg-actions{display:flex;gap:8px;}" +
       "#gg-owner-alert .gg-actions button{width:auto;flex:1;}" +
-      "#gg-owner-alert .gg-actions button.gg-alt{background:#eee;color:#111;}" +
-      "#gg-owner-alert .gg-actions button.gg-alt:hover{background:#e2e2e2;}";
+      "#gg-owner-alert .gg-actions button.gg-alt{background:rgba(39,230,255,.08);color:#d4fbff;border-color:rgba(39,230,255,.6);box-shadow:none;}" +
+      "#gg-owner-alert .gg-actions button.gg-alt:hover{background:rgba(39,230,255,.22);box-shadow:0 0 10px rgba(39,230,255,.55);}";
     document.head.appendChild(css);
   }
 
@@ -1342,16 +1343,17 @@
     var mount = function () {
       if (!document.body) return setTimeout(mount, 50);
       if (document.getElementById("gg-announce")) return;
-      var bg = a.tone === "warn" ? "#b42318" : a.tone === "event" ? "#7c3aed" : "#111";
+      var bc = a.tone === "warn" ? "#ff5a7a" : a.tone === "event" ? "#27e6ff" : "#ff3fb4";
+      var bg = "rgba(14,6,26,.96)";
       var el = document.createElement("div");
       el.id = "gg-announce";
       el.setAttribute("role", "status");
       el.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483645;max-width:min(720px,calc(100% - 20px));" +
-        "background:" + bg + ";color:#fff;border-radius:12px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;" +
-        "font:600 14px/1.35 Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3);";
+        "background:" + bg + ";color:#fbeaff;border:1.5px solid " + bc + ";border-radius:12px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;" +
+        "font:600 14px/1.35 'Avenir Next','Century Gothic','Segoe UI',Montserrat,system-ui,sans-serif;box-shadow:0 0 14px " + bc + ",inset 0 0 12px rgba(255,63,180,.15);";
       el.innerHTML = '<span style="flex:1;min-width:0;overflow-wrap:anywhere"><b style="opacity:.75;font-size:11px;letter-spacing:.06em;text-transform:uppercase;display:block">Announcement' +
         (a.from ? " · " + escapeAlertHtml(a.from) : "") + "</b>" + escapeAlertHtml(a.text) + "</span>" +
-        '<button type="button" aria-label="Dismiss" style="border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;flex:none">×</button>';
+        '<button type="button" aria-label="Dismiss" style="border:1px solid rgba(39,230,255,.6);background:rgba(39,230,255,.12);color:#d4fbff;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;flex:none">×</button>';
       el.querySelector("button").addEventListener("click", function () {
         try { localStorage.setItem("gg-ann-dismissed", a.id); } catch (e) {}
         if (el.parentNode) el.parentNode.removeChild(el);
