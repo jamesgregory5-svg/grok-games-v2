@@ -8,6 +8,10 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.1.2 (City Sim v3.20.5)
+
+- City Sim: removed the random-colored crate cubes along the docks (they had no gameplay purpose). Warehouses, cranes, and piers stay.
+
 ## V2.1.1 (City Sim v3.20.4)
 
 - City Sim: all vehicles are about 15% faster (top speed and acceleration). Handling is unchanged.
