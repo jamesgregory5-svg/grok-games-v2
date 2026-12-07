@@ -728,7 +728,7 @@
       path: String(path || "/").slice(0, 200)
     }).catch(function () {});
     if (presenceState.pubRef) {
-      var pub = { name: presenceName(), page: page, st: presenceStatus(page) };
+      var pub = { name: presenceName(), page: page, st: presenceStatus(page), at: firebase.database.ServerValue.TIMESTAMP };
       if (presenceState.watch) pub.w = presenceState.watch;
       presenceState.pubRef.set(pub).catch(function () {});
     }
@@ -1173,6 +1173,12 @@
     if (!presenceState.visBound) {
       presenceState.visBound = true;
       try {
+        window.addEventListener("pagehide", function () {
+          try { if (presenceState.pubRef) presenceState.pubRef.remove(); } catch (e) {}
+          try { if (presenceState.meRef) presenceState.meRef.remove(); } catch (e) {}
+        });
+      } catch (e) {}
+      try {
         document.addEventListener("visibilitychange", function () {
           if (presenceState.started && presenceState.meRef) writePresence();
         });
@@ -1397,29 +1403,46 @@
     watchOnline: function (cb) {
       if (!fbRtdb || !fbUser) return function () {};
       var ref = fbRtdb.ref("online");
-      var h = ref.on("value", function (snap) {
-        var val = snap.val() || {};
-        var out = [];
+      var STALE_MS = 120000; // ignore sessions whose heartbeat is older than 2 minutes
+      var offset = 0, last = null, offRef = null, offH = null;
+      try {
+        offRef = fbRtdb.ref(".info/serverTimeOffset");
+        offH = offRef.on("value", function (s) { offset = Number(s.val()) || 0; });
+      } catch (e) {}
+      function build() {
+        var val = last || {};
+        var now = Date.now() + offset;
+        var byUid = {};
         Object.keys(val).forEach(function (uid) {
           var sessions = val[uid] || {};
-          var pages = [], name = null, rank = 0, w = null;
+          var pages = [], name = null, rank = 0, w = null, alive = false;
           var RANK = { away: 1, online: 2, game: 3 };
           Object.keys(sessions).forEach(function (sid) {
             var s = sessions[sid];
             if (!s || typeof s !== "object") return;
+            if (!(typeof s.at === "number" && now - s.at <= STALE_MS)) return; // no heartbeat or stale = ghost
+            alive = true;
             if (s.name) name = s.name;
             if (s.w) w = s.w;
             var r = RANK[s.st || "online"] || 2;
             if (r > rank) rank = r;
             if (s.page && s.st !== "away" && pages.indexOf(s.page) < 0) pages.push(s.page);
           });
+          if (!alive || !name) return;
           var st = rank === 3 ? "game" : rank === 1 ? "away" : "online";
-          if (name) out.push({ uid: uid, name: name, pages: pages, st: st, w: w, me: uid === fbUser.uid });
+          byUid[uid] = { uid: uid, name: name, pages: pages, st: st, w: w, me: uid === fbUser.uid };
         });
+        var out = Object.keys(byUid).map(function (k) { return byUid[k]; });
         out.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
-        cb(out);
-      }, function () { cb(null); });
-      return function () { try { ref.off("value", h); } catch (e) {} };
+        return out;
+      }
+      var h = ref.on("value", function (snap) { last = snap.val() || {}; cb(build()); }, function () { cb(null); });
+      var tick = setInterval(function () { if (last) cb(build()); }, 30000);
+      return function () {
+        try { ref.off("value", h); } catch (e) {}
+        try { if (offRef) offRef.off("value", offH); } catch (e) {}
+        clearInterval(tick);
+      };
     },
 
     currentUid: function () {

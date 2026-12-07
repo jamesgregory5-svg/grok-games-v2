@@ -8,6 +8,10 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.0.1
+
+- Members Online ignores stale sessions (heartbeat older than 2 minutes), dedupes by player, and cleans up when a page closes.
+
 ## V2.0.0
 
 - New Miami night opening page with an ENTER button, and a restyled hub with a membership card, Members Online panel, neon game tiles and a leaderboard strip.
