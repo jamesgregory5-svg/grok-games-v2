@@ -78,22 +78,19 @@
     .members .tag { margin:12px 0 0; text-align:center; font-family:Georgia,serif; font-style:italic; font-size:11px; color:#c9a4dc; }
     .tiles { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px; }
     .tile { position:relative; display:flex; flex-direction:column; text-decoration:none; padding:10px; border-radius:14px; background:rgba(12,4,24,.88); min-width:0;
-      border:2.5px solid var(--pink); box-shadow:0 0 12px var(--pink), 0 0 30px rgba(255,63,180,.45), inset 0 0 14px rgba(255,63,180,.35); transition:transform .18s, box-shadow .18s; }
-    .tile.c { border-color:var(--cyan); box-shadow:0 0 12px var(--cyan), 0 0 30px rgba(39,230,255,.45), inset 0 0 14px rgba(39,230,255,.3); }
-    .tile:hover, .tile:focus-visible { transform:translateY(-5px); outline:none; box-shadow:0 0 18px var(--pink), 0 0 48px rgba(255,63,180,.8), inset 0 0 18px rgba(255,63,180,.5); }
-    .tile.c:hover, .tile.c:focus-visible { box-shadow:0 0 18px var(--cyan), 0 0 48px rgba(39,230,255,.8), inset 0 0 18px rgba(39,230,255,.45); }
-    .tile h3 { margin:4px 0 0; text-align:center; font-weight:700; font-size:clamp(17px,1.9vw,26px); letter-spacing:.08em; text-transform:uppercase; color:#ffd7f1; text-shadow:0 0 10px var(--pink), 0 0 22px var(--pink); }
-    .tile.c h3 { color:#d4fbff; text-shadow:0 0 10px var(--cyan), 0 0 22px var(--cyan); }
+      border:2.5px solid var(--pink); box-shadow:0 0 12px var(--pink), 0 0 30px rgba(255,63,180,.45), inset 0 0 14px rgba(255,63,180,.35); transition:transform .3s ease, box-shadow .3s ease, border-color .3s ease; }
+    .tile:hover, .tile:focus-visible { transform:translateY(-5px); outline:none; border-color:var(--cyan); box-shadow:0 0 18px var(--cyan), 0 0 48px rgba(39,230,255,.8), inset 0 0 18px rgba(39,230,255,.45); }
+    .tile:hover h3, .tile:focus-visible h3 { color:#d4fbff; text-shadow:0 0 10px var(--cyan), 0 0 22px var(--cyan); }
+    .tile:hover .d, .tile:focus-visible .d { border-color:var(--pink); box-shadow:0 0 6px var(--pink); }
+    .tile:hover .go, .tile:focus-visible .go { color:#d4fbff; border-color:rgba(39,230,255,.8); background:rgba(39,230,255,.25); }
+    .tile h3 { margin:4px 0 0; text-align:center; font-weight:700; font-size:clamp(17px,1.9vw,26px); letter-spacing:.08em; text-transform:uppercase; color:#ffd7f1; text-shadow:0 0 10px var(--pink), 0 0 22px var(--pink); transition:color .3s ease, text-shadow .3s ease; }
     .tile .d { width:8px; height:8px; margin:7px auto 9px; border:1.5px solid var(--cyan); transform:rotate(45deg); box-shadow:0 0 6px var(--cyan); }
-    .tile.c .d { border-color:var(--pink); box-shadow:0 0 6px var(--pink); }
     .tile .art { flex:1; aspect-ratio:3/4.1; border-radius:8px; background-size:cover; background-position:center; box-shadow:inset 0 0 22px rgba(0,0,0,.55); }
-    .tile .go { margin:10px auto 2px; font-size:11px; letter-spacing:.3em; text-indent:.3em; text-transform:uppercase; color:#ffd7f1; border:1px solid rgba(255,63,180,.7); border-radius:999px; padding:6px 18px; background:rgba(255,63,180,.12); }
-    .tile.c .go { color:#d4fbff; border-color:rgba(39,230,255,.7); background:rgba(39,230,255,.1); }
-    .tile:hover .go { background:rgba(255,63,180,.35); }
+    .tile .go { margin:10px auto 2px; font-size:11px; letter-spacing:.3em; text-indent:.3em; text-transform:uppercase; color:#ffd7f1; border:1px solid rgba(255,63,180,.7); border-radius:999px; padding:6px 18px; background:rgba(255,63,180,.12); transition:all .3s ease; }
     .more { margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px; }
-    .mini { display:flex; align-items:center; gap:10px; text-decoration:none; padding:8px 12px 8px 8px; border-radius:12px; background:var(--panel); border:1.5px solid rgba(39,230,255,.7); min-width:0;
-      box-shadow:0 0 10px rgba(39,230,255,.35), inset 0 0 10px rgba(39,230,255,.1); transition:transform .15s, box-shadow .15s; }
-    .mini:hover { transform:translateY(-2px); box-shadow:0 0 16px rgba(39,230,255,.7), inset 0 0 12px rgba(39,230,255,.2); }
+    .mini { display:flex; align-items:center; gap:10px; text-decoration:none; padding:8px 12px 8px 8px; border-radius:12px; background:var(--panel); border:1.5px solid var(--pink); min-width:0;
+      box-shadow:0 0 10px rgba(255,63,180,.55), inset 0 0 10px rgba(255,63,180,.18); transition:transform .3s ease, box-shadow .3s ease, border-color .3s ease; }
+    .mini:hover, .mini:focus-visible { transform:translateY(-2px); outline:none; border-color:var(--cyan); box-shadow:0 0 16px rgba(39,230,255,.8), inset 0 0 12px rgba(39,230,255,.25); }
     .mini .ic { width:38px; height:38px; border-radius:9px; flex:none; box-shadow:inset 0 0 8px rgba(0,0,0,.4); }
     .mini b { font-size:13px; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .lbstrip { margin-top:16px; display:flex; align-items:center; gap:18px; padding:12px 18px; min-height:62px; }
@@ -421,7 +418,7 @@
       MAIN.forEach(function (id, i) {
         var g = gameById(id); if (!g) return;
         var a = document.createElement("a");
-        a.className = "tile" + (i === 3 ? " c" : "");
+        a.className = "tile";
         a.href = tileHref(g);
         a.title = g.description;
         a.innerHTML = '<h3>' + g.title.replace("Grok ", "").replace(" GM Mode", " GM") + '</h3><div class="d"></div><div class="art" style="background-image:url(' + g.art + ')"></div><span class="go">Play</span>';
