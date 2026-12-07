@@ -8,6 +8,12 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.0.3 (City Sim v3.20.3)
+
+- City Sim: a Miami-night loading screen: CITY SIM with a real "Loading NN%" (it follows the actual map build steps) and a thin neon bar; it fades out when the game is ready.
+- City Sim: cars now hurt players on foot (CPU in duels and other players online), scaled by speed: no damage at walking pace, up to 48 for a fast hit, credited to the driver and synced like gun damage. A player inside a car still never dies.
+- City Sim: a fast car hit can knock off a limb, cartoon style (it vanishes in a puff, no blood). Lose a leg and you hobble slowly; lose an arm and it's hidden but guns still work. Limbs come back on respawn, and it all syncs online.
+
 ## V2.0.2 (City Sim v3.20.2)
 
 - City Sim: the empty grey pill above the duel score is gone (it only shows when it has text).

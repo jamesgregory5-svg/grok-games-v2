@@ -557,6 +557,54 @@ html,body{height:100%;overflow:hidden}
 </style>
 </head>
 <body>
+<div id="csLoad" aria-live="polite"><canvas id="csLoadSky" aria-hidden="true"></canvas><div class="cl-in"><div class="cl-t">CITY SIM</div><div class="cl-p">Loading <b id="csLoadPct">0</b>%</div><div class="cl-bar"><i id="csLoadBar"></i></div></div></div>
+<style>
+#csLoad{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 80% at 50% 100%,#3a0d4a 0%,#14061f 55%,#0b0414 100%);color:#fbeaff;font-family:"Avenir Next","Century Gothic","Segoe UI",Montserrat,system-ui,sans-serif;transition:opacity .5s ease}
+#csLoad.out{opacity:0;pointer-events:none}#csLoad.gone{display:none}
+#csLoadSky{position:absolute;left:0;right:0;bottom:0;width:100%;height:42%}
+#csLoad .cl-in{position:relative;text-align:center;margin-top:-8vh}
+#csLoad .cl-t{font-size:clamp(44px,9vw,96px);font-weight:900;letter-spacing:.08em;color:#fff;text-shadow:0 0 10px #ff3fb4,0 0 28px #ff3fb4,0 0 2px #fff}
+#csLoad .cl-p{margin-top:14px;font-size:clamp(24px,4.4vw,44px);font-weight:800;color:#8af3ff;text-shadow:0 0 12px #27e6ff}
+#csLoad .cl-bar{margin:18px auto 0;width:min(420px,70vw);height:4px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden}
+#csLoad .cl-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff3fb4,#27e6ff);box-shadow:0 0 10px #ff3fb4;transition:width .25s ease}
+</style>
+<script>
+// City Sim loading screen: percentage comes from real boot / world-build steps (csLoadStep calls)
+(function () {
+  var shown = 0;
+  window.csLoadSet = function (pct) {
+    var el = document.getElementById("csLoad"); if (!el) return;
+    pct = Math.max(shown, Math.min(100, Math.round(pct))); shown = pct;
+    el.classList.remove("gone", "out");
+    document.getElementById("csLoadPct").textContent = pct;
+    document.getElementById("csLoadBar").style.width = pct + "%";
+  };
+  window.csLoadStart = function () { shown = 0; window.csLoadSet(0); };
+  window.csLoadDone = function () {
+    var el = document.getElementById("csLoad"); if (!el || el.classList.contains("gone")) return;
+    window.csLoadSet(100);
+    setTimeout(function () { el.classList.add("out"); setTimeout(function () { if (el.classList.contains("out")) el.classList.add("gone"); }, 520); }, 180);
+  };
+  window.csLoadStep = function (pct) { window.csLoadSet(pct); return new Promise(function (r) { setTimeout(r, 0); }); };
+  // buildings-only neon skyline (no trees/palms)
+  var c = document.getElementById("csLoadSky"), x = c.getContext("2d");
+  function draw() {
+    var w = c.width = c.clientWidth || innerWidth, h = c.height = c.clientHeight || innerHeight * 0.42, s = 7, X = 0;
+    while (X < w) {
+      s = (s * 16807) % 2147483647;
+      var bw = 26 + s % 60, bh = h * (0.25 + (s % 1000) / 1000 * 0.7);
+      x.fillStyle = "#12051d"; x.fillRect(X, h - bh, bw, bh);
+      x.fillStyle = (s % 3) ? "rgba(255,63,180,.85)" : "rgba(39,230,255,.85)"; x.fillRect(X, h - bh, bw, 2);
+      x.fillStyle = "rgba(255,200,240,.22)";
+      for (var wy = h - bh + 10; wy < h - 8; wy += 12) for (var wx = X + 5; wx < X + bw - 6; wx += 9) if (((wx * 7 + wy * 3 + s) % 5) < 2) x.fillRect(wx, wy, 4, 5);
+      X += bw + 3;
+    }
+    var g = x.createLinearGradient(0, h - 3, 0, h); g.addColorStop(0, "#ff3fb4"); g.addColorStop(1, "#27e6ff"); x.fillStyle = g; x.fillRect(0, h - 3, w, 3);
+  }
+  try { draw(); } catch (e) {}
+  window.csLoadSet(8);
+})();
+</script>
 <div id="app">
   <div class="ver" id="ver"></div>
   <div class="menu-shell">
@@ -38405,6 +38453,9 @@ void main() {
   }
   async function buildWorld() {
     if (readyWorld) return;
+    try { window.csLoadStart && window.csLoadStart(); } catch (e) {}
+    const LS = (p) => (window.csLoadStep ? window.csLoadStep(p) : Promise.resolve());
+    await LS(3);
     worldScene = new Scene();
     setupWorldLighting(worldScene);
     addStreet(worldScene);
@@ -38413,23 +38464,28 @@ void main() {
     } catch (e) {
       console.warn("merge streets", e);
     }
+    await LS(10);
     await addBuildings(worldScene);
+    await LS(32);
     try {
       buildBeachAndPier(worldScene);
     } catch (e) {
       console.warn("beach", e);
     }
     await addLightsProps(worldScene);
+    await LS(42);
     try {
       addOuterCity(worldScene);
     } catch (e) {
       console.warn("outer city", e);
     }
+    await LS(55);
     try {
       await dressOuterTrees(worldScene);
     } catch (e) {
       console.warn("outer trees", e);
     }
+    await LS(60);
     const kinds = VEHICLE_KINDS.filter((v) => v.id !== "watch" && !v.at);
     const parked = [
       ["gt", -30, 0 + PARK_EAST, Math.PI / 2, 11866651],
@@ -38475,7 +38531,9 @@ void main() {
       const k3 = pool[pk++ % pool.length];
       parked.push([k3.id, x, z, east ? Math.PI / 2 : -Math.PI / 2, k3.color]);
     }
+    let carN = 0;
     for (const [id, x, z, yaw, col] of parked) {
+      if (carN++ % 4 === 0) await LS(60 + 25 * carN / parked.length);
       const k2 = VEHICLE_KINDS.find((v) => v.id === id) || kinds[0];
       const veh = await makeCar(k2.url, x, z, yaw, col, { parked: true, model: k2.id, shape: k2.shape, mass: k2.mass, engineMul: k2.engineMul });
       if (veh) veh._home = { id: k2.id, x, z, yaw, color: col };
@@ -38491,7 +38549,9 @@ void main() {
     } catch (e) {
       console.warn("traffic", e);
     }
+    await LS(88);
     await seedPedPool();
+    await LS(92);
     mergeWorldStatics(worldScene);
     try {
       bakeOuterChunks();
@@ -38525,6 +38585,7 @@ void main() {
       console.warn("orphan colliders", e);
     }
     readyWorld = true;
+    try { window.csLoadDone && window.csLoadDone(); } catch (e) {}
   }
   function finishMergedMesh(mesh, geom) {
     if (geom) {
@@ -39851,6 +39912,7 @@ void main() {
     const blast0 = c._blastIn;
     const exploded0 = !!c.exploded;
     const rad = spd >= RUNOVER_SPEED ? RUNOVER_RADIUS : RUNOVER_RADIUS * 0.82;
+    try { duelRunover(c, x0, z0, x1, z1, spd); } catch (e) {}
     // Instant kills on contact even at low speed; only a clearly parked car is skipped.
     if (spd < 0.35) return 0;
     for (const n of list) {
@@ -42548,6 +42610,14 @@ void main() {
         if (S1) { _mxD.set(Math.sin(ry + hipYaw * 0.45), 0, Math.cos(ry + hipYaw * 0.45)); _mxC.set(Math.sin(ry), 0, Math.cos(ry)); mxTurn(S1, _mxD, _mxC, 1); }
       }
       if (model) model.position.y = -(rec.legDrop || 0);
+      if (model) {
+        if (p && p._goreLegs === 1 && moving && !car && !dying) {
+          rec._limpPh = (rec._limpPh || 0) + rdt * (4 + spd * 1.6);
+          const sn = Math.sin(rec._limpPh);
+          model.position.y -= Math.max(0, sn) * 0.11;
+          model.rotation.z = sn * 0.09;
+        } else if (model.rotation.z) model.rotation.z = 0;
+      }
       const SD = rec.gunSide || "Right";
       const RA = bones[SD + "Arm"], RF = bones[SD + "ForeArm"], RH = bones[SD + "Hand"];
       if (RA && RH) {
@@ -42860,10 +42930,12 @@ void main() {
     goreGibs.push({ m: g, vx: d.x * 3.2 + (Math.random() - 0.5) * 1.5, vy: 2.6 + Math.random() * 1.6, vz: d.z * 3.2 + (Math.random() - 0.5) * 1.5, sx: (Math.random() - 0.5) * 12, sz: (Math.random() - 0.5) * 12, r: P.gr, rest: false, trail: 0, hitG: false });
     while (goreGibs.length > 16) { const o = goreGibs.shift(); if (o.m.parent) o.m.parent.remove(o.m); }
   }
+  var goreCartoonNext = false;
   function goreCut(q, part, dir) {
     const g = goreState(q);
     const P = GORE_PARTS[part];
     if (!P.cut || g.lb & (1 << part)) return;
+    if (goreCartoonNext) g.lb |= 4096;
     g.lb |= 1 << part;
     if (P.also != null) g.lb |= 1 << P.also;
     goreVisual(q, part, dir);
@@ -42880,6 +42952,13 @@ void main() {
     if (B[P.b]) { B[P.b].getWorldPosition(_gP); mid.lerp(_gP, 0.5); }
     bone.scale.setScalar(0.001);
     bone.userData.gone = 1;
+    if (goreCartoonNext || (q._gore && q._gore.lb & 4096)) {
+      // v3.20.3 car hit: cartoon limb loss - it just vanishes in a puff, no blood
+      try { limbPuff(mid.clone()); } catch (e) {}
+      if (part === 4 || part === 5) { try { q.toon.setGunSide && q.toon.setGunSide(g2lost(q, 2) ? null : "Left"); } catch (e) {} }
+      if (part === 2 || part === 3) { try { if (q.toon.gunSide === "Left") q.toon.setGunSide(null); } catch (e) {} }
+      return;
+    }
     try { goreGib(q, part, mid.clone(), dir ? dir.clone() : null); } catch (e) {}
     goreEmit.push({ q, bone, t: 0, n: 0, head: part === 0 });
     while (goreEmit.length > 8) goreEmit.shift();
@@ -42906,6 +42985,47 @@ void main() {
     const thighs = (lb & (1 << 6) ? 1 : 0) + (lb & (1 << 8) ? 1 : 0);
     if (q.toon) q.toon.legDrop = legs === 2 ? (thighs ? 0.82 : 0.42) : 0;
   }
+  function limbPuff(pos) {
+    const sc = api2 && api2.worldScene; if (!sc) return;
+    const m = new Mesh(new SphereGeometry(0.22, 10, 8), new MeshBasicMaterial({ color: 0xf4f0ff, transparent: true, opacity: 0.9, depthWrite: false }));
+    m.position.copy(pos); sc.add(m);
+    const t0 = performance.now();
+    const tick = () => { const k = (performance.now() - t0) / 450; if (k >= 1) { sc.remove(m); m.geometry.dispose(); m.material.dispose(); return; } m.scale.setScalar(1 + k * 2.6); m.material.opacity = 0.9 * (1 - k); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
+  // v3.20.3: a car hitting a player on foot. Damage scales with speed (nothing at walking pace),
+  // credited to the driver; online it goes through the same hit path as gun damage. A hard hit may take a limb.
+  function duelRunover(c, x0, z0, x1, z1, spd) {
+    if (typeof duelFight !== "function" || !duelFight() || !c || c.exploded) return;
+    if (spd < 5) return;
+    const driver = player && player.car === c ? player : (player2 && !player2.remote && player2.car === c ? player2 : null);
+    if (!driver) return;
+    const targets = [];
+    if (driver === player) {
+      if (player2 && !player2.car) targets.push(player2);
+      try { if (DUEL.ffa && FFA && FFA.pawns) for (const k in FFA.pawns) { const q = FFA.pawns[k]; if (q && !q.car) targets.push(q); } } catch (e) {}
+    } else if (player && !player.car) targets.push(player);
+    const now = performance.now();
+    for (const q of targets) {
+      if (!q || q.downed || q.car || (q._runoverT || 0) > now) continue;
+      if (!pedHitBySweep(q, x0, z0, x1, z1, 1.6)) continue;
+      q._runoverT = now + 900;
+      const dmg = Math.min(48, Math.round((spd - 5) * 1.7));
+      if (dmg <= 0) continue;
+      let part = null;
+      if (spd > 16 && Math.random() < 0.35) part = [3, 5, 7, 9][Math.random() * 4 | 0];
+      if (q.remote) {
+        goreNextPart = part != null ? part + ":999:c" : null;
+        duelPawnHurt(q, dmg, driver);
+        goreNextPart = null;
+      } else {
+        if (playerIgnoresDamage(q)) continue;
+        hurtPlayer(dmg, "car", q);
+        if (part != null && !q.downed) { goreCartoonNext = true; try { goreHit(q, part, 999, null); } catch (e) {} goreCartoonNext = false; }
+      }
+      try { if (driver === player) showHitMark(); } catch (e) {}
+    }
+  }
   function goreHit(q, part, raw, dir) {
     if (!q || q.car) return;
     const g = goreState(q);
@@ -42919,6 +43039,7 @@ void main() {
   function goreSync(q, lb) {
     const g = goreState(q);
     if (!lb && g.lb) { goreReset(q); return; }
+    if (lb & 4096) g.lb |= 4096;
     for (let i = 0; i < GORE_PARTS.length; i++) {
       if (lb & (1 << i) && !(g.lb & (1 << i))) {
         g.lb |= 1 << i;
@@ -44696,7 +44817,9 @@ void main() {
             hurtPlayer(+e.d || 0, "shot", player);
             if (e.pt && !player.car) for (const it of String(e.pt).split(",").slice(0, 24)) {
               const a = it.split(":"), pi = a[0] | 0;
+              goreCartoonNext = a[2] === "c";
               if (pi >= 0 && pi < GORE_PARTS.length) try { goreHit(player, pi, +a[1] || 0, null); } catch (x) {}
+              goreCartoonNext = false;
             }
           }
         } else if (e.k === "s" && e.fl) {
@@ -44974,6 +45097,7 @@ void main() {
     $("duelVer").textContent = window.VERSION || "";
   }
   function duelShowMenu() {
+    try { if (!readyWorld && window.csLoadDone) window.csLoadDone(); } catch (e) {}
     duelInstallUi();
     const app = $("app");
     if (app) app.style.display = "none";
@@ -45075,6 +45199,8 @@ void main() {
       scene: () => api2 && api2.worldScene, V3: Vector3, M4: Matrix4,
       equipAny: (id) => { const p = player; if (!p) return false; p.loadout = p.loadout || {}; p.loadout[id] = { own: true, mag: 99, reserve: 99 }; p._duelW = id; p.weaponId = id; bindGunMesh(p, id); if (p.gunMesh) p.gunMesh.visible = true; return p.weaponId; },
       oneHand: () => !!(player && player.toon && player.toon._oneHand),
+      limb: (i, part) => { const q = i ? player2 : player; goreCartoonNext = true; try { goreHit(q, part, 999, null); } finally { goreCartoonNext = false; } return q._gore ? q._gore.lb : 0; },
+      carHitTest: (spd) => { const c = allCars.find((v) => v && !v.exploded && !v.driver); const q = player2; if (!c || !q) return null; const sv = player.car; player.car = c; q.car = null; q.x = c.x; q.z = c.z; const hp0 = q.hp; try { duelRunover(c, c.x - 1, c.z, c.x + 1, c.z, spd); } finally { player.car = sv; } return { hp0, hp: q.hp, lb: q._gore ? q._gore.lb : 0, down: !!q.downed }; },
       wallRay: (ox, oy, oz, dx, dy, dz, far) => { const L = Math.hypot(dx, dy, dz) || 1; const r = worldRayBlock({ x: ox, y: oy, z: oz }, { x: dx / L, y: dy / L, z: dz / L }, far || 100, 0); return r ? { dist: r.dist, src: r.source } : null; },
       wallBetween: (...a) => wallBetween(...a),
       todPick: (n) => duelRoundTod(n),
