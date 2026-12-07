@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"/>
+<title>2048 — Grok Games</title>
+<style>
+:root{--ink:#1a1714;--muted:#6a6158;--bg:#f6f1e8;--board:#bbada0;--empty:#cdc1b4}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Segoe UI","Inter Tight",system-ui,sans-serif;-webkit-font-smoothing:antialiased;touch-action:none}
+a.back{color:var(--ink);text-decoration:none;font-size:12px;letter-spacing:.04em;border-bottom:1px solid #d8d0c4}
+.wrap{min-height:100%;display:flex;flex-direction:column;padding:12px 16px 16px;max-width:560px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:baseline;gap:10px 16px;padding-bottom:8px}
+.word{font-weight:800;letter-spacing:.08em;font-size:28px;margin:0}
+.stats{margin-left:auto;display:flex;gap:8px;align-items:center}
+.pill{background:#bbada0;color:#fff;border-radius:8px;padding:6px 10px;text-align:center;min-width:72px}
+.pill b{display:block;font-size:18px;line-height:1.1}
+.pill span{font-size:10px;letter-spacing:.08em;opacity:.85}
+.btn{appearance:none;border:0;background:#8f7a66;color:#fff;padding:8px 14px;border-radius:8px;cursor:pointer;font:inherit;letter-spacing:.04em}
+.board-wrap{position:relative;width:min(92vw,72vh,480px);margin:12px auto 0;aspect-ratio:1;touch-action:none}
+.grid{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(4,1fr);gap:3.5%;padding:3.5%;background:var(--board);border-radius:12px}
+.cell{background:var(--empty);border-radius:10px}
+.tiles{position:absolute;inset:0;pointer-events:none}
+.tile{position:absolute;left:0;top:0;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#776e65;z-index:1;
+  translate:0 0;scale:1;opacity:1;
+  transition:translate 110ms ease-out;
+  box-shadow:0 3px 8px rgba(0,0,0,.14),0 1px 2px rgba(0,0,0,.08);
+  will-change:translate,scale,opacity}
+.tile.instant{transition:none}
+.tile.born{animation:born 120ms ease-out}
+.tile.merge{animation:merge 120ms ease-out;z-index:2}
+@keyframes born{from{scale:.35;opacity:0}to{scale:1;opacity:1}}
+@keyframes merge{0%{scale:1}55%{scale:1.16}100%{scale:1}}
+.t2{background:#eee4da}.t4{background:#ede0c8}.t8{background:#f2b179;color:#f9f6f2}
+.t16{background:#f59563;color:#f9f6f2}.t32{background:#f67c5f;color:#f9f6f2}
+.t64{background:#f65e3b;color:#f9f6f2}.t128{background:#edcf72;color:#f9f6f2;font-size:.85em}
+.t256{background:#edcc61;color:#f9f6f2;font-size:.85em}.t512{background:#edc850;color:#f9f6f2;font-size:.8em}
+.t1024{background:#edc53f;color:#f9f6f2;font-size:.7em}.t2048{background:#edc22e;color:#f9f6f2;font-size:.7em}
+.tbig{background:#3c3a32;color:#f9f6f2;font-size:.62em}
+.overlay{position:absolute;inset:0;background:rgba(238,228,218,.72);display:flex;align-items:center;justify-content:center;border-radius:12px;z-index:5}
+.panel{text-align:center}
+.panel h2{margin:0 0 8px;font-size:32px;letter-spacing:.06em}
+.fine{font-size:12px;color:var(--muted);text-align:center;margin:14px 0 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../../index.html">Back to Grok Games</a>
+    <h1 class="word">2048</h1>
+    <div class="stats">
+      <div class="pill"><span>SCORE</span><b id="score">0</b></div>
+      <div class="pill"><span>BEST</span><b id="best">0</b></div>
+      <button class="btn" id="new">New</button>
+    </div>
+  </header>
+  <div class="board-wrap" id="board">
+    <div class="grid" id="grid"></div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+  <p class="fine">Join the numbers to make 2048. Arrows or WASD, or swipe. No undo.</p>
+</div>
+<script>
+(function(){
+  const KEY="gg-2048-best";
+  const SLIDE_MS=110;
+  const gridEl=document.getElementById("grid");
+  const tilesEl=document.getElementById("tiles");
+  const board=document.getElementById("board");
+  for(let i=0;i<16;i++){const d=document.createElement("div");d.className="cell";gridEl.appendChild(d);}
+  function loadBest(){try{const n=parseInt(localStorage.getItem(KEY)||"0",10);return Number.isFinite(n)&&n>0?n:0;}catch(e){return 0;}}
+  function saveBest(n){try{if(window.GrokAuth&&GrokAuth.reportScore&&(n|0)>0)GrokAuth.reportScore('g2048',n|0)}catch(e){}const b=Math.max(loadBest(),n|0);try{localStorage.setItem(KEY,String(b));}catch(e){}return b;}
+  function rnd(n){const a=new Uint32Array(1);const max=0x100000000;const lim=max-(max%n);let x;do{crypto.getRandomValues(a);x=a[0];}while(x>=lim);return x%n;}
+  function rand(){const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/0x100000000;}
+  function tileClass(v){return v<=2048?("t"+v):"tbig";}
+
+  let cells,score,best=loadBest(),won,over,keepGoing,idSeq=1;
+  let nodes=new Map(); // id -> HTMLElement, never a full grid re-render
+  let departing=[];    // tiles sliding into a merge, then removed
+  let animating=false,buffered=null,animTimer=null,pendingBorn=[];
+  document.getElementById("best").textContent=best;
+
+  function empty(){return Array.from({length:4},()=>Array(4).fill(null));}
+  function empties(){const o=[];for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(!cells[r][c])o.push([r,c]);return o;}
+  function spawn(){
+    const e=empties();if(!e.length)return null;
+    const [r,c]=e[rnd(e.length)];
+    const t={id:idSeq++,v:rand()<0.9?2:4,r,c,born:true,merged:false};
+    cells[r][c]=t;
+    return t;
+  }
+  function canMove(){
+    if(empties().length)return true;
+    for(let r=0;r<4;r++)for(let c=0;c<4;c++){
+      const v=cells[r][c].v;
+      if(c<3&&cells[r][c+1].v===v)return true;
+      if(r<3&&cells[r+1][c].v===v)return true;
+    }
+    return false;
+  }
+  function slide(dir){
+    let any=false,gained=0;
+    const dying=[];
+    const order=[];
+    for(let r=0;r<4;r++)for(let c=0;c<4;c++)order.push([r,c]);
+    if(dir===1)order.reverse();
+    if(dir===3)order.sort((a,b)=>b[0]-a[0]||b[1]-a[1]);
+    if(dir===2)order.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+    const dr=[0,0,-1,1][dir], dc=[-1,1,0,0][dir];
+    const merged=new Set();
+    for(const [r0,c0] of order){
+      const t=cells[r0][c0];if(!t)continue;
+      let r=r0,c=c0;
+      while(true){
+        const nr=r+dr,nc=c+dc;
+        if(nr<0||nc<0||nr>3||nc>3)break;
+        if(!cells[nr][nc]){r=nr;c=nc;continue;}
+        if(cells[nr][nc].v===t.v&&!merged.has(cells[nr][nc].id)&&!merged.has(t.id)){
+          r=nr;c=nc;
+          const keep=cells[r][c];
+          cells[r0][c0]=null;
+          keep.v*=2;keep.merged=true;keep.born=false;
+          merged.add(keep.id);
+          gained+=keep.v;
+          if(keep.v===2048)won=true;
+          any=true;
+          t.r=r;t.c=c;t.gone=true;
+          dying.push(t);
+        }
+        break;
+      }
+      if(!t.gone&&(r!==r0||c!==c0)){
+        cells[r0][c0]=null;
+        cells[r][c]=t;t.r=r;t.c=c;
+        any=true;
+      }else if(!t.gone){t.r=r0;t.c=c0;}
+    }
+    return {any,gained,dying};
+  }
+
+  function metrics(){
+    const wrap=board.getBoundingClientRect();
+    const w=wrap.width||480;
+    const pad=w*0.035, gap=w*0.035, inner=w-2*pad;
+    const size=(inner-3*gap)/4;
+    return {pad,gap,size};
+  }
+  function xy(r,c,L){
+    return {x:L.pad+c*(L.size+L.gap), y:L.pad+r*(L.size+L.gap)};
+  }
+  function applyBox(n,t,L){
+    n.style.width=n.style.height=L.size+"px";
+    n.style.fontSize=(t.v>=1024?L.size*0.32:L.size*0.42)+"px";
+    const p=xy(t.r,t.c,L);
+    n.style.translate=p.x+"px "+p.y+"px";
+  }
+  function upsert(t,L,opts){
+    opts=opts||{};
+    let n=nodes.get(t.id);
+    if(!n){
+      n=document.createElement("div");
+      n.dataset.id=String(t.id);
+      n.textContent=t.v;
+      tilesEl.appendChild(n);
+      nodes.set(t.id,n);
+      n.className="tile "+tileClass(t.v)+(opts.instant?" instant":"");
+      applyBox(n,t,L);
+      if(opts.born){
+        // start at rest, then fade/scale in without fighting the slide translate
+        n.classList.add("instant");
+        applyBox(n,t,L);
+        void n.offsetWidth;
+        n.classList.remove("instant");
+        n.classList.add("born");
+        n.addEventListener("animationend",()=>n.classList.remove("born"),{once:true});
+      }
+    }else{
+      n.textContent=t.v;
+      n.className="tile "+tileClass(t.v)+(opts.instant?" instant":"")+(opts.merge?" merge":"");
+      if(opts.merge)n.addEventListener("animationend",()=>n.classList.remove("merge"),{once:true});
+      applyBox(n,t,L);
+      if(opts.instant){void n.offsetWidth;n.classList.remove("instant");}
+    }
+    return n;
+  }
+  function scoreboard(){
+    document.getElementById("score").textContent=score;
+    document.getElementById("best").textContent=best;
+  }
+  function renderOverlay(){
+    let ov=document.getElementById("ov");
+    if(over){
+      if(!ov){ov=document.createElement("div");ov.id="ov";ov.className="overlay";board.appendChild(ov);}
+      ov.innerHTML='<div class="panel"><h2>Game over</h2><p>Score '+score+' · Best '+best+'</p><button class="btn" id="again">New game</button></div>';
+      ov.querySelector("#again").onclick=newGame;
+    }else if(won&&!keepGoing){
+      if(!ov){ov=document.createElement("div");ov.id="ov";ov.className="overlay";board.appendChild(ov);}
+      if(ov.dataset.won!=="1"){
+        ov.dataset.won="1";
+        ov.innerHTML='<div class="panel"><h2>2048</h2><p>You made it. Keep going or start over.</p><button class="btn" id="keep">Keep going</button> <button class="btn" id="again">New game</button></div>';
+        ov.querySelector("#keep").onclick=()=>{keepGoing=true;ov.remove();};
+        ov.querySelector("#again").onclick=newGame;
+      }
+    }else if(ov&&keepGoing){/* leave removed */}
+  }
+
+  function paint(opts){
+    opts=opts||{};
+    const L=metrics();
+    scoreboard();
+    const live=[];
+    for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(cells[r][c])live.push(cells[r][c]);
+    const keepIds=new Set(live.map(t=>t.id).concat(departing.map(t=>t.id)));
+    for(const [id,n] of nodes){
+      if(!keepIds.has(id)){n.remove();nodes.delete(id);}
+    }
+    for(const t of live){
+      if(t.born&&!opts.showBorn){
+        // new tile is in game state but not drawn until the slide finishes
+        continue;
+      }
+      upsert(t,L,{instant:!!opts.instant, born:!!t.born&&!!opts.showBorn, merge:!!t.merged&&!opts.instant});
+      t.born=false;t.merged=false;
+    }
+    for(const t of departing) upsert(t,L,{instant:!!opts.instant});
+    if(opts.overlay) renderOverlay();
+  }
+
+  function finishAnim(){
+    if(animTimer){clearTimeout(animTimer);animTimer=null;}
+    for(const t of departing){
+      const n=nodes.get(t.id);
+      if(n)n.remove();
+      nodes.delete(t.id);
+    }
+    departing=[];
+    const born=pendingBorn.slice();
+    pendingBorn=[];
+    for(const t of born) t.born=true;
+    paint({showBorn:true,overlay:true});
+    animating=false;
+  }
+
+  function requestMove(dir){
+    if(over)return false;
+    if(animating){buffered=dir;return false;}
+    return runMove(dir);
+  }
+  function move(dir){
+    if(over)return false;
+    if(animating) finishAnim();
+    return runMove(dir);
+  }
+  function runMove(dir){
+    for(let r=0;r<4;r++)for(let c=0;c<4;c++)if(cells[r][c]){cells[r][c].gone=false;cells[r][c].merged=false;cells[r][c].born=false;}
+    const {any,gained,dying}=slide(dir);
+    if(!any)return false;
+    score+=gained;
+    best=saveBest(score);
+    departing=dying;
+    const fresh=spawn();
+    pendingBorn=fresh?[fresh]:[];
+    if(!canMove())over=true;
+    animating=true;
+    paint({showBorn:false,overlay:false});
+    animTimer=setTimeout(()=>{
+      finishAnim();
+      if(buffered!=null&&!over){
+        const next=buffered;buffered=null;
+        runMove(next);
+      }else buffered=null;
+    },SLIDE_MS);
+    return true;
+  }
+
+  function newGame(){
+    if(animTimer){clearTimeout(animTimer);animTimer=null;}
+    keepGoing=false;buffered=null;animating=false;departing=[];pendingBorn=[];
+    const ov=document.getElementById("ov");if(ov)ov.remove();
+    for(const n of nodes.values())n.remove();
+    nodes=new Map();
+    cells=empty();score=0;won=false;over=false;idSeq=1;
+    const a=spawn(),b=spawn();
+    pendingBorn=[];
+    if(a)a.born=true;if(b)b.born=true;
+    paint({showBorn:true,instant:true,overlay:true});
+  }
+
+  const keymap={ArrowLeft:0,a:0,A:0,ArrowRight:1,d:1,D:1,ArrowUp:2,w:2,W:2,ArrowDown:3,s:3,S:3};
+  document.addEventListener("keydown",e=>{
+    if(!(e.key in keymap))return;
+    e.preventDefault();
+    requestMove(keymap[e.key]);
+  });
+
+  // Smooth swipe: pointer events, one move per gesture once the threshold is crossed
+  let px=0,py=0,pId=null,swiped=false;
+  function onDown(x,y,id,ev){
+    px=x;py=y;pId=id;swiped=false;
+  }
+  function onMove(x,y,ev){
+    if(pId==null||swiped)return;
+    const dx=x-px,dy=y-py;
+    if(Math.hypot(dx,dy)<20)return;
+    ev&&ev.preventDefault&&ev.preventDefault();
+    swiped=true;
+    if(Math.abs(dx)>Math.abs(dy))requestMove(dx>0?1:0);else requestMove(dy>0?3:2);
+  }
+  function onUp(){pId=null;swiped=false;}
+  board.addEventListener("pointerdown",e=>{
+    if(e.pointerType==="mouse"&&e.button!==0)return;
+    onDown(e.clientX,e.clientY,e.pointerId,e);
+    try{board.setPointerCapture(e.pointerId);}catch(err){}
+  });
+  board.addEventListener("pointermove",e=>{
+    if(e.pointerId!==pId)return;
+    onMove(e.clientX,e.clientY,e);
+  },{passive:false});
+  board.addEventListener("pointerup",onUp);
+  board.addEventListener("pointercancel",onUp);
+  document.getElementById("new").onclick=newGame;
+  window.addEventListener("resize",()=>paint({instant:true,showBorn:true,overlay:true}));
+  window.__G2048__={
+    newGame,
+    move,
+    get state(){return {score,best,over,won,cells:cells.map(row=>row.map(t=>t&&t.v)),animating};},
+    flush:finishAnim
+  };
+  newGame();
+})();
+</script>
+</body>
+</html>

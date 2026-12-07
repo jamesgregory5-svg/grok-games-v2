@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grok Games V2</title>
+  <meta name="theme-color" content="#12051f">
+  <style>
+    :root { --pink:#ff3fb4; --pink2:#ff7ad0; --cyan:#27e6ff; --cyan2:#8af3ff; --ink:#fbeaff; --panel:rgba(14,6,26,.84); }
+    * { box-sizing: border-box; }
+    html, body { margin:0; min-height:100%; background:#0b0414; color:var(--ink);
+      font-family:"Avenir Next","Century Gothic","Segoe UI",Montserrat,system-ui,-apple-system,sans-serif; -webkit-font-smoothing:antialiased; }
+    body { min-height:100vh; }
+    .hidden { display:none !important; }
+    a { color:inherit; }
+    /* ---------- neon logo ---------- */
+    .neon-pink { color:#ffd3f0; text-shadow:0 0 4px #fff0, 0 0 8px var(--pink), 0 0 18px var(--pink), 0 0 36px var(--pink); }
+    .neon-cyan { color:#d6fbff; text-shadow:0 0 8px var(--cyan), 0 0 18px var(--cyan), 0 0 36px var(--cyan); }
+    /* ---------- splash ---------- */
+    #splash { position:fixed; inset:0; z-index:50; background:#12051f url(v2/img/splash.jpg) center/cover no-repeat; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+    #splash::before { content:""; position:absolute; inset:0; background:radial-gradient(ellipse at 50% 45%, rgba(10,2,22,.2) 0%, rgba(10,2,22,.6) 70%, rgba(10,2,22,.85) 100%); }
+    .sp-inner { position:relative; text-align:center; display:flex; flex-direction:column; align-items:center; padding:0 16px; margin-top:-3vh; }
+    .sp-emblem { width:clamp(110px,16vw,190px); height:auto; filter:drop-shadow(0 0 10px var(--pink)) drop-shadow(0 0 22px rgba(255,63,180,.6)); }
+    .sp-title { margin:6px 0 0; font-weight:700; letter-spacing:.04em; line-height:1; font-size:clamp(40px,8.4vw,112px); white-space:nowrap; }
+    .sp-title span + span { margin-left:.28em; }
+    .sp-rule { width:min(640px,80vw); height:14px; margin:12px 0 6px; }
+    .sp-tag { margin:0; font-family:Georgia,"Times New Roman",serif; font-size:clamp(14px,2.1vw,26px); letter-spacing:.04em; color:#9ff4ff; text-shadow:0 0 10px rgba(39,230,255,.8); }
+    .enter-btn { margin-top:clamp(18px,4vh,40px); min-width:min(300px,70vw); height:clamp(52px,8vh,64px); padding:0 36px; cursor:pointer; background:rgba(14,3,28,.78); color:#ffe3f6; border:2px solid var(--pink);
+      border-radius:12px; font:inherit; font-size:clamp(18px,2.3vw,26px); font-weight:600; letter-spacing:.3em; text-indent:.3em;
+      box-shadow:0 0 10px var(--pink), 0 0 26px rgba(255,63,180,.6), inset 0 0 14px rgba(255,63,180,.45); text-shadow:0 0 10px var(--pink); transition:transform .15s, box-shadow .15s; }
+    .enter-btn:hover, .enter-btn:focus-visible { transform:translateY(-2px) scale(1.03); box-shadow:0 0 14px var(--pink), 0 0 40px rgba(255,63,180,.85), inset 0 0 20px rgba(255,63,180,.6); outline:none; }
+    .enter-btn i { font-style:normal; color:var(--cyan); text-shadow:0 0 8px var(--cyan); margin:0 14px; font-size:.6em; vertical-align:middle; }
+    .ropes { position:absolute; bottom:0; height:46vh; width:34vw; pointer-events:none; }
+    .ropes.l { left:0; } .ropes.r { right:0; transform:scaleX(-1); }
+    .sp-foot { position:absolute; bottom:10px; left:0; right:0; text-align:center; font-size:11px; letter-spacing:.14em; color:rgba(255,200,240,.55); }
+    /* ---------- app shell ---------- */
+    #app { position:relative; min-height:100vh; background:#0b0414 url(v2/img/hub-bg.jpg) center top/cover fixed no-repeat; }
+    #app::before { content:""; position:fixed; inset:0; background:linear-gradient(180deg, rgba(8,2,18,.25) 0%, rgba(8,2,18,.65) 55%, rgba(8,2,18,.9) 100%); pointer-events:none; }
+    .shell { position:relative; width:min(1240px, calc(100% - 40px)); margin:0 auto; padding:14px 0 18px; }
+    .nav { display:grid; grid-template-columns:auto 1fr auto; align-items:center; gap:18px; margin-bottom:18px; }
+    .brand { display:flex; align-items:center; gap:8px; text-decoration:none; }
+    .brand svg { width:44px; height:auto; filter:drop-shadow(0 0 6px var(--pink)); }
+    .brand .wm { display:flex; flex-direction:column; font-weight:700; font-size:22px; line-height:.95; letter-spacing:.05em; }
+    .brand .wm span:last-child { font-size:20px; letter-spacing:.14em; }
+    .navlinks { display:flex; justify-content:center; gap:clamp(12px,2.6vw,38px); flex-wrap:wrap; }
+    .navlinks a { text-decoration:none; font-size:12px; letter-spacing:.22em; text-transform:uppercase; color:#ffd1ee; padding:6px 2px; border-bottom:2px solid transparent; }
+    .navlinks a:hover, .navlinks a.on { color:#fff; text-shadow:0 0 10px var(--pink); border-bottom-color:var(--pink); }
+    .userbar { justify-self:end; }
+    .mcard { display:flex; align-items:center; gap:12px; min-width:250px; padding:8px 14px 8px 8px; border-radius:14px; background:var(--panel); border:1.5px solid var(--pink);
+      box-shadow:0 0 12px rgba(255,63,180,.55), inset 0 0 14px rgba(255,63,180,.18); }
+    .av { width:42px; height:42px; border-radius:50%; flex:none; display:grid; place-items:center; font-weight:700; font-size:18px; color:#fff; border:2px solid var(--cyan); box-shadow:0 0 10px rgba(39,230,255,.6); position:relative; }
+    .av .dot { position:absolute; right:-2px; bottom:-2px; width:11px; height:11px; border-radius:50%; background:#22e06b; border:2px solid #12051f; }
+    .mc-txt { min-width:0; flex:1; display:flex; flex-direction:column; gap:2px; }
+    .mc-name { font-weight:700; font-size:15px; letter-spacing:.02em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:170px; }
+    .online-btn { all:unset; cursor:pointer; font-size:11px; letter-spacing:.06em; color:#ffb6e3; text-decoration:none; }
+    .online-btn:hover { color:#fff; text-shadow:0 0 8px var(--pink); }
+    .signout { all:unset; cursor:pointer; font-size:11px; letter-spacing:.1em; text-transform:uppercase; color:var(--cyan2); border:1px solid rgba(39,230,255,.5); border-radius:8px; padding:5px 8px; }
+    .signout:hover { background:rgba(39,230,255,.15); box-shadow:0 0 10px rgba(39,230,255,.5); }
+    /* ---------- hub layout ---------- */
+    .hub { display:grid; grid-template-columns:250px 1fr; gap:22px; align-items:start; }
+    .panel { background:var(--panel); border:1.5px solid rgba(255,63,180,.85); border-radius:14px; box-shadow:0 0 14px rgba(255,63,180,.4), inset 0 0 18px rgba(255,63,180,.12); backdrop-filter:blur(6px); }
+    .members { padding:16px 14px 14px; }
+    .members h2 { margin:0 0 6px; text-align:center; font-family:Georgia,serif; font-weight:400; font-size:14px; letter-spacing:.2em; color:#ffc4e8; text-transform:uppercase; }
+    .members h2 small { color:var(--cyan2); letter-spacing:.05em; }
+    .diamond { width:9px; height:9px; margin:6px auto 12px; border:1.5px solid var(--cyan); transform:rotate(45deg); box-shadow:0 0 8px var(--cyan); }
+    .members ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; max-height:360px; overflow:auto; }
+    .members li { display:flex; align-items:center; gap:10px; font-size:14px; min-width:0; }
+    .members li .av { width:32px; height:32px; font-size:14px; border-width:1.5px; box-shadow:none; }
+    .members li .who { min-width:0; display:flex; flex-direction:column; flex:1; }
+    .members li .who a.nm { font-weight:600; text-decoration:none; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .members li .where { font-size:11px; color:#c9a4dc; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .members li .watch { font-size:11px; font-weight:700; color:var(--cyan); text-decoration:none; border:1px solid rgba(39,230,255,.5); border-radius:6px; padding:2px 6px; }
+    .members .empty { color:#c9a4dc; font-size:13px; text-align:center; padding:10px 0; display:block; }
+    .invite { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:14px; height:42px; border-radius:10px; text-decoration:none; font-weight:600; letter-spacing:.1em; font-size:12px; text-transform:uppercase;
+      border:1.5px solid var(--pink); color:#ffe3f6; box-shadow:0 0 10px rgba(255,63,180,.6), inset 0 0 10px rgba(255,63,180,.3); background:rgba(255,63,180,.1); }
+    .invite:hover { background:rgba(255,63,180,.25); }
+    .members .tag { margin:12px 0 0; text-align:center; font-family:Georgia,serif; font-style:italic; font-size:11px; color:#c9a4dc; }
+    .tiles { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:16px; }
+    .tile { position:relative; display:flex; flex-direction:column; text-decoration:none; padding:10px; border-radius:14px; background:rgba(12,4,24,.88); min-width:0;
+      border:2.5px solid var(--pink); box-shadow:0 0 12px var(--pink), 0 0 30px rgba(255,63,180,.45), inset 0 0 14px rgba(255,63,180,.35); transition:transform .18s, box-shadow .18s; }
+    .tile.c { border-color:var(--cyan); box-shadow:0 0 12px var(--cyan), 0 0 30px rgba(39,230,255,.45), inset 0 0 14px rgba(39,230,255,.3); }
+    .tile:hover, .tile:focus-visible { transform:translateY(-5px); outline:none; box-shadow:0 0 18px var(--pink), 0 0 48px rgba(255,63,180,.8), inset 0 0 18px rgba(255,63,180,.5); }
+    .tile.c:hover, .tile.c:focus-visible { box-shadow:0 0 18px var(--cyan), 0 0 48px rgba(39,230,255,.8), inset 0 0 18px rgba(39,230,255,.45); }
+    .tile h3 { margin:4px 0 0; text-align:center; font-weight:700; font-size:clamp(17px,1.9vw,26px); letter-spacing:.08em; text-transform:uppercase; color:#ffd7f1; text-shadow:0 0 10px var(--pink), 0 0 22px var(--pink); }
+    .tile.c h3 { color:#d4fbff; text-shadow:0 0 10px var(--cyan), 0 0 22px var(--cyan); }
+    .tile .d { width:8px; height:8px; margin:7px auto 9px; border:1.5px solid var(--cyan); transform:rotate(45deg); box-shadow:0 0 6px var(--cyan); }
+    .tile.c .d { border-color:var(--pink); box-shadow:0 0 6px var(--pink); }
+    .tile .art { flex:1; aspect-ratio:3/4.1; border-radius:8px; background-size:cover; background-position:center; box-shadow:inset 0 0 22px rgba(0,0,0,.55); }
+    .tile .go { margin:10px auto 2px; font-size:11px; letter-spacing:.3em; text-indent:.3em; text-transform:uppercase; color:#ffd7f1; border:1px solid rgba(255,63,180,.7); border-radius:999px; padding:6px 18px; background:rgba(255,63,180,.12); }
+    .tile.c .go { color:#d4fbff; border-color:rgba(39,230,255,.7); background:rgba(39,230,255,.1); }
+    .tile:hover .go { background:rgba(255,63,180,.35); }
+    .more { margin-top:16px; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:12px; }
+    .mini { display:flex; align-items:center; gap:10px; text-decoration:none; padding:8px 12px 8px 8px; border-radius:12px; background:var(--panel); border:1.5px solid rgba(39,230,255,.7); min-width:0;
+      box-shadow:0 0 10px rgba(39,230,255,.35), inset 0 0 10px rgba(39,230,255,.1); transition:transform .15s, box-shadow .15s; }
+    .mini:hover { transform:translateY(-2px); box-shadow:0 0 16px rgba(39,230,255,.7), inset 0 0 12px rgba(39,230,255,.2); }
+    .mini .ic { width:38px; height:38px; border-radius:9px; flex:none; box-shadow:inset 0 0 8px rgba(0,0,0,.4); }
+    .mini b { font-size:13px; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .lbstrip { margin-top:16px; display:flex; align-items:center; gap:18px; padding:12px 18px; min-height:62px; }
+    .lbstrip .lt { font-family:Georgia,serif; letter-spacing:.14em; font-size:18px; text-transform:uppercase; color:#fff; white-space:nowrap; }
+    .lbstrip .lt small { display:block; font-size:10px; letter-spacing:.2em; color:var(--cyan2); font-family:inherit; }
+    .lbstrip .cup { width:44px; height:44px; flex:none; filter:drop-shadow(0 0 6px var(--pink)); }
+    .lbstrip ol { list-style:none; margin:0; padding:0; flex:1; display:flex; gap:clamp(10px,2vw,30px); flex-wrap:wrap; min-width:0; border-left:1px solid rgba(255,63,180,.5); padding-left:18px; }
+    .lbstrip li { font-size:14px; white-space:nowrap; }
+    .lbstrip li i { font-style:normal; color:var(--pink2); margin-right:6px; text-shadow:0 0 8px var(--pink); }
+    .lbstrip li em { font-style:normal; color:var(--cyan2); margin-left:6px; }
+    .lbstrip .lbmsg { color:#c9a4dc; font-size:13px; }
+    .lbstrip a.full { color:var(--cyan); text-decoration:none; font-size:11px; letter-spacing:.16em; text-transform:uppercase; white-space:nowrap; text-shadow:0 0 8px rgba(39,230,255,.6); }
+    .launcher-notice { margin:14px 0 0; padding:10px 14px; border-radius:10px; background:rgba(14,6,26,.7); border:1px solid rgba(255,63,180,.35); color:#d7b9e6; font-size:12px; line-height:1.45; }
+    .foot { text-align:center; margin:12px 0 0; font-size:11px; letter-spacing:.12em; color:rgba(255,200,240,.5); }
+    /* ---------- auth + blocked ---------- */
+    .auth, .blocked-panel { width:min(430px,100%); margin:6vh auto 0; padding:26px 26px 22px; border-radius:16px; background:var(--panel); border:2px solid var(--pink);
+      box-shadow:0 0 16px var(--pink), 0 0 44px rgba(255,63,180,.4), inset 0 0 18px rgba(255,63,180,.2); backdrop-filter:blur(6px); }
+    .auth h2, .blocked-panel h2 { margin:0 0 8px; font-size:24px; letter-spacing:.06em; text-transform:uppercase; color:#ffd7f1; text-shadow:0 0 12px var(--pink); }
+    .auth .lead, .blocked-panel .lead { margin:0 0 14px; font-size:14px; line-height:1.45; color:#e8cdf3; }
+    .auth form { display:flex; flex-direction:column; gap:14px; }
+    .auth .row { display:grid; grid-template-columns:1fr 96px; gap:10px; }
+    .auth #auth-last { text-align:center; text-transform:uppercase; }
+    .auth label { display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:600; letter-spacing:.12em; text-transform:uppercase; color:#ffc4e8; }
+    .auth input { height:42px; padding:0 12px; border:1.5px solid rgba(39,230,255,.55); border-radius:10px; font:inherit; font-size:15px; letter-spacing:0; text-transform:none; color:#fff; background:rgba(6,2,14,.85); outline:none; }
+    .auth #auth-last { text-transform:uppercase; }
+    .auth input:focus { border-color:var(--cyan); box-shadow:0 0 12px rgba(39,230,255,.6); }
+    .auth .error { margin:0; min-height:18px; font-size:13px; color:#ff8aa6; }
+    .auth button[type="submit"] { height:44px; margin-top:4px; cursor:pointer; background:rgba(255,63,180,.18); color:#ffe3f6; border:2px solid var(--pink); border-radius:10px; font:inherit; font-size:13px; font-weight:600; letter-spacing:.22em; text-transform:uppercase; box-shadow:0 0 10px rgba(255,63,180,.6), inset 0 0 10px rgba(255,63,180,.3); }
+    .auth button[type="submit"]:hover { background:rgba(255,63,180,.35); }
+    .auth .notice { margin:0 0 16px; padding:10px 12px; border-radius:10px; background:rgba(39,230,255,.08); border:1px solid rgba(39,230,255,.3); color:#cdeff5; font-size:12px; line-height:1.45; }
+    .auth-switch { margin:14px 0 0; font-size:13px; color:#d7b9e6; }
+    .auth-switch button { border:0; background:none; padding:0; font:inherit; font-weight:700; color:var(--cyan); text-decoration:underline; cursor:pointer; }
+    /* ---------- responsive ---------- */
+    @media (max-width:1000px) {
+      .tiles { grid-template-columns:repeat(2, minmax(0,1fr)); }
+      .hub { grid-template-columns:1fr; }
+      .members ul { max-height:200px; }
+    }
+    @media (max-width:760px) {
+      .nav { grid-template-columns:1fr auto; }
+      .navlinks { grid-column:1 / -1; order:3; gap:10px 16px; }
+      .mcard { min-width:0; }
+      .lbstrip { flex-wrap:wrap; }
+      .lbstrip ol { border-left:0; padding-left:0; flex-basis:100%; }
+      .shell { width:calc(100% - 24px); }
+    }
+    @media (max-width:480px) { .mc-name { max-width:96px; } .tiles { gap:10px; } .tile { padding:7px; } .tile .go { padding:5px 10px; } }
+  </style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="brass" x1="0" x2="1"><stop offset="0" stop-color="#6b4a1e"/><stop offset=".35" stop-color="#f0cf86"/><stop offset=".6" stop-color="#b98a3c"/><stop offset="1" stop-color="#55380f"/></linearGradient>
+    <symbol id="emblem" viewBox="0 0 120 132">
+      <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+        <path d="M60 3 L114 30 L100 100 L60 127 L20 100 L6 30 Z" stroke="#ff3fb4" stroke-width="3"/>
+        <path d="M60 14 L100 34 L90 92 L60 112 L30 92 L20 34 Z" stroke="#27e6ff" stroke-width="2"/>
+        <path d="M60 14 V4 M30 20 L14 36 M90 20 L106 36 M20 34 L10 70 M100 34 L110 70 M60 112 V124" stroke="#ff7ad0" stroke-width="2"/>
+        <path d="M44 14 L28 60 M76 14 L92 60" stroke="#27e6ff" stroke-width="1.2" opacity=".7"/>
+        <path d="M30 92 L60 126 L90 92" stroke="#ff3fb4" stroke-width="1.5" opacity=".8"/>
+      </g>
+      <text x="60" y="84" text-anchor="middle" font-family="Georgia,'Times New Roman',serif" font-size="68" font-weight="700" fill="#ffd3f0" stroke="#ff3fb4" stroke-width="1.5">G</text>
+    </symbol>
+    <symbol id="cup" viewBox="0 0 48 48"><g fill="none" stroke="#ff7ad0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6h20v12a10 10 0 0 1-20 0z"/><path d="M14 10H6c0 8 3 12 9 13M34 10h8c0 8-3 12-9 13"/><path d="M24 28v8M16 42h16M19 36h10v6H19z"/></g></symbol>
+    <symbol id="ropes" viewBox="0 0 400 420" preserveAspectRatio="xMinYMax meet">
+      <g fill="none" stroke-linecap="round">
+        <path d="M60 130 Q130 250 215 205" stroke="#ff3fb4" stroke-width="9"/><path d="M60 130 Q130 250 215 205" stroke="#8af3ff" stroke-width="9" stroke-dasharray="12 14"/>
+        <path d="M215 205 Q280 300 345 232" stroke="#ff3fb4" stroke-width="7"/><path d="M215 205 Q280 300 345 232" stroke="#8af3ff" stroke-width="7" stroke-dasharray="10 12"/>
+      </g>
+      <g>
+        <ellipse cx="60" cy="400" rx="38" ry="9" fill="url(#brass)"/><rect x="53" y="140" width="14" height="260" fill="url(#brass)"/><circle cx="60" cy="128" r="14" fill="url(#brass)"/>
+        <ellipse cx="215" cy="330" rx="26" ry="7" fill="url(#brass)"/><rect x="210" y="215" width="10" height="115" fill="url(#brass)"/><circle cx="215" cy="203" r="11" fill="url(#brass)"/>
+        <ellipse cx="345" cy="300" rx="18" ry="5" fill="url(#brass)"/><rect x="341" y="240" width="8" height="60" fill="url(#brass)"/><circle cx="345" cy="231" r="8" fill="url(#brass)"/>
+      </g>
+    </symbol>
+  </defs>
+</svg>
+
+<!-- Opening page -->
+<section id="splash" aria-label="Grok Games opening page">
+  <svg class="ropes l" aria-hidden="true" preserveAspectRatio="xMinYMax meet"><use href="#ropes"/></svg>
+  <svg class="ropes r" aria-hidden="true" preserveAspectRatio="xMinYMax meet"><use href="#ropes"/></svg>
+  <div class="sp-inner">
+    <svg class="sp-emblem" viewBox="0 0 120 132" aria-hidden="true"><use href="#emblem"/></svg>
+    <h1 class="sp-title"><span class="neon-pink">GROK</span><span class="neon-cyan">GAMES</span></h1>
+    <svg class="sp-rule" viewBox="0 0 640 14" preserveAspectRatio="none" aria-hidden="true"><g stroke-linecap="round"><path d="M0 7H280M360 7H640" stroke="#ff3fb4" stroke-width="2"/><path d="M290 7H350" stroke="#27e6ff" stroke-width="2"/><rect x="313" y="2" width="10" height="10" transform="rotate(45 318 7)" fill="none" stroke="#ff7ad0" stroke-width="2"/></g></svg>
+    <p class="sp-tag">Exclusive. Underground. Legendary.</p>
+    <button type="button" class="enter-btn" id="enter-btn"><i>◆</i>ENTER<i>◆</i></button>
+  </div>
+  <div class="sp-foot">GROK GAMES V2 · FAN-MADE</div>
+</section>
+
+<!-- Hub -->
+<div id="app">
+  <div class="shell">
+    <header class="nav">
+      <a class="brand" href="index.html" aria-label="Grok Games home">
+        <svg viewBox="0 0 120 132" aria-hidden="true"><use href="#emblem"/></svg>
+        <span class="wm"><span class="neon-pink">GROK</span><span class="neon-cyan">GAMES</span></span>
+      </a>
+      <nav class="navlinks" id="navlinks" aria-label="Main"></nav>
+      <div class="userbar hidden" id="userbar"></div>
+    </header>
+
+    <section class="auth hidden" id="auth-panel">
+      <h2 id="auth-title">Create an account</h2>
+      <p class="lead" id="auth-lead">Create an account to play. Your display name is your first name and last initial.</p>
+      <p class="notice" id="auth-notice">Activity on this site — including games you open, feed searches, and pasted links — is visible to the site owner.</p>
+      <form id="auth-form" autocomplete="on">
+        <div class="row" id="name-row">
+          <label id="first-label">First name
+            <input id="auth-first" name="given-name" type="text" autocomplete="given-name" maxlength="24" spellcheck="false" placeholder="First name">
+          </label>
+          <label id="last-label">Last initial
+            <input id="auth-last" name="family-name" type="text" autocomplete="family-name" maxlength="1" spellcheck="false" placeholder="L" aria-label="Last initial">
+          </label>
+        </div>
+        <label id="user-label">Username
+          <input id="auth-user" name="username" type="text" autocomplete="username" maxlength="20" spellcheck="false" placeholder="Username">
+        </label>
+        <label id="pass-label">Password
+          <input id="auth-pass" name="password" type="password" autocomplete="new-password">
+        </label>
+        <label id="confirm-label">Confirm password
+          <input id="auth-confirm" name="confirm-password" type="password" autocomplete="new-password">
+        </label>
+        <label id="bday-label">Birthday
+          <input id="auth-bday" name="bday" type="date" autocomplete="bday">
+        </label>
+        <p class="error" id="auth-error" role="alert"></p>
+        <button type="submit" id="auth-submit">Create account</button>
+      </form>
+      <p class="auth-switch hidden" id="auth-switch"></p>
+    </section>
+
+    <section class="blocked-panel hidden" id="blocked-panel">
+      <h2>Account blocked</h2>
+      <p class="lead">This account has been blocked by the site owner.</p>
+    </section>
+
+    <div class="hub hidden" id="games">
+      <aside class="panel members online-panel" id="online-panel" aria-live="polite">
+        <h2>Members Online <small id="online-count"></small></h2>
+        <div class="diamond"></div>
+        <ul id="online-list"></ul>
+        <a class="invite" id="invite-btn" href="games/friends/index.html">＋ Invite a Member</a>
+        <p class="tag">Exclusive. Underground. Legendary.</p>
+      </aside>
+      <main>
+        <div class="tiles" id="tiles"></div>
+        <div class="more" id="more"></div>
+        <section class="panel lbstrip" id="lbstrip" aria-label="Leaderboard">
+          <svg class="cup" aria-hidden="true"><use href="#cup"/></svg>
+          <div class="lt">Leaderboard<small>Season XP</small></div>
+          <ol id="lb-list"><li class="lbmsg">Loading standings…</li></ol>
+          <a class="full" id="lb-full" href="games/leaderboard/index.html">View full standings →</a>
+        </section>
+      </main>
+    </div>
+    <p class="launcher-notice hidden" id="launcher-notice"></p>
+    <p class="foot" id="foot">GROK GAMES V2 · FAN-MADE GAME HUB BY JAMES</p>
+  </div>
+</div>
+
+  <script src="auth.js"></script>
+  <script>
+    /* Add a game: put a folder in games/ and add one object here.
+       online: true = in the downloaded zip (file://), the tile opens the live
+       web.app version instead, so sign-in and online features work.
+       Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
+    const HUB_BUILD = "2.0.0";
+    const ONLINE_BASE = "https://jamesgregory5-svg.github.io/grok-games-v2/";
+    function tileHref(g) {
+      if (g.online && location.protocol === "file:") {
+        return ONLINE_BASE + g.href.replace(/index\.html(\?.*)?$/, "") + "?build=" + HUB_BUILD;
+      }
+      return g.href;
+    }
+    const GAMES = [
+      {
+        id: "tour-sim",
+        art: "v2/img/tour.jpg",
+        title: "Tour Sim",
+        description: "A full golf career — tournaments, courses, and life on the tour.",
+        href: "games/tour-sim/index.html",
+        accent: "linear-gradient(160deg, #1d6244 0%, #164C35 55%, #0E3324 100%)",
+        mark: true
+      },
+      {
+        id: "city-sim",
+        art: "v2/img/city.jpg",
+        online: true,
+        title: "City Sim",
+        description: "1v1 duels: challenge someone online or fight a CPU offline. Spin for a weapon, follow the pink arrow, win the round.",
+        href: "games/city-sim/index.html",
+        accent: "linear-gradient(160deg, #ffd0e8 0%, #ff8a5b 48%, #6a2a8a 100%)"
+      },
+      {
+        id: "feed",
+        title: "Link Player",
+        description: "Opens SafeShare in a new tab.",
+        href: "games/feed/index.html?build=1.19.50",
+        accent: "linear-gradient(160deg, #2a2a2e 0%, #111 55%, #c41212 100%)",
+        cta: "Open"
+      },
+      {
+        id: "messages",
+        online: true,
+        title: "Messages",
+        description: "Text other players, one-on-one or in group chats. See when they're typing and when they've read it.",
+        href: "games/messages/index.html?build=1.19.50",
+        accent: "linear-gradient(160deg, #ffffff 0%, #e9edf2 50%, #9aa4b1 100%)",
+        cta: "Open"
+      },
+      {
+        id: "friends",
+        online: true,
+        title: "Friends",
+        description: "Add friends, see who's online or in a game, edit your profile and avatar, and block players.",
+        href: "games/friends/index.html?build=1.19.50",
+        accent: "linear-gradient(160deg, #e0f2fe 0%, #60a5fa 50%, #7c3aed 100%)",
+        cta: "Open"
+      },
+      {
+        id: "leaderboard",
+        online: true,
+        title: "Leaderboard",
+        description: "Top players in every game — this week (resets Monday) and all time. Duel wins, Tour Sim rounds, Snake, 2048, Blast, XP and streaks.",
+        href: "games/leaderboard/index.html?build=1.19.50",
+        accent: "linear-gradient(160deg, #fff7d6 0%, #f5b700 50%, #7a4b00 100%)",
+        cta: "Open"
+      },
+      {
+        id: "pass",
+        online: true,
+        title: "Season Pass",
+        description: "Free monthly pass. Earn XP by logging in and playing to unlock avatar colors, frames and titles.",
+        href: "games/pass/index.html?build=1.19.50",
+        accent: "linear-gradient(135deg, #1e1b4b 0%, #7c3aed 55%, #db2777 100%)",
+        cta: "Open"
+      },
+      {
+        id: "casino",
+        art: "v2/img/casino.jpg",
+        title: "Grok Casino",
+        description: "Hold'em, blackjack, European roulette, and slots — one play-money bankroll.",
+        href: "games/casino/index.html",
+        accent: "linear-gradient(160deg, #e8f4ec 0%, #1f6b46 55%, #0e3d26 100%)"
+      },
+      {
+        id: "grok-blast",
+        title: "Grok Blast",
+        description: "Drag gem pieces onto an 8×8 grid and chain row and column clears.",
+        href: "games/grok-blast/index.html",
+        accent: "linear-gradient(160deg, #f3e8ff 0%, #9b5de5 48%, #4ea8de 100%)"
+      },
+      {
+        id: "grok-snake",
+        title: "Grok Snake",
+        description: "Classic snake. Eat, speed up, and don't hit the walls. Your best score is saved.",
+        href: "games/grok-snake/index.html?build=1.19.23",
+        accent: "linear-gradient(160deg, #e8f8ee 0%, #3fa34d 50%, #14532d 100%)"
+      },
+      {
+        id: "g2048",
+        title: "2048",
+        description: "Slide the tiles, merge the numbers, and try to reach 2048. Best score is saved.",
+        href: "games/2048/index.html",
+        accent: "linear-gradient(160deg, #fde8d0 0%, #f2b179 48%, #edc22e 100%)"
+      },
+      {
+        id: "grok-asylum",
+        title: "Grok Asylum",
+        description: "Escape a dark asylum. First-person horror. Search, restore power, and get out — or last as long as you can.",
+        href: "games/grok-asylum/index.html",
+        accent: "linear-gradient(160deg, #1a1010 0%, #5a1212 48%, #0a0606 100%)"
+      },
+      {
+        id: "mlb-gm",
+        art: "v2/img/mlb.jpg",
+        title: "MLB GM Mode",
+        description: "Run a club: current rosters, trades, free agents, and a season sim. Win the World Series.",
+        href: "games/mlb-gm/index.html",
+        accent: "linear-gradient(160deg, #f4efe4 0%, #c4a36a 48%, #1a2744 100%)"
+      }
+    ];
+
+    const host = document.getElementById("games");
+    const panel = document.getElementById("auth-panel");
+    const userbar = document.getElementById("userbar");
+    const titleEl = document.getElementById("auth-title");
+    const leadEl = document.getElementById("auth-lead");
+    const noticeEl = document.getElementById("auth-notice");
+    const launcherNotice = document.getElementById("launcher-notice");
+    const form = document.getElementById("auth-form");
+    const nameRow = document.getElementById("name-row");
+    const firstInput = document.getElementById("auth-first");
+    const lastInput = document.getElementById("auth-last");
+    const userLabel = document.getElementById("user-label");
+    const userInput = document.getElementById("auth-user");
+    const passLabel = document.getElementById("pass-label");
+    const passInput = document.getElementById("auth-pass");
+    const confirmLabel = document.getElementById("confirm-label");
+    const confirmInput = document.getElementById("auth-confirm");
+    const bdayLabel = document.getElementById("bday-label");
+    const bdayInput = document.getElementById("auth-bday");
+    const errorEl = document.getElementById("auth-error");
+    const submitBtn = document.getElementById("auth-submit");
+    const switchEl = document.getElementById("auth-switch");
+    const blockedPanel = document.getElementById("blocked-panel");
+
+    let cardsBuilt = false;
+    let authMode = "unlock";
+
+    /* Tour Sim "Modern Clean" flag-in-cup mark (cream on deep green) */
+    const TS_MARK = '<svg viewBox="10 0 70 108" xmlns="http://www.w3.org/2000/svg"><circle cx="36" cy="82" r="16" stroke="#F3F1EB" stroke-width="6" fill="none"/><circle cx="36" cy="82" r="7" fill="#0E3324"/><rect x="34" y="8" width="4" height="74" fill="#F3F1EB"/><circle cx="36" cy="8" r="2" fill="#F3F1EB"/><path d="M36 10L76 14.5L76 33.5L36 40Z" fill="#F3F1EB"/></svg>';
+    const MAIN = ["tour-sim", "city-sim", "casino", "mlb-gm"];
+    const TOOLS = ["friends", "messages", "leaderboard", "pass"];
+    const tilesEl = document.getElementById("tiles");
+    const moreEl = document.getElementById("more");
+    function gameById(id) { return GAMES.filter(function (g) { return g.id === id; })[0]; }
+    function buildCards() {
+      if (cardsBuilt) return;
+      cardsBuilt = true;
+      MAIN.forEach(function (id, i) {
+        var g = gameById(id); if (!g) return;
+        var a = document.createElement("a");
+        a.className = "tile" + (i === 3 ? " c" : "");
+        a.href = tileHref(g);
+        a.title = g.description;
+        a.innerHTML = '<h3>' + g.title.replace("Grok ", "").replace(" GM Mode", " GM") + '</h3><div class="d"></div><div class="art" style="background-image:url(' + g.art + ')"></div><span class="go">Play</span>';
+        tilesEl.appendChild(a);
+      });
+      GAMES.forEach(function (g) {
+        if (MAIN.indexOf(g.id) >= 0 || TOOLS.indexOf(g.id) >= 0) return;
+        var a = document.createElement("a");
+        a.className = "mini";
+        a.href = tileHref(g);
+        a.title = g.description;
+        a.innerHTML = '<span class="ic" style="background:' + g.accent + '"></span><b>' + g.title + '</b>';
+        moreEl.appendChild(a);
+      });
+      var nav = document.getElementById("navlinks");
+      var links = [["Home", "index.html", "on"], ["Games", "#tiles"], ["Friends", tileHref(gameById("friends"))], ["Messages", tileHref(gameById("messages"))], ["Leaderboard", tileHref(gameById("leaderboard"))], ["Season Pass", tileHref(gameById("pass"))]];
+      nav.innerHTML = links.map(function (l) { return '<a href="' + l[1] + '"' + (l[2] ? ' class="on"' : '') + '>' + l[0] + '</a>'; }).join("");
+      document.getElementById("invite-btn").href = tileHref(gameById("friends"));
+      document.getElementById("lb-full").href = tileHref(gameById("leaderboard"));
+    }
+
+    function setNotice() {
+      var text = (window.GrokAuth && GrokAuth.activityNotice) || "";
+      noticeEl.textContent = text;
+      launcherNotice.textContent = text;
+    }
+
+    function defaultAuthMode() {
+      var linked = GrokAuth.linkedUsername && GrokAuth.linkedUsername();
+      return linked ? "signin" : "create";
+    }
+
+    function showFields(ids, on) {
+      ids.forEach(function (el) {
+        if (!el) return;
+        el.classList.toggle("hidden", !on);
+        var inputs = el.tagName === "INPUT" ? [el] : el.querySelectorAll("input");
+        inputs.forEach(function (inp) { inp.required = on; inp.disabled = !on; });
+      });
+    }
+
+    function setMode(mode) {
+      authMode = mode;
+      errorEl.textContent = "";
+      switchEl.classList.remove("hidden");
+      if (mode === "create") {
+        showFields([nameRow, userLabel, passLabel, confirmLabel, bdayLabel], true);
+        passInput.autocomplete = "new-password";
+        titleEl.textContent = "Create an account";
+        leadEl.textContent = "Create an account to play. Your display name is your first name and last initial.";
+        submitBtn.textContent = "Create account";
+        switchEl.innerHTML = 'Already have an account? <button type="button" id="to-signin">Sign in</button>';
+      } else if (mode === "complete") {
+        showFields([nameRow, bdayLabel], true);
+        showFields([userLabel, passLabel, confirmLabel], false);
+        titleEl.textContent = "Finish your account";
+        leadEl.textContent = "Add your first name, last initial, and birthday to keep playing.";
+        submitBtn.textContent = "Save and continue";
+        switchEl.classList.add("hidden");
+        switchEl.innerHTML = "";
+      } else {
+        showFields([userLabel, passLabel], true);
+        showFields([nameRow, confirmLabel, bdayLabel], false);
+        passInput.autocomplete = "current-password";
+        titleEl.textContent = "Sign in";
+        leadEl.textContent = "Sign in with your username and password.";
+        submitBtn.textContent = "Sign in";
+        switchEl.innerHTML = 'New here? <button type="button" id="to-create">Create an account</button>';
+      }
+    }
+
+    function hideAll() {
+      panel.classList.add("hidden");
+      host.classList.add("hidden");
+      blockedPanel.classList.add("hidden");
+      launcherNotice.classList.add("hidden");
+      userbar.classList.add("hidden");
+    }
+
+    function showBlocked() {
+      stopOnline();
+      hideAll();
+      userbar.innerHTML = "";
+      blockedPanel.classList.remove("hidden");
+    }
+
+    const onlinePanel = document.getElementById("online-panel");
+    const onlineListEl = document.getElementById("online-list");
+    let onlineUnsub = null, onlineCount = 0;
+    function escHtml(s) {
+      return String(s || "").replace(/[&<>"']/g, function (c) {
+        return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+      });
+    }
+    function renderOnline(list) {
+      if (list === null) { onlineListEl.innerHTML = '<li class="empty">Could not load who\'s online.</li>'; return; }
+      onlineCount = list.length;
+      var oc = document.getElementById("online-count");
+      if (oc) oc.textContent = "(" + onlineCount + ")";
+      var ST = { game: ["#a855f7", "in a game"], online: ["#22e06b", "online"], away: ["#eab308", "away"] };
+      onlineListEl.innerHTML = list.length ? list.map(function (u) {
+        var st = ST[u.st] || ST.online;
+        var where = u.st === "away" ? "away" : (u.pages.length ? "on " + u.pages.join(", ") : st[1]);
+        var watch = u.w && !u.me ? '<a class="watch" href="games/spectate/index.html?w=' + encodeURIComponent(u.w) + '&name=' + encodeURIComponent(u.name) + '">Watch</a>' : "";
+        return '<li>' + avatarHtml(u.uid, u.name, st[0]) + '<span class="who"><a class="nm" href="games/friends/index.html?u=' + encodeURIComponent(u.uid) + '&name=' + encodeURIComponent(u.name) + '">' + escHtml(u.name) + (u.me ? " (you)" : "") +
+          '</a><span class="where">' + escHtml(where) + "</span></span>" + watch + "</li>";
+      }).join("") : '<li class="empty">Nobody else is online right now.</li>';
+    }
+    function hueOf(key) { var h = 0; key = String(key || ""); for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 360; return h; }
+    function avatarHtml(uid, name, dot) {
+      return '<span class="av" style="background:hsl(' + hueOf(uid || name) + ',55%,38%)">' + escHtml(String(name || "?").charAt(0).toUpperCase()) + (dot ? '<i class="dot" style="background:' + dot + '"></i>' : "") + "</span>";
+    }
+    function startOnline() {
+      if (onlineUnsub || !GrokAuth.watchOnline) return;
+      onlineUnsub = GrokAuth.watchOnline(renderOnline);
+    }
+    function stopOnline() {
+      if (onlineUnsub) { onlineUnsub(); onlineUnsub = null; }
+      onlineListEl.innerHTML = "";
+    }
+
+    function showLauncher() {
+      blockedPanel.classList.add("hidden");
+      panel.classList.add("hidden");
+      host.classList.remove("hidden");
+      buildCards();
+      var name = GrokAuth.currentUser();
+      if (GrokAuth.usesOnlineAccounts() && name) {
+        userbar.classList.remove("hidden");
+        userbar.innerHTML = '<div class="mcard">' + avatarHtml(GrokAuth.currentUid && GrokAuth.currentUid(), name, "#22e06b") +
+          '<div class="mc-txt"><span class="mc-name">' + escHtml(name) + '</span><a class="online-btn" id="pass-chip" href="' + tileHref(gameById("pass")) + '">Season Pass</a></div>' +
+          '<button type="button" class="signout" id="signout-btn">Sign out</button></div>';
+        launcherNotice.classList.remove("hidden");
+        startOnline();
+        loadLeaderboard();
+        if (GrokAuth.onPass) GrokAuth.onPass(function (p) {
+          var chip = document.getElementById("pass-chip");
+          if (!chip || !p) return;
+          var xp = p.season === GrokAuth.etSeason() ? p.xp : 0;
+          chip.textContent = "Tier " + Math.min(20, Math.floor(xp / 250)) + " · " + (p.n || 0) + "-day streak";
+        });
+      } else {
+        userbar.classList.add("hidden");
+        userbar.innerHTML = "";
+        launcherNotice.classList.add("hidden");
+        onlineListEl.innerHTML = '<li class="empty">Open the online site to see who is on.</li>';
+        document.getElementById("lb-list").innerHTML = '<li class="lbmsg">Standings are on the online site.</li>';
+      }
+    }
+
+    function showAuth(mode) {
+      stopOnline();
+      blockedPanel.classList.add("hidden");
+      host.classList.add("hidden");
+      userbar.classList.add("hidden");
+      userbar.innerHTML = "";
+      launcherNotice.classList.add("hidden");
+      panel.classList.remove("hidden");
+      form.classList.remove("hidden");
+      errorEl.textContent = "";
+      if (mode !== "complete") form.reset();
+      setMode(mode || defaultAuthMode());
+      setTimeout(function () {
+        try {
+          var first = (mode === "complete" || (mode || defaultAuthMode()) === "create") ? firstInput : userInput;
+          first.focus();
+        } catch (e) {}
+      }, 0);
+    }
+
+    function showAuthUnavailable() {
+      stopOnline();
+      hideAll();
+      panel.classList.remove("hidden");
+      titleEl.textContent = "Sign-in unavailable";
+      leadEl.textContent = "Online accounts are not available right now. Try again in a little while.";
+      form.classList.add("hidden");
+      switchEl.classList.add("hidden");
+    }
+
+    const splash = document.getElementById("splash");
+    function entered() {
+      var params = new URLSearchParams(location.search || "");
+      if (params.get("return") || params.get("elsewhere") === "1" || params.get("blocked") === "1") return true;
+      try { return sessionStorage.getItem("ggEntered") === "1"; } catch (e) { return false; }
+    }
+    document.getElementById("enter-btn").addEventListener("click", function () {
+      try { sessionStorage.setItem("ggEntered", "1"); } catch (e) {}
+      render();
+    });
+    function loadLeaderboard() {
+      var list = document.getElementById("lb-list");
+      try {
+        var db = GrokAuth.firestore && GrokAuth.firestore();
+        if (!db) { list.innerHTML = '<li class="lbmsg">Standings are on the online site.</li>'; return; }
+        db.collection("pass").where("season", "==", GrokAuth.etSeason()).orderBy("xp", "desc").limit(5).get().then(function (snap) {
+          var rows = [];
+          snap.forEach(function (d) { var v = d.data() || {}; if (v.xp > 0) rows.push('<li><i>' + (rows.length + 1) + '</i>' + escHtml(v.name || "Player") + '<em>' + Number(v.xp).toLocaleString() + ' XP</em></li>'); });
+          list.innerHTML = rows.length ? rows.join("") : '<li class="lbmsg">No scores yet this season. Be the first on the board.</li>';
+        }).catch(function () { list.innerHTML = '<li class="lbmsg">Standings are unavailable right now.</li>'; });
+      } catch (e) { list.innerHTML = '<li class="lbmsg">Standings are unavailable right now.</li>'; }
+    }
+
+    function render() {
+      setNotice();
+      var params = new URLSearchParams(location.search || "");
+      if (!entered()) { splash.classList.remove("hidden"); hideAll(); return; }
+      splash.classList.add("hidden");
+      if ((GrokAuth.isBlocked && GrokAuth.isBlocked()) || params.get("blocked") === "1") {
+        showBlocked();
+        if (params.get("blocked") === "1") {
+          try { history.replaceState({}, "", location.pathname); } catch (e) {}
+        }
+        return;
+      }
+      if (!GrokAuth.usesOnlineAccounts()) {
+        // file://: if Firebase could not start, startFirebase already
+        // opened the live site. https with Firebase down: don't open ungated.
+        if (location.protocol === "https:") showAuthUnavailable();
+        else showLauncher();
+        return;
+      }
+      form.classList.remove("hidden");
+      if (GrokAuth.needsProfile && GrokAuth.needsProfile()) showAuth("complete");
+      else if (GrokAuth.isSignedIn()) {
+        // came from a game page with no session: go back there after signing in
+        var back = params.get("return") || "";
+        if (/^\/(?:[a-z0-9._-]+\/)*games\/[a-z0-9-]+\/[^\s]*$/i.test(back) && back.indexOf("//") < 0) {
+          try { location.replace(back); return; } catch (e) {}
+        }
+        showLauncher();
+      }
+      else {
+        showAuth();
+        if (params.get("elsewhere") === "1") {
+          setMode("signin");
+          errorEl.textContent = "Signed in on another device. Sign in again to play here.";
+          try { history.replaceState({}, "", location.pathname); } catch (e) {}
+        }
+      }
+    }
+
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      errorEl.textContent = "";
+      submitBtn.disabled = true;
+      var done = function () { submitBtn.disabled = false; };
+      var fail = function (err) {
+        done();
+        if (err && err.code === "BLOCKED") { render(); return; }
+        errorEl.textContent = (err && err.message) ? err.message : "Something went wrong.";
+      };
+      if (authMode === "create") {
+        if (passInput.value !== confirmInput.value) {
+          done();
+          errorEl.textContent = "Passwords don't match.";
+          return;
+        }
+        GrokAuth.createAccount(userInput.value, passInput.value, {
+          firstName: firstInput.value,
+          lastInitial: lastInput.value,
+          birthday: bdayInput.value
+        }).then(function () { done(); render(); }).catch(fail);
+        return;
+      }
+      if (authMode === "complete") {
+        GrokAuth.completeProfile({
+          firstName: firstInput.value,
+          lastInitial: lastInput.value,
+          birthday: bdayInput.value
+        }).then(function () { done(); render(); }).catch(fail);
+        return;
+      }
+      GrokAuth.signIn(userInput.value, passInput.value).then(function () { done(); render(); }).catch(fail);
+    });
+
+    switchEl.addEventListener("click", function (ev) {
+      var id = ev.target && ev.target.id;
+      if (id === "to-create") setMode("create");
+      else if (id === "to-signin") setMode("signin");
+    });
+
+    userbar.addEventListener("click", function (ev) {
+      var ob = ev.target && ev.target.closest && ev.target.closest("#online-btn");
+      if (ob) { onlinePanel.classList.toggle("hidden"); return; }
+      if (ev.target && ev.target.id === "signout-btn") {
+        stopOnline();
+        GrokAuth.signOut().then(render);
+      }
+    });
+
+    GrokAuth.onBlocked = render;
+    GrokAuth.whenReady().then(render);
+  </script>
+
+</body>
+</html>

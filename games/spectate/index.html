@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<script>
+if (location.protocol === "file:") location.replace("https://jamesgregory5-svg.github.io/grok-games-v2/games/spectate/" + location.search);
+</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Spectate · Grok Games</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #0b0f14; color: #e8eef2; font-family: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; -webkit-font-smoothing: antialiased; }
+  .top { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-bottom: 1px solid #1c2530; }
+  .top h1 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -0.03em; flex: 1; }
+  .btn { height: 36px; padding: 0 12px; border: 1px solid #2a3542; border-radius: 8px; background: #111820; color: #e8eef2; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; }
+  .live { font-size: 11px; font-weight: 800; letter-spacing: .1em; background: #e11d48; color: #fff; border-radius: 5px; padding: 3px 7px; }
+  .live.off { background: #475569; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 14px; }
+  .score { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .pl { background: #111820; border: 1px solid #1c2530; border-radius: 12px; padding: 10px 12px; }
+  .pl .nm { font-weight: 750; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+  .pl .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .pl .hp { height: 8px; background: #1f2937; border-radius: 4px; margin: 8px 0 6px; overflow: hidden; }
+  .pl .hp i { display: block; height: 100%; background: #22c55e; transition: width .15s; }
+  .pl .sub { font-size: 12px; color: #9aa7b4; }
+  .mid { text-align: center; }
+  .mid b { font-size: 34px; letter-spacing: -0.04em; }
+  .mid div { font-size: 12px; color: #9aa7b4; }
+  canvas { width: 100%; height: min(62vh, 620px); display: block; background: #0f1620; border: 1px solid #1c2530; border-radius: 14px; }
+  .note { font-size: 12px; color: #7b8794; margin-top: 8px; line-height: 1.5; }
+  table { width: 100%; border-collapse: collapse; background: #111820; border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #1c2530; font-size: 14px; }
+  th { font-size: 11px; color: #9aa7b4; letter-spacing: .06em; text-transform: uppercase; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.fin td { color: #9aa7b4; }
+  .feed { margin-top: 12px; background: #111820; border: 1px solid #1c2530; border-radius: 12px; padding: 8px 12px; max-height: 220px; overflow: auto; font-size: 13px; }
+  .feed div { padding: 4px 0; border-bottom: 1px solid #18212b; }
+  .feed div:last-child { border: 0; }
+  .empty { padding: 40px 20px; text-align: center; color: #9aa7b4; }
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="btn" href="../friends/index.html" aria-label="Back">&larr;</a>
+  <h1 id="title">Spectating</h1>
+  <span class="live" id="live">LIVE</span>
+</div>
+<div class="wrap" id="wrap"><div class="empty">Connecting…</div></div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  var q = new URLSearchParams(location.search || "");
+  var w = q.get("w") || "", who = (q.get("name") || "").slice(0, 20);
+  var COLORS = ["#ff4fa3", "#38bdf8"];
+  function setLive(on, text) { $("live").textContent = text || (on ? "LIVE" : "ENDED"); $("live").classList.toggle("off", !on); }
+
+  // ---------- City Sim duel: top-down live view ----------
+  function cityDuel(mid) {
+    var rt = firebase.database(), base = rt.ref("citysim/matches/" + mid);
+    var M = { players: {}, order: [], st: {}, trail: {}, results: {}, bestOf: 3, round: 0 };
+    $("title").textContent = "City Sim duel" + (who ? " · watching " + who : "");
+    $("wrap").innerHTML =
+      '<div class="score"><div class="pl" id="p0"></div><div class="mid"><b id="sc">0 – 0</b><div id="rd">Round 1</div></div><div class="pl" id="p1"></div></div>' +
+      '<canvas id="cv"></canvas><div class="note">Top-down live view of the duel. Dots are players (arrow = facing; square = driving a car). Updates about 12 times a second.</div><div class="feed" id="feed"></div>';
+    var cv = $("cv"), ctx = cv.getContext("2d"), view = null, ended = false, lastSeen = Date.now();
+    function feed(t) { var f = $("feed"); var d = document.createElement("div"); d.textContent = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit", second: "2-digit" }).format(new Date()) + " ET · " + t; f.insertBefore(d, f.firstChild); }
+    function wins(uid) { var n = 0; Object.keys(M.results).forEach(function (k) { if (M.results[k] === uid) n++; }); return n; }
+    function panel(i) {
+      var uid = M.order[i], s = M.st[uid] || {}, el = $("p" + i);
+      if (!uid) return;
+      var hp = Math.max(0, Math.min(100, s.h == null ? 100 : s.h));
+      el.innerHTML = '<div class="nm"><span class="dot" style="background:' + COLORS[i] + '"></span>' + esc(M.players[uid] || "Player") + '</div>' +
+        '<div class="hp"><i style="width:' + hp + '%;background:' + (hp > 50 ? "#22c55e" : hp > 25 ? "#eab308" : "#ef4444") + '"></i></div>' +
+        '<div class="sub">' + hp + ' HP · ' + esc(String(s.w || "fists").replace(/_/g, " ")) + (s.c >= 0 ? " · in a car" : "") + (s.d ? " · down" : "") + '</div>';
+    }
+    function hud() {
+      if (M.order.length < 2) return;
+      $("sc").textContent = wins(M.order[0]) + " – " + wins(M.order[1]);
+      var need = Math.ceil(M.bestOf / 2);
+      $("rd").textContent = ended ? "Match over" : "Round " + Math.max(1, M.round) + " · best of " + M.bestOf + " (first to " + need + ")";
+      panel(0); panel(1);
+    }
+    base.child("players").on("value", function (s) {
+      var v = s.val();
+      if (!v) { if (!ended) { ended = true; setLive(false); feed("The match has ended."); hud(); } return; }
+      M.players = v;
+      M.order = Object.keys(v).sort();
+      hud();
+    }, function () { $("wrap").innerHTML = '<div class="empty">This match is private or has ended.</div>'; setLive(false); });
+    base.child("bestOf").on("value", function (s) { M.bestOf = s.val() || 3; hud(); });
+    base.child("round").on("value", function (s) { var v = s.val(); if (v && v.n !== M.round) { M.round = v.n; feed("Round " + v.n + " started."); M.trail = {}; hud(); } });
+    base.child("results").on("child_added", function (s) {
+      M.results[s.key] = s.val();
+      feed((M.players[s.val()] || "Someone") + " won round " + s.key + ".");
+      var need = Math.ceil(M.bestOf / 2);
+      if (M.order.some(function (u) { return wins(u) >= need; })) { ended = true; setLive(false); feed((M.players[s.val()] || "Someone") + " wins the match!"); }
+      hud();
+    });
+    base.child("st").on("value", function (s) {
+      var v = s.val() || {};
+      lastSeen = Date.now();
+      Object.keys(v).forEach(function (uid) {
+        var p = v[uid]; if (!p || typeof p.x !== "number") return;
+        var prev = M.st[uid];
+        if (prev && prev.h > 0 && p.h <= 0) feed((M.players[uid] || "Player") + " went down.");
+        M.st[uid] = p;
+        var t = M.trail[uid] || (M.trail[uid] = []);
+        t.push([p.x, p.z]); if (t.length > 60) t.shift();
+      });
+      hud();
+    });
+    function fit() {
+      var pts = [];
+      Object.keys(M.trail).forEach(function (k) { pts = pts.concat(M.trail[k]); });
+      if (!pts.length) return null;
+      var x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      pts.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); });
+      var cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, span = Math.max(60, x1 - x0 + 40, z1 - z0 + 40);
+      if (!view) view = { cx: cx, cz: cz, span: span };
+      view.cx += (cx - view.cx) * 0.08; view.cz += (cz - view.cz) * 0.08; view.span += (span - view.span) * 0.05;
+      return view;
+    }
+    function draw() {
+      var dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+      if (cv.width !== W * dpr || cv.height !== H * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      var v = fit();
+      if (!v) { ctx.fillStyle = "#7b8794"; ctx.font = "600 14px system-ui"; ctx.textAlign = "center"; ctx.fillText(ended ? "Match over" : "Waiting for the players…", W / 2, H / 2); requestAnimationFrame(draw); return; }
+      var k = Math.min(W, H) / v.span;
+      var X = function (x) { return W / 2 + (x - v.cx) * k; }, Z = function (z) { return H / 2 + (z - v.cz) * k; };
+      // grid (10 m)
+      ctx.strokeStyle = "#16202b"; ctx.lineWidth = 1;
+      var step = 10, gx = Math.floor((v.cx - v.span) / step) * step, gz = Math.floor((v.cz - v.span) / step) * step;
+      for (var x = gx; x < v.cx + v.span; x += step) { ctx.beginPath(); ctx.moveTo(X(x), 0); ctx.lineTo(X(x), H); ctx.stroke(); }
+      for (var z = gz; z < v.cz + v.span; z += step) { ctx.beginPath(); ctx.moveTo(0, Z(z)); ctx.lineTo(W, Z(z)); ctx.stroke(); }
+      M.order.forEach(function (uid, i) {
+        var t = M.trail[uid] || [], s = M.st[uid];
+        ctx.strokeStyle = COLORS[i] + "66"; ctx.lineWidth = 2; ctx.beginPath();
+        t.forEach(function (p, j) { if (j) ctx.lineTo(X(p[0]), Z(p[1])); else ctx.moveTo(X(p[0]), Z(p[1])); });
+        ctx.stroke();
+        if (!s) return;
+        var px = X(s.x), pz = Z(s.z), yaw = s.y || 0;
+        ctx.save(); ctx.translate(px, pz); ctx.rotate(-yaw);
+        ctx.fillStyle = COLORS[i]; ctx.globalAlpha = s.d ? 0.4 : 1;
+        if (s.c >= 0) ctx.fillRect(-9, -14, 18, 28); else { ctx.beginPath(); ctx.arc(0, 0, 9, 0, Math.PI * 2); ctx.fill(); }
+        ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.moveTo(0, 16); ctx.lineTo(-5, 7); ctx.lineTo(5, 7); ctx.closePath(); ctx.fill();
+        ctx.restore(); ctx.globalAlpha = 1;
+        ctx.fillStyle = "#e8eef2"; ctx.font = "700 12px system-ui"; ctx.textAlign = "center";
+        ctx.fillText(M.players[uid] || "Player", px, pz - 22);
+        var hp = Math.max(0, Math.min(100, s.h == null ? 100 : s.h));
+        ctx.fillStyle = "#1f2937"; ctx.fillRect(px - 18, pz - 18, 36, 4);
+        ctx.fillStyle = hp > 50 ? "#22c55e" : hp > 25 ? "#eab308" : "#ef4444"; ctx.fillRect(px - 18, pz - 18, 36 * hp / 100, 4);
+      });
+      if (M.order.length === 2 && M.st[M.order[0]] && M.st[M.order[1]]) {
+        var a = M.st[M.order[0]], b = M.st[M.order[1]];
+        ctx.fillStyle = "#9aa7b4"; ctx.font = "600 12px system-ui"; ctx.textAlign = "left";
+        ctx.fillText(Math.round(Math.hypot(a.x - b.x, a.z - b.z)) + " m apart", 12, H - 12);
+      }
+      if (!ended && Date.now() - lastSeen > 20000) setLive(false, "PAUSED");
+      else if (!ended) setLive(true);
+      requestAnimationFrame(draw);
+    }
+    requestAnimationFrame(draw);
+  }
+
+  // ---------- Tour Sim online room: live leaderboard ----------
+  function tourRoom(code) {
+    var db = GrokAuth.firestore(), ref = db.collection("mpRooms").doc(code);
+    var room = null, scores = {};
+    $("title").textContent = "Tour Sim · room " + code + (who ? " · watching " + who : "");
+    $("wrap").innerHTML = '<div id="hdr" class="note" style="font-size:14px;color:#cbd5e1;margin:0 0 10px"></div><div id="tbl"></div><div class="feed" id="feed"></div>' +
+      '<div class="note">Live scores from each player\'s round. To par counts finished holes.</div>';
+    function par(n) { return n === 0 ? "E" : (n > 0 ? "+" + n : String(n)); }
+    function feed(t) { var f = $("feed"); var d = document.createElement("div"); d.textContent = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).format(new Date()) + " ET · " + t; f.insertBefore(d, f.firstChild); }
+    function render() {
+      if (!room) return;
+      var cname = String(room.cid || "").replace(/[-_]/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+      $("hdr").textContent = cname + " · " + (room.holes === 9 ? (room.start ? "Back 9" : "Front 9") : "18 holes") + " · " + room.playerCount + " player" + (room.playerCount === 1 ? "" : "s") + " · " + (room.status === "playing" ? "In progress" : room.status === "done" ? "Finished" : room.status);
+      var rows = Object.keys(room.players || {}).map(function (uid) {
+        var p = room.players[uid], s = scores[uid] || {};
+        var thru = (s.sc || []).filter(function (x) { return x; }).length;
+        return { uid: uid, name: p.name, toPar: s.toPar || 0, total: s.total || 0, thru: thru, fin: !!s.finished, cur: s.strokes || 0, hole: (s.i | 0) + 1, on: s.connected !== false };
+      }).sort(function (a, b) { return a.toPar - b.toPar || b.thru - a.thru; });
+      $("tbl").innerHTML = '<table><thead><tr><th>#</th><th>Player</th><th class="num">To par</th><th class="num">Thru</th><th class="num">Strokes</th><th>Now</th></tr></thead><tbody>' +
+        rows.map(function (r, i) {
+          return '<tr class="' + (r.fin ? "fin" : "") + '"><td>' + (i + 1) + '</td><td><b>' + esc(r.name) + '</b>' + (r.on ? "" : ' <span style="color:#7b8794">(away)</span>') + '</td><td class="num"><b>' + par(r.toPar) + '</b></td><td class="num">' + (r.fin ? "F" : r.thru) + '</td><td class="num">' + (r.total || "–") + '</td><td>' +
+            (r.fin ? "Finished" : "Hole " + r.hole + (r.cur ? " · " + r.cur + " stroke" + (r.cur === 1 ? "" : "s") : "")) + '</td></tr>';
+        }).join("") + '</tbody></table>';
+    }
+    ref.onSnapshot(function (s) {
+      if (!s.exists) { $("wrap").innerHTML = '<div class="empty">That room has closed.</div>'; setLive(false); return; }
+      room = s.data();
+      setLive(room.status === "playing", room.status === "playing" ? "LIVE" : "FINAL");
+      render();
+    }, function () { $("wrap").innerHTML = '<div class="empty">This round hasn\'t started yet, or it has closed.</div>'; setLive(false); });
+    ref.collection("scores").onSnapshot(function (snap) {
+      snap.docChanges().forEach(function (ch) {
+        var d = ch.doc.data() || {}, prev = scores[ch.doc.id];
+        var sc = d.sc || [];
+        var thru = sc.filter(function (x) { return x; }).length;
+        if (prev && room) {
+          var pthru = (prev.sc || []).filter(function (x) { return x; }).length;
+          if (thru > pthru) {
+            var idx = -1;
+            for (var i = 0; i < sc.length; i++) if (sc[i] && !(prev.sc || [])[i]) idx = i;
+            if (idx >= 0) feed(d.name + " made " + sc[idx] + " on hole " + ((room.start | 0) + idx + 1) + (d.lastKind && d.lastHole === (room.start | 0) + idx + 1 ? " (" + d.lastKind + "!)" : "") + " · now " + par(d.toPar || 0) + ".");
+          }
+          if (d.finished && !prev.finished) feed(d.name + " finished at " + par(d.toPar || 0) + ".");
+        }
+        scores[ch.doc.id] = d;
+      });
+      render();
+    }, function () {});
+  }
+
+  GrokAuth.whenReady().then(function () {
+    if (!GrokAuth.usesOnlineAccounts() || !GrokAuth.currentUid()) { $("wrap").innerHTML = '<div class="empty">Sign in on Grok Games to spectate.</div>'; return; }
+    var m = /^(cs|ts):([A-Za-z0-9_-]{1,36})$/.exec(w);
+    if (!m) { $("wrap").innerHTML = '<div class="empty">Nothing to watch. Open Friends and tap Watch next to a friend who is in a match.</div>'; setLive(false, "—"); return; }
+    window.__specReady = true;
+    if (m[1] === "cs") cityDuel(m[2]); else tourRoom(m[2]);
+  });
+})();
+</script>
+</body>
+</html>

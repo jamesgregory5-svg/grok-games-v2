@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0a">
+<title>Link Player · Grok Games</title>
+<meta name="description" content="Open SafeShare from Grok Games.">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    height: 100%;
+    background: #0a0a0a;
+    color: #fff;
+    font-family: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-weight: 500;
+    -webkit-font-smoothing: antialiased;
+  }
+  body { min-height: 100dvh; }
+  a { font: inherit; }
+  .pill {
+    color: #fff;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(20,20,20,.72);
+    border: 1px solid rgba(255,255,255,.14);
+    border-radius: 999px;
+    padding: 7px 12px 7px 10px;
+    cursor: pointer;
+  }
+  .pill:hover { background: rgba(40,40,40,.85); }
+  .pill svg { width: 14px; height: 14px; display: block; }
+
+  #entry {
+    min-height: 100dvh;
+    background:
+      radial-gradient(1200px 600px at 50% -10%, rgba(196, 18, 18, .22), transparent 55%),
+      #0a0a0a;
+    padding: calc(18px + env(safe-area-inset-top, 0px)) 22px calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+  .entry-inner {
+    width: min(520px, 100%);
+    margin: 10vh auto 0;
+    display: grid;
+    gap: 16px;
+    justify-items: stretch;
+  }
+  .brand {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    font-size: 13px; font-weight: 600; letter-spacing: -0.04em; opacity: .9;
+  }
+  .brand svg { width: 18px; height: 18px; }
+  h1 {
+    margin: 0;
+    text-align: center;
+    font-size: clamp(40px, 9vw, 64px);
+    letter-spacing: -0.07em;
+    line-height: .95;
+    font-weight: 600;
+  }
+  .hint {
+    margin: 0;
+    text-align: center;
+    color: #7d7d7d;
+    font-size: 13px;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+  }
+  #safeshare-btn {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 8px;
+    border: 0;
+    border-radius: 16px;
+    background: #fff;
+    color: #111;
+    font-size: clamp(22px, 5vw, 30px);
+    font-weight: 650;
+    letter-spacing: -0.05em;
+    padding: 15px 20px;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  #safeshare-btn:hover { background: #ececec; }
+</style>
+</head>
+<body>
+  <div id="entry">
+    <a id="entry-back" class="pill" href="../../index.html">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+      Back
+    </a>
+    <div class="entry-inner">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 1.15c.32 3.55 2.28 6.62 6.5 8.15-4.22 1.53-6.18 4.6-6.5 8.15-.32-3.55-2.28-6.62-6.5-8.15C9.72 7.77 11.68 4.7 12 1.15z"/></svg>
+        GROK GAMES
+      </div>
+      <h1>Link Player</h1>
+      <p class="hint">Log in to SafeShare</p>
+      <a id="safeshare-btn" href="https://app.safeshare.tv/dashboard" target="_blank" rel="noopener">Open SafeShare</a>
+    </div>
+  </div>
+
+  <script>
+  (function () {
+    function exitToLauncher() {
+      if (window.parent && window.parent !== window) {
+        try { window.parent.postMessage({ type: "gg-feed-exit" }, "*"); } catch (e) {}
+        return;
+      }
+      location.href = "../../index.html";
+    }
+
+    document.getElementById("entry-back").addEventListener("click", function (e) {
+      e.preventDefault();
+      exitToLauncher();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      exitToLauncher();
+    });
+  })();
+  </script>
+</body>
+</html>

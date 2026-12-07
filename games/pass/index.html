@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<script>
+if (location.protocol === "file:") location.replace("https://jamesgregory5-svg.github.io/grok-games-v2/games/pass/");
+</script>
+<script src="../../social.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Season Pass · Grok Games</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; color: #111; font-family: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; -webkit-font-smoothing: antialiased; }
+  button, select { font: inherit; color: inherit; }
+  .app { width: min(760px, 100%); margin: 0 auto; min-height: 100vh; border-left: 1px solid #f0f0f0; border-right: 1px solid #f0f0f0; padding-bottom: 30px; }
+  .top { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-bottom: 1px solid #ececec; }
+  .top h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.04em; flex: 1; }
+  .btn { height: 36px; padding: 0 12px; border: 1px solid #e6e6e6; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; color: #111; }
+  .btn.primary { background: #111; color: #fff; border-color: #111; }
+  .hero { margin: 16px; border-radius: 16px; padding: 18px; color: #fff; background: linear-gradient(135deg, #1e1b4b 0%, #7c3aed 55%, #db2777 100%); }
+  .hero .k { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; opacity: .8; }
+  .hero .t { font-size: 30px; font-weight: 750; letter-spacing: -0.04em; margin: 4px 0 2px; }
+  .hero .s { font-size: 13px; opacity: .85; }
+  .xpbar { height: 12px; background: rgba(255,255,255,.25); border-radius: 6px; overflow: hidden; margin: 14px 0 6px; }
+  .xpbar i { display: block; height: 100%; background: #fff; border-radius: 6px; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 16px; }
+  .stat { border: 1px solid #f0f0f0; border-radius: 12px; padding: 12px; text-align: center; }
+  .stat b { display: block; font-size: 22px; letter-spacing: -0.03em; }
+  .stat span { font-size: 11px; color: #777; }
+  h2 { font-size: 15px; letter-spacing: -0.02em; margin: 22px 16px 8px; }
+  .track { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 8px; padding: 0 16px; }
+  .tier { border: 1px solid #ececec; border-radius: 12px; padding: 10px; min-height: 96px; display: flex; flex-direction: column; gap: 6px; position: relative; }
+  .tier.got { border-color: #16a34a; background: #f3fbf5; }
+  .tier.next { border-color: #7c3aed; box-shadow: 0 0 0 2px #ede9fe; }
+  .tier .n { font-size: 11px; font-weight: 700; color: #888; }
+  .tier .r { font-size: 13px; font-weight: 650; }
+  .tier .lock { font-size: 11px; color: #999; margin-top: auto; }
+  .tier.got .lock { color: #16a34a; font-weight: 650; }
+  .chipc { width: 24px; height: 24px; border-radius: 50%; display: inline-block; vertical-align: middle; }
+  .ttl { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 9px; background: #f1f1f1; }
+  .earn { margin: 0 16px; border: 1px solid #f0f0f0; border-radius: 12px; }
+  .earn div { display: flex; justify-content: space-between; padding: 10px 14px; border-bottom: 1px solid #f4f4f4; font-size: 14px; }
+  .earn div:last-child { border-bottom: 0; }
+  .earn b { color: #7c3aed; }
+  .equip { margin: 0 16px; display: grid; gap: 10px; }
+  .equip label { font-size: 13px; font-weight: 650; display: grid; gap: 6px; }
+  .equip select { height: 40px; border: 1px solid #e6e6e6; border-radius: 8px; padding: 0 10px; font-size: 15px; }
+  .preview { display: flex; align-items: center; gap: 14px; padding: 6px 0; }
+  .msg { font-size: 13px; color: #16a34a; min-height: 18px; }
+  .msg.err { color: #b42318; }
+  .empty { padding: 36px 20px; text-align: center; color: #777; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <a class="btn" href="../../index.html" aria-label="Back to Grok Games">&larr;</a>
+    <h1>Season Pass</h1>
+    <a class="btn" href="../leaderboard/index.html?g=xp">Leaderboard</a>
+  </div>
+  <div id="body"><div class="empty">Loading…</div></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var S = window.GGSocial, $ = function (id) { return document.getElementById(id); }, esc = S.esc;
+  var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  var pass = null;
+  function rewardHtml(r) {
+    if (r.type === "color") return '<span><span class="chipc" style="background:' + r.v + '"></span> ' + esc(r.label) + '</span>';
+    if (r.type === "frame") return '<span>' + S.avatarHtml("x", "A", 26).replace('<span class="gg-av"', '<span class="gg-av" data-frame="' + r.v + '"') + ' ' + esc(r.label) + '</span>';
+    return '<span>Title <span class="ttl">' + esc(r.v) + '</span>' + (r.frame ? " + Legend frame" : "") + '</span>';
+  }
+  function render() {
+    var p = pass || { xp: 0, top: 0, n: 0, best: 0, days: 0, dayXp: 0, season: GrokAuth.etSeason() };
+    var season = GrokAuth.etSeason();
+    var xp = p.season === season ? p.xp : 0;
+    var tier = Math.min(20, Math.floor(xp / S.TIER_XP));
+    var into = tier >= 20 ? S.TIER_XP : xp - tier * S.TIER_XP;
+    var parts = season.split("-"), y = +parts[0], m = +parts[1];
+    var last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var todayD = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", day: "numeric" }).format(new Date());
+    var daysLeft = Math.max(0, last - todayD);
+    var prof = S.cachedProfile(S.me()) || {};
+    var have = S.unlocked(p.top || 0);
+    var h = '<div class="hero"><div class="k">Season · ' + esc(MONTHS[m - 1] + " " + y) + '</div><div class="t">Tier ' + tier + ' <span style="font-size:16px;opacity:.75">of 20</span></div>' +
+      '<div class="s">' + xp.toLocaleString() + ' XP this season · ' + (tier >= 20 ? "Pass complete!" : (S.TIER_XP - into) + " XP to tier " + (tier + 1)) + '</div>' +
+      '<div class="xpbar"><i style="width:' + Math.round(100 * into / S.TIER_XP) + '%"></i></div>' +
+      '<div class="s">Season ends ' + esc(MONTHS[m - 1]) + ' ' + last + ' (' + daysLeft + ' day' + (daysLeft === 1 ? "" : "s") + ' left). Free for everyone. Rewards are cosmetic and stay yours.</div></div>';
+    h += '<div class="stats"><div class="stat"><b>' + (p.n || 0) + '</b><span>Day login streak</span></div><div class="stat"><b>' + (p.best || 0) +
+      '</b><span>Best streak</span></div><div class="stat"><b>' + (p.season === season ? (p.dayXp || 0) : 0) + ' / 400</b><span>XP today</span></div></div>';
+    h += '<h2>How to earn XP</h2><div class="earn">' +
+      '<div><span>Log in each day</span><b>+100</b></div>' +
+      '<div><span>Play a game for 2 minutes (each game, once a day)</span><b>+25</b></div>' +
+      '<div><span>Win an online City Sim duel</span><b>+50</b></div>' +
+      '<div><span>Finish an online Tour Sim round</span><b>+50</b></div>' +
+      '<div><span>Daily limit</span><b>400 XP</b></div></div>';
+    h += '<h2>Rewards</h2><div class="track">' + S.REWARDS.map(function (r) {
+      var need = r.tier * S.TIER_XP, got = (p.top || 0) >= need;
+      return '<div class="tier' + (got ? " got" : "") + (r.tier === tier + 1 ? " next" : "") + '"><span class="n">TIER ' + r.tier + '</span><span class="r">' + rewardHtml(r) + '</span>' +
+        '<span class="lock">' + (got ? "Unlocked" : need.toLocaleString() + " XP") + '</span></div>';
+    }).join("") + '</div>';
+    var titles = have.filter(function (r) { return r.type === "title"; });
+    var frames = have.filter(function (r) { return r.type === "frame" || r.frame; }).map(function (r) { return r.frame || r.v; });
+    h += '<h2>Show off</h2><div class="equip"><div class="preview" id="preview"></div>' +
+      '<label>Title<select id="eq-title"><option value="">None</option>' + titles.map(function (r) { return '<option' + (prof.title === r.v ? " selected" : "") + '>' + esc(r.v) + '</option>'; }).join("") + '</select></label>' +
+      '<label>Avatar frame<select id="eq-frame"><option value="">None</option>' + frames.map(function (f) { return '<option value="' + f + '"' + (prof.frame === f ? " selected" : "") + '>' + esc(f.charAt(0).toUpperCase() + f.slice(1)) + '</option>'; }).join("") + '</select></label>' +
+      '<div><button class="btn primary" id="eq-save" type="button">Save</button> <a class="btn" href="../friends/index.html?u=' + encodeURIComponent(S.me()) + '">My profile</a></div>' +
+      '<div class="msg" id="eq-msg">' + (have.length ? "" : "Reach tier 1 to unlock your first title.") + '</div></div>';
+    $("body").innerHTML = h;
+    paintPreview();
+  }
+  function paintPreview() {
+    var el = $("preview"); if (!el) return;
+    var f = $("eq-frame").value, t = $("eq-title").value;
+    var av = S.avatarHtml(S.me(), S.myName(), 56);
+    av = av.replace(/ data-frame="[^"]*"/, "").replace('<span class="gg-av"', '<span class="gg-av"' + (f ? ' data-frame="' + f + '"' : ""));
+    el.innerHTML = av + '<div><div style="font-weight:700;font-size:18px">' + esc(S.myName()) + '</div>' + (t ? '<span class="ttl">' + esc(t) + '</span>' : "") + '</div>';
+  }
+  document.addEventListener("change", function (e) { if (e.target.id === "eq-title" || e.target.id === "eq-frame") paintPreview(); });
+  document.addEventListener("click", function (e) {
+    if (e.target.id !== "eq-save") return;
+    e.target.disabled = true;
+    S.saveProfile({ title: $("eq-title").value, frame: $("eq-frame").value }).then(function () {
+      $("eq-msg").textContent = "Saved. Everyone sees it on your profile.";
+      e.target.disabled = false;
+    }).catch(function () { $("eq-msg").textContent = "Could not save. Try again."; $("eq-msg").classList.add("err"); e.target.disabled = false; });
+  });
+  S.init().then(function (ok) {
+    if (!ok) { $("body").innerHTML = '<div class="empty">The Season Pass works on the online site after you sign in.</div>'; return; }
+    S.db().collection("pass").doc(S.me()).get().then(function (s) { if (s.exists) pass = s.data(); render(); window.__passReady = true; }).catch(function () { render(); });
+    GrokAuth.onPass(function (p) { pass = p; if (window.__passReady) render(); });
+  });
+})();
+</script>
+</body>
+</html>

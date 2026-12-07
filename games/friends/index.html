@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<script>
+// Opened from the downloaded zip: Friends needs the online site, so go there.
+if (location.protocol === "file:") location.replace("https://jamesgregory5-svg.github.io/grok-games-v2/games/friends/");
+</script>
+<script src="../../social.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Friends · Grok Games</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; min-height: 100%; background: #fff; color: #111;
+    font-family: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; -webkit-font-smoothing: antialiased; }
+  button, input, textarea { font: inherit; color: inherit; }
+  .app { width: min(680px, 100%); margin: 0 auto; min-height: 100vh; border-left: 1px solid #f0f0f0; border-right: 1px solid #f0f0f0; }
+  .hidden { display: none !important; }
+  .top { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-bottom: 1px solid #ececec; position: sticky; top: 0; background: #fff; z-index: 2; }
+  .top h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.04em; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .btn { height: 36px; min-width: 36px; padding: 0 12px; border: 1px solid #e6e6e6; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; color: #111; white-space: nowrap; }
+  .btn:hover { background: #f7f7f7; }
+  .btn.primary { background: #111; color: #fff; border-color: #111; }
+  .btn.danger { color: #b42318; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .tabs { display: flex; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #f2f2f2; overflow-x: auto; }
+  .tab { height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid #e6e6e6; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .tab.on { background: #111; color: #fff; border-color: #111; }
+  .badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: #e11d48; color: #fff; font-size: 11px; margin-left: 4px; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid #f2f2f2; }
+  .row.click { cursor: pointer; }
+  .row.click:hover { background: #fafafa; }
+  .rmain { flex: 1; min-width: 0; }
+  .rname { font-size: 15px; font-weight: 600; letter-spacing: -0.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rsub { font-size: 12px; color: #777; margin-top: 2px; }
+  .acts { display: flex; gap: 6px; flex: none; }
+  .empty { padding: 36px 20px; text-align: center; color: #777; font-size: 14px; line-height: 1.5; }
+  .search { padding: 12px 14px; border-bottom: 1px solid #f2f2f2; }
+  .search input, .field input, .field textarea { width: 100%; height: 40px; padding: 0 12px; border: 1px solid #e6e6e6; border-radius: 8px; outline: none; font-size: 16px; }
+  .field textarea { height: 70px; padding: 9px 12px; resize: none; }
+  .search input:focus, .field input:focus, .field textarea:focus { border-color: #111; }
+  .prof { padding: 26px 18px 10px; text-align: center; }
+  .prof .pname { font-size: 24px; font-weight: 650; letter-spacing: -0.04em; margin: 12px 0 2px; }
+  .prof .ptitle { display: inline-block; font-size: 12px; font-weight: 650; padding: 3px 9px; border-radius: 10px; background: #f1f1f1; margin: 4px 0; }
+  .prof .pbio { color: #444; font-size: 14px; margin: 8px auto 0; max-width: 420px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .prof .pst { font-size: 13px; color: #666; margin-top: 6px; display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 16px 4px; }
+  .stat { border: 1px solid #f0f0f0; border-radius: 10px; padding: 10px; text-align: center; }
+  .stat b { display: block; font-size: 20px; letter-spacing: -0.03em; }
+  .stat span { font-size: 11px; color: #777; }
+  .pacts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 16px; }
+  .field { padding: 8px 16px; }
+  .field label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .swatches { display: flex; flex-wrap: wrap; gap: 10px; }
+  .sw { width: 36px; height: 36px; border-radius: 50%; border: 0; cursor: pointer; box-shadow: 0 0 0 2px #fff, 0 0 0 3px transparent; }
+  .sw.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #111; }
+  .note { font-size: 12px; color: #888; padding: 4px 16px 16px; }
+  .msg { padding: 8px 16px; font-size: 13px; color: #16a34a; min-height: 20px; }
+  .msg.err { color: #b42318; }
+  .notice { margin: 24px 16px; padding: 12px 14px; border-radius: 8px; background: #f4f4f4; font-size: 14px; line-height: 1.45; }
+</style>
+</head>
+<body>
+<div class="app">
+  <section id="v-main">
+    <div class="top">
+      <a class="btn" href="../../index.html" aria-label="Back to Grok Games">&larr;</a>
+      <h1>Friends</h1>
+      <button class="btn" id="me-btn" type="button">My profile</button>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab on" data-tab="friends" type="button">Friends</button>
+      <button class="tab" data-tab="requests" type="button">Requests<span class="badge hidden" id="req-badge"></span></button>
+      <button class="tab" data-tab="find" type="button">Find players</button>
+      <button class="tab" data-tab="blocked" type="button">Blocked</button>
+    </div>
+    <div id="t-friends"><div class="empty">Loading…</div></div>
+    <div id="t-requests" class="hidden"></div>
+    <div id="t-find" class="hidden">
+      <div class="search"><input id="q" type="search" placeholder="Search players by name" autocomplete="off" spellcheck="false" maxlength="20"></div>
+      <div id="find-list"><div class="empty">Loading…</div></div>
+    </div>
+    <div id="t-blocked" class="hidden"></div>
+  </section>
+
+  <section id="v-prof" class="hidden">
+    <div class="top">
+      <button class="btn" id="prof-back" type="button" aria-label="Back">&larr;</button>
+      <h1 id="prof-h">Profile</h1>
+    </div>
+    <div id="prof-body"></div>
+  </section>
+
+  <section id="v-edit" class="hidden">
+    <div class="top">
+      <button class="btn" id="edit-back" type="button" aria-label="Back">&larr;</button>
+      <h1>Edit profile</h1>
+      <button class="btn primary" id="edit-save" type="button">Save</button>
+    </div>
+    <div class="prof"><span id="edit-av"></span><div class="pname" id="edit-name"></div></div>
+    <div class="field"><label>Avatar color</label><div class="swatches" id="swatches"></div></div>
+    <div class="note">Earn more avatar colors, frames and titles in the <a href="../pass/index.html">Season Pass</a>.</div>
+    <div class="field"><label for="bio">Bio</label><textarea id="bio" maxlength="80" placeholder="Say something about yourself (80 characters)"></textarea></div>
+    <div class="msg" id="edit-msg"></div>
+  </section>
+
+  <section id="v-off" class="hidden">
+    <div class="top"><a class="btn" href="../../index.html">&larr;</a><h1>Friends</h1></div>
+    <p class="notice">Friends works on the online site (Grok Games v2) after you sign in.</p>
+  </section>
+</div>
+<script>
+(function () {
+  "use strict";
+  var S = window.GGSocial, $ = function (id) { return document.getElementById(id); };
+  var esc = S.esc;
+  var state = { friends: [], incoming: [], outgoing: [] }, online = {}, blocks = {}, tab = "friends", profUid = null, editColor = null;
+  var ADMIN_UID = "Mv5DlgpDkKdNcAo2ET19icf67ho1";
+
+  function view(id) { ["v-main", "v-prof", "v-edit", "v-off"].forEach(function (v) { $(v).classList.toggle("hidden", v !== id); }); window.scrollTo(0, 0); }
+  function setTab(t) {
+    tab = t;
+    document.querySelectorAll(".tab").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === t); });
+    ["friends", "requests", "find", "blocked"].forEach(function (k) { $("t-" + k).classList.toggle("hidden", k !== t); });
+    if (t === "find") { loadFind($("q").value); setTimeout(function () { try { $("q").focus(); } catch (e) {} }, 30); }
+    render();
+  }
+  function isFriend(uid) { return state.friends.some(function (f) { return f.uid === uid; }); }
+  function incomingFrom(uid) { return state.incoming.some(function (f) { return f.uid === uid; }); }
+  function outgoingTo(uid) { return state.outgoing.some(function (f) { return f.uid === uid; }); }
+  function st(uid) { return S.statusFor(online[uid]); }
+  function gameUrl(game, q) { return "../" + game + "/index.html?" + q; }
+  function msgUrl(uid, name) { return "../messages/index.html?to=" + encodeURIComponent(uid) + "&name=" + encodeURIComponent(name); }
+
+  function row(uid, name, sub, acts, dotKey) {
+    return '<div class="row click" data-prof="' + esc(uid) + '" data-name="' + esc(name) + '">' + S.avatarHtml(uid, name, 42, dotKey) +
+      '<div class="rmain"><div class="rname">' + esc(name) + '</div><div class="rsub">' + esc(sub || "") + '</div></div>' +
+      '<div class="acts">' + (acts || "") + '</div></div>';
+  }
+  function render() {
+    var n = state.incoming.length;
+    $("req-badge").textContent = n; $("req-badge").classList.toggle("hidden", !n);
+    if (tab === "friends") {
+      var fr = state.friends.slice().sort(function (a, b) {
+        var oa = online[a.uid] ? 0 : 1, ob = online[b.uid] ? 0 : 1;
+        return oa - ob || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1);
+      });
+      $("t-friends").innerHTML = fr.length ? fr.map(function (f) {
+        var s = st(f.uid);
+        return row(f.uid, f.name, s.text,
+          '<a class="btn" href="' + esc(msgUrl(f.uid, f.name)) + '" data-stop>Message</a>' +
+          (online[f.uid] && online[f.uid].w ? '<a class="btn primary" href="../spectate/index.html?w=' + encodeURIComponent(online[f.uid].w) + '&name=' + encodeURIComponent(f.name) + '" data-stop>Watch</a>' : "") +
+          (s.st !== "offline" ? '<a class="btn" href="' + esc(gameUrl("city-sim", "challenge=" + encodeURIComponent(f.uid) + "&cname=" + encodeURIComponent(f.name))) + '" data-stop>Duel</a>' : ""), s.st);
+      }).join("") : '<div class="empty">No friends yet.<br>Go to <b>Find players</b> to send a friend request.</div>';
+    } else if (tab === "requests") {
+      var html = "";
+      if (state.incoming.length) {
+        html += '<div class="note" style="padding-top:12px">Asked to be your friend</div>' + state.incoming.map(function (r) {
+          return row(r.uid, r.name, "Wants to be friends", '<button class="btn primary" data-acc="' + esc(r.uid) + '" data-name="' + esc(r.name) + '" type="button">Accept</button><button class="btn" data-dec="' + esc(r.uid) + '" type="button">Decline</button>');
+        }).join("");
+      }
+      if (state.outgoing.length) {
+        html += '<div class="note" style="padding-top:12px">Sent by you</div>' + state.outgoing.map(function (r) {
+          return row(r.uid, r.name, "Waiting for them", '<button class="btn" data-can="' + esc(r.uid) + '" type="button">Cancel</button>');
+        }).join("");
+      }
+      $("t-requests").innerHTML = html || '<div class="empty">No friend requests.</div>';
+    } else if (tab === "blocked") {
+      var ids = Object.keys(blocks);
+      $("t-blocked").innerHTML = ids.length ? ids.map(function (u) {
+        return row(u, blocks[u], "Blocked", '<button class="btn" data-unb="' + esc(u) + '" type="button">Unblock</button>');
+      }).join("") + '<div class="note">Blocked players can\'t message you, send you friend requests, or pop up invites.</div>'
+        : '<div class="empty">You haven\'t blocked anyone.</div>';
+    }
+    S.loadProfiles(state.friends.map(function (f) { return f.uid; }).concat(state.incoming.map(function (f) { return f.uid; })));
+    if (profUid && !$("v-prof").classList.contains("hidden")) renderProfileActions();
+  }
+
+  var findReq = 0, findTimer = null;
+  function loadFind(term) {
+    var r = ++findReq;
+    S.searchPlayers(term, 40).then(function (rows) {
+      if (r !== findReq) return;
+      return S.loadProfiles(rows.map(function (p) { return p.uid; })).then(function () {
+        if (r !== findReq) return;
+        $("find-list").innerHTML = rows.length ? rows.map(function (p) {
+          var s = st(p.uid), label = isFriend(p.uid) ? "Friends" : outgoingTo(p.uid) ? "Requested" : incomingFrom(p.uid) ? "Wants to be friends" : s.text;
+          var act = isFriend(p.uid) || outgoingTo(p.uid) || S.isBlocked(p.uid) ? "" :
+            '<button class="btn primary" data-add="' + esc(p.uid) + '" data-name="' + esc(p.name) + '" type="button">' + (incomingFrom(p.uid) ? "Accept" : "Add friend") + '</button>';
+          return row(p.uid, p.name, S.isBlocked(p.uid) ? "Blocked" : label, act, s.st);
+        }).join("") : '<div class="empty">No players match.</div>';
+      });
+    }).catch(function (e) { $("find-list").innerHTML = '<div class="empty">Could not load players.</div>'; });
+  }
+
+  // ---- Profile ----
+  function openProfile(uid, name) {
+    profUid = uid;
+    view("v-prof");
+    $("prof-h").textContent = name || "Profile";
+    $("prof-body").innerHTML = '<div class="empty">Loading…</div>';
+    var recP = new Promise(function (res) {
+      try { firebase.database().ref("citysim/records/" + uid).once("value").then(function (s) { res(s.val()); }, function () { res(null); }); }
+      catch (e) { res(null); }
+    });
+    Promise.all([S.getProfile(uid), recP]).then(function (r) {
+      if (profUid !== uid) return;
+      var p = r[0] || {}, rec = r[1] || {};
+      var nm = p.name || name || "Player";
+      $("prof-h").textContent = nm;
+      var s = st(uid), mine = uid === S.me();
+      var w = rec.w || 0, l = rec.l || 0;
+      $("prof-body").innerHTML =
+        '<div class="prof">' + S.avatarHtml(uid, nm, 88, s.st) +
+          '<div class="pname">' + esc(nm) + (uid === ADMIN_UID ? ' <span class="ptitle">Owner</span>' : "") + '</div>' +
+          (p.title ? '<div class="ptitle">' + esc(p.title) + '</div><br>' : "") +
+          '<div class="pst"><span class="dot" style="background:' + S.STATUS_COLOR[s.st] + '"></span>' + esc(mine ? "You" : s.text) + '</div>' +
+          (p.bio ? '<div class="pbio">' + esc(p.bio) + '</div>' : "") +
+        '</div>' +
+        '<div class="stats"><div class="stat"><b>' + w + '</b><span>City Sim duel wins</span></div><div class="stat"><b>' + l +
+          '</b><span>Duel losses</span></div><div class="stat"><b>' + (w + l ? Math.round(100 * w / (w + l)) + "%" : "–") + '</b><span>Win rate</span></div></div>' +
+        '<div class="pacts" id="pacts"></div><div class="msg" id="prof-msg"></div>';
+      renderProfileActions();
+    });
+  }
+  function renderProfileActions() {
+    var box = $("pacts");
+    if (!box || !profUid) return;
+    var uid = profUid, name = $("prof-h").textContent;
+    if (uid === S.me()) { box.innerHTML = '<button class="btn primary" id="p-edit" type="button">Edit profile</button>'; return; }
+    var h = "";
+    if (S.isBlocked(uid)) {
+      box.innerHTML = '<button class="btn" data-unb="' + esc(uid) + '" type="button">Unblock</button>';
+      return;
+    }
+    if (isFriend(uid)) h += '<button class="btn" data-unf="' + esc(uid) + '" type="button">Friends ✓ · Remove</button>';
+    else if (outgoingTo(uid)) h += '<button class="btn" data-can="' + esc(uid) + '" type="button">Requested · Cancel</button>';
+    else h += '<button class="btn primary" data-add="' + esc(uid) + '" data-name="' + esc(name) + '" type="button">' + (incomingFrom(uid) ? "Accept request" : "Add friend") + '</button>';
+    h += '<a class="btn" href="' + esc(msgUrl(uid, name)) + '">Message</a>';
+    h += '<a class="btn" href="' + esc(gameUrl("city-sim", "challenge=" + encodeURIComponent(uid) + "&cname=" + encodeURIComponent(name))) + '">City Sim duel</a>';
+    h += '<a class="btn" href="' + esc(gameUrl("tour-sim", "invite=" + encodeURIComponent(uid) + "&iname=" + encodeURIComponent(name))) + '">Tour Sim invite</a>';
+    if (online[uid] && online[uid].w) h += '<a class="btn primary" href="../spectate/index.html?w=' + encodeURIComponent(online[uid].w) + '&name=' + encodeURIComponent(name) + '">Watch their match</a>';
+    h += '<button class="btn danger" data-blk="' + esc(uid) + '" data-name="' + esc(name) + '" type="button">Block</button>';
+    h += '<button class="btn danger" id="rep-open" type="button">Report</button>';
+    box.innerHTML = h;
+  }
+
+  // ---- Edit profile ----
+  function openEdit() {
+    var p = S.cachedProfile(S.me()) || {};
+    editColor = p.color || S.colorOf(S.me());
+    $("edit-name").textContent = S.myName();
+    $("bio").value = p.bio || "";
+    $("edit-msg").textContent = "";
+    paintEdit();
+    view("v-edit");
+  }
+  function paintEdit() {
+    $("edit-av").innerHTML = '<span class="gg-av" style="width:88px;height:88px;font-size:35px;background:' + esc(editColor) + '">' + esc(S.myName().charAt(0).toUpperCase()) + '</span>';
+    var top = (GrokAuth.passInfo && GrokAuth.passInfo() || {}).top || 0;
+    var extra = S.unlocked(top).filter(function (r) { return r.type === "color"; }).map(function (r) { return r.v; });
+    $("swatches").innerHTML = S.COLORS.concat(extra).map(function (c) {
+      return '<button class="sw' + (c === editColor ? " on" : "") + '" type="button" data-c="' + c + '" style="background:' + c + '" aria-label="Color ' + c + '"></button>';
+    }).join("");
+  }
+
+  function flash(id, text, err) { var el = $(id); if (!el) return; el.textContent = text; el.classList.toggle("err", !!err); }
+  function act(p, okText) {
+    return p.then(function () { if (okText) flash("prof-msg", okText); render(); if (tab === "find") loadFind($("q").value); })
+      .catch(function (e) {
+        var t = e && e.code === "permission-denied" ? "That didn't go through. They may have blocked you." : "Something went wrong. Try again.";
+        flash("prof-msg", t, true); alertIfMain(t);
+      });
+  }
+  function alertIfMain(t) { if (!$("v-main").classList.contains("hidden")) alert(t); }
+
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest("button, a, .row");
+    if (!t) return;
+    if (t.matches("a[data-stop]")) return;
+    var g = function (k) { return t.getAttribute(k); };
+    if (g("data-tab")) return setTab(g("data-tab"));
+    if (g("data-add")) { ev.stopPropagation(); t.disabled = true; return act(S.sendRequest(g("data-add"), g("data-name")), "Friend request sent."); }
+    if (g("data-acc")) { ev.stopPropagation(); return act(S.accept(g("data-acc"), g("data-name")), "You're friends now."); }
+    if (g("data-dec")) { ev.stopPropagation(); return act(S.decline(g("data-dec"))); }
+    if (g("data-can")) { ev.stopPropagation(); return act(S.cancel(g("data-can")), "Request canceled."); }
+    if (g("data-unf")) { if (!confirm("Remove this friend?")) return; return act(S.unfriend(g("data-unf")), "Removed from friends."); }
+    if (g("data-unb")) { ev.stopPropagation(); return act(S.unblock(g("data-unb")), "Unblocked."); }
+    if (g("data-blk")) {
+      if (!confirm("Block " + g("data-name") + "? They won't be able to message you, friend you, or invite you.")) return;
+      return act(S.block(g("data-blk"), g("data-name")), "Blocked.");
+    }
+    if (t.id === "p-edit") return openEdit();
+    if (t.id === "rep-open") {
+      var pm = $("prof-msg");
+      pm.classList.remove("err");
+      pm.innerHTML = '<div style="text-align:left;max-width:420px;margin:0 auto;color:#111"><b>Report ' + esc($("prof-h").textContent) + ' to the site owner</b>' +
+        '<select id="rep-reason" style="display:block;width:100%;height:38px;margin:8px 0;border:1px solid #e6e6e6;border-radius:8px;padding:0 8px">' +
+        '<option value="mean">Being mean or bullying</option><option value="spam">Spam</option><option value="cheating">Cheating</option><option value="inappropriate">Inappropriate name or messages</option><option value="other">Something else</option></select>' +
+        '<textarea id="rep-details" maxlength="300" placeholder="What happened? (optional)" style="width:100%;height:70px;border:1px solid #e6e6e6;border-radius:8px;padding:8px;resize:none"></textarea>' +
+        '<div style="display:flex;gap:8px;margin-top:8px"><button class="btn primary" id="rep-send" type="button">Send report</button><button class="btn" id="rep-cancel" type="button">Cancel</button></div></div>';
+      return;
+    }
+    if (t.id === "rep-cancel") { $("prof-msg").innerHTML = ""; return; }
+    if (t.id === "rep-send") {
+      t.disabled = true;
+      return S.report(profUid, $("prof-h").textContent, $("rep-reason").value, $("rep-details").value.replace(/[\u0000-\u001F\u007F]/g, " ").trim(), "profile")
+        .then(function () { flash("prof-msg", "Report sent. The site owner will look at it."); })
+        .catch(function (e) { flash("prof-msg", e && e.code === "permission-denied" ? "You already reported this player today." : "Could not send the report.", true); });
+    }
+    if (g("data-prof") && t.classList.contains("row")) return openProfile(g("data-prof"), g("data-name"));
+  });
+  $("swatches").addEventListener("click", function (ev) { var b = ev.target.closest("[data-c]"); if (b) { editColor = b.getAttribute("data-c"); paintEdit(); } });
+  $("me-btn").addEventListener("click", function () { openProfile(S.me(), S.myName()); });
+  $("prof-back").addEventListener("click", function () { profUid = null; view("v-main"); render(); });
+  $("edit-back").addEventListener("click", function () { openProfile(S.me(), S.myName()); });
+  $("edit-save").addEventListener("click", function () {
+    $("edit-save").disabled = true;
+    S.saveProfile({ color: editColor, bio: $("bio").value.replace(/[\u0000-\u001F\u007F]/g, " ").trim() }).then(function () {
+      $("edit-save").disabled = false;
+      openProfile(S.me(), S.myName());
+    }).catch(function () { $("edit-save").disabled = false; flash("edit-msg", "Could not save. Try again.", true); });
+  });
+  $("q").addEventListener("input", function () { clearTimeout(findTimer); findTimer = setTimeout(function () { loadFind($("q").value); }, 250); });
+
+  S.init().then(function (ok) {
+    if (!ok) { view("v-off"); return; }
+    window.__friendsReady = true;
+    S.watchFriends(function (s) { state = s; render(); });
+    S.onBlocks(function (b) { blocks = b; render(); });
+    GrokAuth.watchOnline(function (list) { online = {}; (list || []).forEach(function (u) { online[u.uid] = u; }); render(); });
+    var p = new URLSearchParams(location.search || "");
+    if (p.get("u")) openProfile(p.get("u"), p.get("name") || "");
+    else if (p.get("tab")) setTab(p.get("tab"));
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<script>
+if (location.protocol === "file:") location.replace("https://jamesgregory5-svg.github.io/grok-games-v2/games/leaderboard/");
+</script>
+<script src="../../social.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Leaderboard · Grok Games</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #fff; color: #111; font-family: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  .app { width: min(720px, 100%); margin: 0 auto; min-height: 100vh; border-left: 1px solid #f0f0f0; border-right: 1px solid #f0f0f0; }
+  .top { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-bottom: 1px solid #ececec; }
+  .top h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.04em; flex: 1; }
+  .btn { height: 36px; padding: 0 12px; border: 1px solid #e6e6e6; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; color: #111; }
+  .seg { display: inline-flex; border: 1px solid #e6e6e6; border-radius: 10px; padding: 3px; gap: 3px; }
+  .seg button { border: 0; background: none; height: 30px; padding: 0 12px; border-radius: 7px; font-size: 13px; font-weight: 650; cursor: pointer; }
+  .seg button.on { background: #111; color: #fff; }
+  .bar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; flex-wrap: wrap; border-bottom: 1px solid #f2f2f2; }
+  .reset { font-size: 12px; color: #666; margin-left: auto; }
+  .games { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-bottom: 1px solid #f2f2f2; }
+  .g { height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid #e6e6e6; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .g.on { background: #111; color: #fff; border-color: #111; }
+  .row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-bottom: 1px solid #f4f4f4; text-decoration: none; color: inherit; }
+  .row.me { background: #fffbea; }
+  .rank { width: 28px; text-align: center; font-weight: 750; font-size: 15px; color: #888; flex: none; }
+  .rank.r1 { color: #d4a017; } .rank.r2 { color: #9ca3af; } .rank.r3 { color: #b45309; }
+  .nm { flex: 1; min-width: 0; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nm small { display: block; color: #888; font-weight: 500; font-size: 12px; }
+  .sc { font-weight: 750; font-size: 16px; letter-spacing: -0.02em; }
+  .empty { padding: 36px 20px; text-align: center; color: #777; font-size: 14px; line-height: 1.5; }
+  .note { font-size: 12px; color: #888; padding: 10px 16px 24px; line-height: 1.5; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="top">
+    <a class="btn" href="../../index.html" aria-label="Back to Grok Games">&larr;</a>
+    <h1>Leaderboard</h1>
+    <a class="btn" href="../pass/index.html">Season Pass</a>
+  </div>
+  <div class="bar">
+    <div class="seg" id="span"><button type="button" data-span="w" class="on">This week</button><button type="button" data-span="a">All time</button></div>
+    <span class="reset" id="reset"></span>
+  </div>
+  <div class="games" id="games"></div>
+  <div id="board"><div class="empty">Loading…</div></div>
+  <div class="note" id="note"></div>
+</div>
+<script>
+(function () {
+  "use strict";
+  var S = window.GGSocial, $ = function (id) { return document.getElementById(id); }, esc = S.esc;
+  var BOARDS = [
+    { id: "duel", name: "City Sim duels", unit: "wins", week: "lb:duel", all: "records" },
+    { id: "ffa", name: "City Sim free-for-all", unit: "wins", week: "lb:ffa", all: "lb:ffa" },
+    { id: "tvt", name: "City Sim 2v2", unit: "wins", week: "lb:tvt", all: "lb:tvt" },
+    { id: "xp", name: "Season XP", unit: "XP", week: "season", all: "top" },
+    { id: "streak", name: "Login streak", unit: "days", week: "streak", all: "best" },
+    { id: "tour18", name: "Tour Sim 18 holes", unit: "", low: true, week: "lb:tour18", all: "lb:tour18" },
+    { id: "tour9", name: "Tour Sim 9 holes", unit: "", low: true, week: "lb:tour9", all: "lb:tour9" },
+    { id: "snake", name: "Grok Snake", unit: "", week: "lb:snake", all: "lb:snake" },
+    { id: "g2048", name: "2048", unit: "", week: "lb:g2048", all: "lb:g2048" },
+    { id: "blast", name: "Grok Blast", unit: "", week: "lb:blast", all: "lb:blast" }
+  ];
+  var span = "w", cur = "duel", me = null, req = 0;
+  function par(n) { return n === 0 ? "E" : (n > 0 ? "+" + n : String(n)); }
+  function paintGames() {
+    $("games").innerHTML = BOARDS.map(function (b) { return '<button class="g' + (b.id === cur ? " on" : "") + '" type="button" data-g="' + b.id + '">' + esc(b.name) + '</button>'; }).join("");
+  }
+  function nextReset() {
+    // Next Monday 12:00 AM Eastern.
+    var day = GrokAuth.etDay(), dow = (new Date(day * 86400000).getUTCDay() + 6) % 7;
+    var left = (7 - dow) * 86400000 - (Date.now() - day * 86400000 - etOffsetMs());
+    var d = Math.floor(left / 86400000), h = Math.floor(left % 86400000 / 3600000), m = Math.floor(left % 3600000 / 60000);
+    return "Weekly boards reset Monday 12:00 AM ET · " + (d ? d + "d " : "") + h + "h " + m + "m left";
+  }
+  function etOffsetMs() {
+    // How far Eastern time is behind UTC right now (4 or 5 hours).
+    try {
+      var p = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }).format(new Date());
+      var diff = (new Date().getUTCHours() - (+p % 24) + 24) % 24;
+      return diff * 3600000;
+    } catch (e) { return 5 * 3600000; }
+  }
+  function render(rows, b, empty) {
+    rows = rows.slice(0, 50);
+    $("board").innerHTML = rows.length ? rows.map(function (r, i) {
+      var shown = b.low ? par(r.s) : (Number(r.s).toLocaleString() + (b.unit ? " " + b.unit : ""));
+      return '<a class="row' + (r.uid === me ? " me" : "") + '" href="../friends/index.html?u=' + encodeURIComponent(r.uid) + '&name=' + encodeURIComponent(r.name) + '">' +
+        '<span class="rank r' + (i + 1) + '">' + (i + 1) + '</span>' + S.avatarHtml(r.uid, r.name, 34) +
+        '<span class="nm">' + esc(r.name) + (r.uid === me ? " (you)" : "") + (r.sub ? "<small>" + esc(r.sub) + "</small>" : "") + '</span><span class="sc">' + esc(shown) + '</span></a>';
+    }).join("") : '<div class="empty">' + esc(empty || "Nobody is on this board yet. Be the first!") + '</div>';
+    S.loadProfiles(rows.map(function (r) { return r.uid; })).then(function () {
+      if (rows.length && !render._again) { render._again = true; render(rows, b, empty); render._again = false; }
+    });
+  }
+  function load() {
+    var r = ++req, b = BOARDS.filter(function (x) { return x.id === cur; })[0];
+    var src = span === "w" ? b.week : b.all;
+    $("board").innerHTML = '<div class="empty">Loading…</div>';
+    $("reset").textContent = span === "w" ? nextReset() : "Best ever";
+    var notes = {
+      duel: "Online City Sim duel wins.",
+      ffa: "Online City Sim free-for-all match wins (up to 6 players).",
+      tvt: "Online City Sim 2v2 match wins.",
+      xp: span === "w" ? "XP earned this season (" + GrokAuth.etSeason() + ")." : "Highest season XP ever reached.",
+      streak: span === "w" ? "Current daily login streaks." : "Longest daily login streak ever.",
+      tour18: "Best finished 18-hole round, to par.", tour9: "Best finished 9-hole round, to par.",
+      snake: "Best score.", g2048: "Best score.", blast: "Best score."
+    };
+    $("note").textContent = (notes[b.id] || "") + " Scores come from the games on this site while you're signed in.";
+    var finished = false;
+    var done = function (rows, empty) {
+      if (r !== req || finished) return;
+      finished = true;
+      render(rows, b, empty);
+    };
+    // Don't leave a tab stuck on "Loading…" if a query hangs (network, index, or rules).
+    setTimeout(function () { done([], "Nobody is on this board yet. Be the first!"); }, 8000);
+    var db, rt;
+    try { db = S.db(); } catch (e) { db = null; }
+    try { rt = window.firebase && firebase.database ? firebase.database() : null; } catch (e) { rt = null; }
+    if (src.indexOf("lb:") === 0) {
+      if (!rt) { done([], "Nobody is on this board yet. Be the first!"); return; }
+      var g = src.slice(3), path = span === "w" ? "lb/w/" + GrokAuth.etWeek() + "/" + g : "lb/a/" + g;
+      var q = rt.ref(path).orderByChild("s");
+      q = b.low ? q.limitToFirst(50) : q.limitToLast(50);
+      q.once("value").then(function (snap) {
+        var rows = [];
+        snap.forEach(function (c) { var v = c.val() || {}; rows.push({ uid: c.key, name: v.name || "Player", s: v.s }); });
+        rows.sort(function (x, y) { return b.low ? x.s - y.s : y.s - x.s; });
+        done(rows);
+      }).catch(function () { done([], "Nobody is on this board yet. Be the first!"); });
+    } else if (src === "records") {
+      if (!rt) { done([], "Nobody is on this board yet. Be the first!"); return; }
+      rt.ref("citysim/records").orderByChild("w").limitToLast(50).once("value").then(function (snap) {
+        var rows = [];
+        snap.forEach(function (c) { var v = c.val() || {}; if (v.w) rows.push({ uid: c.key, name: v.name || "Player", s: v.w, sub: (v.w || 0) + "–" + (v.l || 0) + " record" }); });
+        rows.sort(function (x, y) { return y.s - x.s; });
+        done(rows);
+      }).catch(function () { done([], "Nobody is on this board yet. Be the first!"); });
+    } else {
+      if (!db) { done([], "Nobody is on this board yet. Be the first!"); return; }
+      var q2;
+      if (src === "season") q2 = db.collection("pass").where("season", "==", GrokAuth.etSeason()).orderBy("xp", "desc").limit(50);
+      else if (src === "top") q2 = db.collection("pass").orderBy("top", "desc").limit(50);
+      else if (src === "streak") q2 = db.collection("pass").orderBy("n", "desc").limit(80);
+      else q2 = db.collection("pass").orderBy("best", "desc").limit(50);
+      var today = GrokAuth.etDay();
+      q2.get().then(function (snap) {
+        var rows = [];
+        snap.forEach(function (d) {
+          var v = d.data() || {};
+          var s = src === "season" ? v.xp : src === "top" ? v.top : src === "streak" ? v.n : v.best;
+          if (src === "streak" && v.day < today - 1) return; // streak already broken
+          if (s > 0) rows.push({ uid: d.id, name: v.name || "Player", s: s, sub: src === "season" || src === "top" ? "Tier " + Math.min(20, Math.floor(s / S.TIER_XP)) : "" });
+        });
+        done(rows);
+      }).catch(function () { done([], "Nobody is on this board yet. Be the first!"); });
+    }
+  }
+  $("span").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-span]"); if (!b) return;
+    span = b.getAttribute("data-span");
+    [].forEach.call($("span").children, function (x) { x.classList.toggle("on", x === b); });
+    load();
+  });
+  $("games").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-g]"); if (!b) return;
+    cur = b.getAttribute("data-g"); paintGames(); load();
+  });
+  S.init().then(function (ok) {
+    if (!ok) { $("board").innerHTML = '<div class="empty">Leaderboards work on the online site after you sign in.</div>'; return; }
+    me = S.me();
+    var q = new URLSearchParams(location.search || "");
+    if (q.get("g") && BOARDS.some(function (b) { return b.id === q.get("g"); })) cur = q.get("g");
+    paintGames(); load();
+    window.__lbReady = true;
+    setInterval(function () { if (span === "w") $("reset").textContent = nextReset(); }, 30000);
+  });
+})();
+</script>
+</body>
+</html>

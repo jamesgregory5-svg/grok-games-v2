@@ -1,0 +1,1691 @@
+/**
+ * Grok Games auth.
+ *
+ * On the live HTTPS site, each person creates a unique name and a password
+ * on the first visit, then signs in with that name and password. After a
+ * correct sign-in, a persistent session token (not the password) is stored
+ * in localStorage so the launcher and every game stay signed in, including
+ * after the browser is closed. The account stays linked to this device.
+ * Account passwords are sent only to Firebase Authentication and are never
+ * written to Firestore or this file. Activity (last seen, games opened,
+ * feed searches, and pasted links) is stored on that account and is visible
+ * to the site owner. Online sessions also report live presence (account name
+ * and the current game or page) so the owner can see who is online and send
+ * that person an alert.
+ *
+ * The downloaded zip on file:// uses the same online accounts and presence
+ * as the live site: the first visit shows sign-in, later visits restore the
+ * session and write online/{uid}/{sid} as soon as the hub opens. If Firebase
+ * cannot run from file://, the zip opens the live site instead.
+ *
+ * Backend contract:
+ *   hasDeviceLock() -> boolean
+ *   linkedUsername() -> string|null
+ *   createAccount(username, password, profile) -> Promise<account>
+ *     must reject with { code: "DEVICE_LOCKED", message: "This device is already linked to another account." }
+ *     if this device is already bound to an account
+ *   signIn(username, password) -> Promise<account>
+ *     must reject with { code: "DEVICE_LOCKED" } and the same message when the
+ *     username is not the one linked to this device
+ *     must reject with { code: "BAD_PASSWORD" } on a wrong password
+ */
+(function (global) {
+  "use strict";
+
+  // v2 so pre-v1.11.3 per-user unlocks and hashes no longer count.
+  var UNLOCK_KEY = "gg.unlock.v3";
+  var SESSION_KEY = "gg.session";
+  var DEVICE_KEY = "gg.deviceId";
+  var LINKED_KEY = "gg.linkedUser";
+  var LOCK_MESSAGE = "This device is already linked to another account.";
+  var ACCOUNT_LOCK_MESSAGE = "That account is already in use on another device.";
+  var EMAIL_DOMAIN = "users.grok-games-hub.web.app";
+  var ADMIN_UID = "Mv5DlgpDkKdNcAo2ET19icf67ho1";
+  var FB_VERSION = "11.6.0";
+  var ACTIVITY_NOTICE =
+    "Activity on this site — including games you open, feed searches, and pasted links — is visible to the site owner. Other signed-in players can see your name and which game or page you are on while you are online, and the owner can send you an alert.";
+
+  function fail(code, message) {
+    var err = new Error(message);
+    err.code = code;
+    return err;
+  }
+
+  function normalizeUsername(raw) {
+    return String(raw || "").trim();
+  }
+
+  function usernameLower(raw) {
+    return normalizeUsername(raw).toLowerCase();
+  }
+
+  function validateUsername(raw) {
+    var u = normalizeUsername(raw);
+    if (!/^[A-Za-z][A-Za-z0-9_]{2,19}$/.test(u)) {
+      var msg = "Use 3–20 letters, numbers, or underscores, starting with a letter. Spaces aren't allowed.";
+      if (/\s/.test(u)) {
+        msg = "Names can't have spaces. Use 3–20 letters, numbers, or underscores, starting with a letter.";
+      }
+      return Promise.reject(fail("VALIDATION", msg));
+    }
+    return Promise.resolve(u);
+  }
+
+  function accountEmail(username) {
+    return usernameLower(username) + "@" + EMAIL_DOMAIN;
+  }
+
+  function titleCaseName(s) {
+    s = String(s || "").trim();
+    if (!s) return s;
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  }
+
+  function displayNameFrom(first, lastI) {
+    var f = titleCaseName(first);
+    var l = String(lastI || "").trim().toUpperCase();
+    return f && l ? (f + " " + l + ".") : "";
+  }
+
+  function validateFirstName(raw) {
+    var s = String(raw || "").trim();
+    if (!/^[A-Za-z][A-Za-z'-]{0,23}$/.test(s)) {
+      return Promise.reject(fail("VALIDATION", "Enter a first name (letters only)."));
+    }
+    return Promise.resolve(titleCaseName(s));
+  }
+
+  function validateLastInitial(raw) {
+    var s = String(raw || "").trim();
+    if (!/^[A-Za-z]$/.test(s)) {
+      return Promise.reject(fail("VALIDATION", "Last initial must be one letter."));
+    }
+    return Promise.resolve(s.toUpperCase());
+  }
+
+  function validateBirthday(raw) {
+    var s = String(raw || "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+      return Promise.reject(fail("VALIDATION", "Enter your birthday."));
+    }
+    var parts = s.split("-");
+    var y = +parts[0], m = +parts[1], d = +parts[2];
+    var dt = new Date(Date.UTC(y, m - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) {
+      return Promise.reject(fail("VALIDATION", "Enter a valid birthday."));
+    }
+    if (y < 1900) return Promise.reject(fail("VALIDATION", "Enter a valid birthday."));
+    var now = new Date();
+    var today = now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0");
+    if (s >= today) return Promise.reject(fail("VALIDATION", "Birthday must be in the past."));
+    return Promise.resolve(s);
+  }
+
+  function validateProfile(profile) {
+    profile = profile || {};
+    return validateFirstName(profile.firstName).then(function (first) {
+      return validateLastInitial(profile.lastInitial).then(function (lastI) {
+        return validateBirthday(profile.birthday).then(function (bday) {
+          return {
+            firstName: first,
+            lastInitial: lastI,
+            birthday: bday,
+            displayName: displayNameFrom(first, lastI)
+          };
+        });
+      });
+    });
+  }
+
+  function profileFromData(data) {
+    if (!data || !data.firstName || !data.lastInitial || !data.birthday || !data.displayName) return null;
+    return {
+      firstName: data.firstName,
+      lastInitial: data.lastInitial,
+      birthday: data.birthday,
+      displayName: data.displayName
+    };
+  }
+
+  function getDeviceId() {
+    try {
+      var id = localStorage.getItem(DEVICE_KEY);
+      if (id && id.length >= 8) return id;
+      id = "";
+      if (global.crypto && crypto.randomUUID) id = crypto.randomUUID();
+      else {
+        id = "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
+          var r = (Math.random() * 16) | 0;
+          return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+        });
+      }
+      localStorage.setItem(DEVICE_KEY, id);
+      return id;
+    } catch (e) {
+      return "unknown";
+    }
+  }
+
+  function getLinkedUsername() {
+    try {
+      return localStorage.getItem(LINKED_KEY) || null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setLinkedUsername(username) {
+    try {
+      if (!username) localStorage.removeItem(LINKED_KEY);
+      else localStorage.setItem(LINKED_KEY, usernameLower(username));
+    } catch (e) {}
+  }
+
+  var LocalBackend = {
+    name: "local",
+
+    hasDeviceLock: function () {
+      return true;
+    },
+
+    linkedUsername: function () {
+      return "player";
+    },
+
+    createAccount: function () {
+      return Promise.reject(fail("UNAVAILABLE", "Create an account on the online site."));
+    },
+
+    signIn: function () {
+      return Promise.reject(fail("UNAVAILABLE", "Sign in on the online site."));
+    }
+  };
+
+  var backend = LocalBackend;
+  var fbApp = null;
+  var fbAuth = null;
+  var fbDb = null;
+  var fbRtdb = null;
+  var fbUser = null;
+  var fbReady = false;
+  var readyResolve;
+  var readyPromise = new Promise(function (resolve) { readyResolve = resolve; });
+
+  function onlineMode() {
+    return location.protocol === "https:" || location.protocol === "file:";
+  }
+
+  function scriptBase() {
+    var scripts = document.getElementsByTagName("script");
+    for (var i = 0; i < scripts.length; i++) {
+      var src = scripts[i].src || "";
+      if (src && /auth\.js(\?.*)?$/.test(src)) {
+        try { return new URL(".", src).href; } catch (e) {}
+      }
+    }
+    return "";
+  }
+
+  function loadScript(src) {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = src;
+      s.async = true;
+      s.onload = function () { resolve(); };
+      s.onerror = function () { reject(new Error("Could not load " + src)); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function currentPath() {
+    try {
+      return (location.pathname || "/") + (location.search || "");
+    } catch (e) {
+      return "/";
+    }
+  }
+
+  function gameIdFromPath(path) {
+    var m = String(path || "").match(/\/games\/([^/]+)/);
+    return m ? m[1] : null;
+  }
+
+  function mapAuthError(err) {
+    var code = (err && err.code) || "";
+    var msg = (err && err.message) || "Something went wrong.";
+    if (code === "DEVICE_LOCKED" || code === "ACCOUNT_LOCKED" || code === "VALIDATION" || code === "BAD_PASSWORD" || code === "TAKEN" || code === "BLOCKED") {
+      return err;
+    }
+    if (code === "auth/wrong-password" || code === "auth/user-not-found" || code === "auth/invalid-credential" || code === "auth/invalid-login-credentials") {
+      return fail("BAD_PASSWORD", "Incorrect name or password.");
+    }
+    if (code === "auth/email-already-in-use") return fail("TAKEN", "That name is already taken.");
+    if (code === "auth/weak-password") return fail("VALIDATION", "Choose a password of at least 6 characters.");
+    if (code === "auth/too-many-requests") return fail("RATE", "Too many tries. Wait a moment and try again.");
+    if (code === "auth/network-request-failed") return fail("NETWORK", "Could not reach the sign-in service. Check your connection.");
+    if (/CONFIGURATION_NOT_FOUND/i.test(msg) || code === "auth/configuration-not-found") {
+      return fail("UNAVAILABLE", "Online accounts are not available yet. Try again in a little while.");
+    }
+    return fail(code || "AUTH", msg);
+  }
+
+  function FirebaseBackend() {}
+  FirebaseBackend.prototype.name = "firebase";
+  FirebaseBackend.prototype.hasDeviceLock = function () { return true; };
+  FirebaseBackend.prototype.linkedUsername = function () { return getLinkedUsername(); };
+
+  FirebaseBackend.prototype.createAccount = function (username, password, profile) {
+    var self = this;
+    var uname;
+    var prof;
+    var device = getDeviceId();
+    var linked = getLinkedUsername();
+    return validateUsername(username).then(function (u) {
+      uname = u;
+      if (usernameLower(uname) === "james") {
+        return Promise.reject(fail("TAKEN", "That name is reserved."));
+      }
+      if (linked && usernameLower(linked) !== usernameLower(uname)) {
+        return Promise.reject(fail("DEVICE_LOCKED", LOCK_MESSAGE));
+      }
+      if (!password || password.length < 6) {
+        return Promise.reject(fail("VALIDATION", "Choose a password of at least 6 characters."));
+      }
+      return validateProfile(profile);
+    }).then(function (p) {
+      prof = p;
+      return fbAuth.createUserWithEmailAndPassword(accountEmail(uname), password);
+    }).then(function (cred) {
+      fbUser = cred.user;
+      var now = Date.now();
+      var lower = usernameLower(uname);
+      var userRef = fbDb.collection("users").doc(fbUser.uid);
+      var nameRef = fbDb.collection("usernames").doc(lower);
+      return nameRef.get().then(function (snap) {
+        if (snap.exists) {
+          return fbUser.delete().then(function () {
+            return Promise.reject(fail("TAKEN", "That name is already taken."));
+          });
+        }
+        var batch = fbDb.batch();
+        batch.set(nameRef, { uid: fbUser.uid });
+        batch.set(userRef, {
+          username: uname,
+          usernameLower: lower,
+          firstName: prof.firstName,
+          lastInitial: prof.lastInitial,
+          birthday: prof.birthday,
+          displayName: prof.displayName,
+          createdAt: now,
+          lastSeen: now,
+          lastPath: currentPath(),
+          deviceId: device
+        });
+        return batch.commit();
+      }).then(function () {
+        setLinkedUsername(uname);
+        profileNeeded = false;
+        return {
+          username: uname,
+          uid: fbUser.uid,
+          at: now,
+          firstName: prof.firstName,
+          lastInitial: prof.lastInitial,
+          displayName: prof.displayName
+        };
+      });
+    }).catch(function (err) {
+      if (fbUser && err && err.code === "TAKEN") return Promise.reject(err);
+      return Promise.reject(mapAuthError(err));
+    });
+  };
+
+  FirebaseBackend.prototype.completeProfile = function (profile) {
+    if (!fbUser || !fbDb) {
+      return Promise.reject(fail("AUTH", "Sign in first, then finish your account."));
+    }
+    var uid = fbUser.uid;
+    return validateProfile(profile).then(function (prof) {
+      var ref = fbDb.collection("users").doc(uid);
+      return fbDb.runTransaction(function (tx) {
+        return tx.get(ref).then(function (snap) {
+          var data = snap.data() || {};
+          if (data.blocked) {
+            throw fail("BLOCKED", "This account has been blocked by the site owner.");
+          }
+          if (profileFromData(data)) {
+            return data;
+          }
+          tx.update(ref, {
+            firstName: prof.firstName,
+            lastInitial: prof.lastInitial,
+            birthday: prof.birthday,
+            displayName: prof.displayName,
+            lastSeen: Date.now(),
+            lastPath: currentPath()
+          });
+          data.firstName = prof.firstName;
+          data.lastInitial = prof.lastInitial;
+          data.birthday = prof.birthday;
+          data.displayName = prof.displayName;
+          return data;
+        });
+      }).then(function (data) {
+        profileNeeded = false;
+        return {
+          username: data.username || getLinkedUsername() || "player",
+          uid: uid,
+          at: Date.now(),
+          firstName: data.firstName,
+          lastInitial: data.lastInitial,
+          displayName: data.displayName
+        };
+      });
+    });
+  };
+
+  var signInBusy = false;
+  FirebaseBackend.prototype.signIn = function (username, password) {
+    var uname;
+    signInBusy = true;
+    var device = getDeviceId();
+    var linked = getLinkedUsername();
+    return validateUsername(username).then(function (u) {
+      uname = u;
+      // a correct username + password always signs in here (this device is re-linked below)
+      if (!password) return Promise.reject(fail("VALIDATION", "Enter the password."));
+      return fbAuth.signInWithEmailAndPassword(accountEmail(uname), password);
+    }).then(function (cred) {
+      fbUser = cred.user;
+      var isAdm = fbUser.uid === ADMIN_UID;
+      var ref = fbDb.collection("users").doc(fbUser.uid);
+      return fbDb.runTransaction(function (tx) {
+        return tx.get(ref).then(function (snap) {
+          if (!snap.exists) {
+            if (usernameLower(uname) === "james" && !isAdm) {
+              throw fail("TAKEN", "That name is reserved.");
+            }
+            var now = Date.now();
+            var data = {
+              username: uname,
+              usernameLower: usernameLower(uname),
+              createdAt: now,
+              lastSeen: now,
+              lastPath: currentPath(),
+              deviceId: isAdm ? "" : device
+            };
+            tx.set(ref, data);
+            return data;
+          }
+          var data = snap.data() || {};
+          if (data.blocked) {
+            throw fail("BLOCKED", "This account has been blocked by the site owner.");
+          }
+          // signing in on a new device takes the account over; the old device sees the
+          // new deviceId (startBlockedWatch) and signs itself out
+          var patch = { lastSeen: Date.now(), lastPath: currentPath() };
+          if (!isAdm && data.deviceId !== device) patch.deviceId = device;
+          tx.update(ref, patch);
+          data.lastSeen = patch.lastSeen;
+          data.lastPath = patch.lastPath;
+          if (patch.deviceId) data.deviceId = patch.deviceId;
+          return data;
+        });
+      });
+    }).then(function (data) {
+      signInBusy = false;
+      var finalName = data.username || uname;
+      if (!isAdminUser()) setLinkedUsername(finalName);
+      startBlockedWatch();
+      var prof = profileFromData(data);
+      profileNeeded = !prof;
+      var out = { username: finalName, uid: fbUser.uid, at: Date.now(), profileComplete: !!prof };
+      if (prof) {
+        out.firstName = prof.firstName;
+        out.lastInitial = prof.lastInitial;
+        out.displayName = prof.displayName;
+      }
+      return out;
+    }).catch(function (err) {
+      signInBusy = false;
+      if (fbAuth && fbAuth.currentUser && (err.code === "ACCOUNT_LOCKED" || err.code === "DEVICE_LOCKED" || err.code === "BLOCKED")) {
+        return fbAuth.signOut().then(function () {
+          fbUser = null;
+          if (err.code === "BLOCKED") accountBlocked = true;
+          return Promise.reject(err);
+        });
+      }
+      return Promise.reject(mapAuthError(err));
+    });
+  };
+
+  var accountBlocked = false;
+  var blockedUnsub = null;
+  var profileNeeded = false;
+
+  function isAdminUser() {
+    return !!(fbUser && fbUser.uid === ADMIN_UID);
+  }
+
+  function stopBlockedWatch() {
+    if (blockedUnsub) {
+      try { blockedUnsub(); } catch (e) {}
+      blockedUnsub = null;
+    }
+  }
+
+  function applyBlocked() {
+    accountBlocked = true;
+    var cleared = stopPresence();
+    stopBlockedWatch();
+    clearUnlock();
+    var go = function () {
+      if (typeof GrokAuth.onBlocked === "function") {
+        try { GrokAuth.onBlocked(); } catch (e) {}
+      } else if (onlineMode()) {
+        var url = launcherUrl() + (launcherUrl().indexOf("?") >= 0 ? "&" : "?") + "blocked=1";
+        try { location.replace(url); } catch (e) { location.href = url; }
+      }
+    };
+    Promise.resolve(cleared).then(function () {
+      fbUser = null;
+      if (fbAuth) {
+        return fbAuth.signOut().catch(function () {});
+      }
+    }).then(go);
+  }
+
+  // another device signed in to this account: sign out here with a gentle notice
+  function applyTakenOver() {
+    if (applyTakenOver._busy) return;
+    applyTakenOver._busy = true;
+    var cleared = stopPresence();
+    stopBlockedWatch();
+    clearUnlock();
+    Promise.resolve(cleared).then(function () {
+      fbUser = null;
+      if (fbAuth) return fbAuth.signOut().catch(function () {});
+    }).then(function () {
+      if (!onlineMode()) return;
+      var url = launcherUrl() + (launcherUrl().indexOf("?") >= 0 ? "&" : "?") + "elsewhere=1";
+      try { location.replace(url); } catch (e) { location.href = url; }
+    });
+  }
+  function startBlockedWatch() {
+    stopBlockedWatch();
+    if (!fbUser || !fbDb) return;
+    blockedUnsub = fbDb.collection("users").doc(fbUser.uid).onSnapshot(function (snap) {
+      var data = snap.exists ? (snap.data() || {}) : {};
+      if (data.blocked) { applyBlocked(); return; }
+      // (ignored while this device's own sign-in is still writing its deviceId)
+      if (!signInBusy && !snap.metadata.hasPendingWrites && data.deviceId && !isAdminUser() && data.deviceId !== getDeviceId()) applyTakenOver();
+    }, function () {});
+  }
+
+  function getSession() {
+    try {
+      var raw = sessionStorage.getItem(SESSION_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setSession(session) {
+    if (!session) sessionStorage.removeItem(SESSION_KEY);
+    else sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  }
+
+  function getUnlock() {
+    try {
+      var raw = localStorage.getItem(UNLOCK_KEY);
+      var u = raw ? JSON.parse(raw) : null;
+      if (u && u.ok) return u;
+    } catch (e) {}
+    return null;
+  }
+
+  function setUnlock(session) {
+    if (!session) localStorage.removeItem(UNLOCK_KEY);
+    else localStorage.setItem(UNLOCK_KEY, JSON.stringify(session));
+  }
+
+  function persistUnlock(account) {
+    var display = account.displayName || displayNameFrom(account.firstName, account.lastInitial) || "";
+    var complete = !!(account.firstName && account.lastInitial && display && account.profileComplete !== false);
+    if (account.profileComplete === true) complete = true;
+    if (account.profileComplete === false) complete = false;
+    var session = {
+      ok: complete,
+      profile: complete,
+      username: account.username || "player",
+      displayName: display || account.username || "player",
+      at: Date.now()
+    };
+    if (account.firstName) session.firstName = account.firstName;
+    if (account.lastInitial) session.lastInitial = account.lastInitial;
+    if (account.uid) session.uid = account.uid;
+    setUnlock(session);
+    setSession(session);
+    return account;
+  }
+
+  function clearUnlock() {
+    setUnlock(null);
+    setSession(null);
+  }
+
+  // The sign-in gate lives only on the hub (site entry). Game pages reuse the Firebase
+  // session (same origin, LOCAL persistence) and never show or force the gate when one exists.
+  var sdkDown = false;
+  function onHubPage() {
+    try {
+      var a = new URL(launcherUrl(), location.href).pathname.replace(/index\.html$/, "");
+      var b = location.pathname.replace(/index\.html$/, "");
+      return a === b;
+    } catch (e) { return true; }
+  }
+  function gateUrl() {
+    var url = launcherUrl();
+    if (location.protocol === "file:") return url;
+    try {
+      var back = location.pathname + location.search + location.hash;
+      return url + (url.indexOf("?") >= 0 ? "&" : "?") + "return=" + encodeURIComponent(back);
+    } catch (e) { return url; }
+  }
+  // keep a game-page session alive from the Firebase user when the profile read fails or is slow
+  function keepGameSession(user) {
+    var u = getUnlock();
+    if (u && u.uid && u.uid !== user.uid) u = null;
+    persistUnlock({
+      username: (u && u.username) || getLinkedUsername() || String(user.email || "player").split("@")[0],
+      uid: user.uid,
+      firstName: u && u.firstName,
+      lastInitial: u && u.lastInitial,
+      displayName: (u && u.displayName) || getLinkedUsername() || "player",
+      profileComplete: true,
+      at: Date.now()
+    });
+  }
+  function launcherUrl() {
+    var scripts = document.getElementsByTagName("script");
+    for (var i = 0; i < scripts.length; i++) {
+      var s = scripts[i];
+      var src = s.src || "";
+      if (src && /auth\.js(\?.*)?$/.test(src)) {
+        try { return new URL("index.html", src).href; } catch (e) {}
+      }
+    }
+    return "../../index.html";
+  }
+
+  function sanitizeActivity(payload) {
+    var out = {};
+    var type = payload && payload.type;
+    if (type !== "game" && type !== "search" && type !== "paste" && type !== "page") return null;
+    out.type = type;
+    out.at = typeof payload.at === "number" ? payload.at : Date.now();
+    function clip(val, n) {
+      var s = String(val || "").trim();
+      if (!s) return "";
+      return s.length > n ? s.slice(0, n) : s;
+    }
+    if (payload.game) out.game = clip(payload.game, 80);
+    if (payload.title) out.title = clip(payload.title, 200);
+    if (payload.query) out.query = clip(payload.query, 500);
+    if (payload.url) out.url = clip(payload.url, 500);
+    if (payload.path) out.path = clip(payload.path, 200);
+    return out;
+  }
+
+  function writeActivity(payload) {
+    if (!fbUser || !fbDb) return Promise.resolve();
+    var data = sanitizeActivity(payload);
+    if (!data) return Promise.resolve();
+    return fbDb.collection("users").doc(fbUser.uid).collection("activity").add(data).catch(function () {});
+  }
+
+  function touchLastSeen(extraActivity) {
+    if (!fbUser || !fbDb) return Promise.resolve();
+    var path = currentPath();
+    var patch = { lastSeen: Date.now(), lastPath: path };
+    var p = fbDb.collection("users").doc(fbUser.uid).update(patch).catch(function () {});
+    var game = gameIdFromPath(path);
+    var act = extraActivity;
+    if (!act && game) act = { type: "game", game: game, title: game, path: path, at: Date.now() };
+    return p.then(function () { return act ? writeActivity(act) : null; });
+  }
+
+
+  var PAGE_TITLES = {
+    "tour-sim": "Tour Sim",
+    "city-sim": "City Sim",
+    "feed": "Link Player",
+    "messages": "Messages",
+    "friends": "Friends",
+    "leaderboard": "Leaderboard",
+    "pass": "Season Pass",
+    "spectate": "Spectating",
+    "casino": "Grok Casino",
+    "grok-blast": "Grok Blast",
+    "grok-snake": "Grok Snake",
+    "2048": "2048",
+    "g2048": "2048",
+    "grok-asylum": "Grok Asylum",
+    "mlb-gm": "MLB GM Mode"
+  };
+
+  function pageLabel(path) {
+    var game = gameIdFromPath(path);
+    if (game) return PAGE_TITLES[game] || game;
+    return "Hub";
+  }
+
+  var presenceState = {
+    started: false,
+    sid: null,
+    connUnsub: null,
+    beat: null,
+    meRef: null,
+    alertRef: null,
+    shownAlerts: null
+  };
+
+  function newSessionId() {
+    var id = "";
+    try {
+      if (global.crypto && crypto.randomUUID) id = crypto.randomUUID().replace(/-/g, "");
+    } catch (e) {}
+    if (!id || id.length < 8) {
+      id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
+    }
+    return id.slice(0, 20);
+  }
+
+  function presenceName() {
+    var u = getUnlock();
+    var name = (u && (u.displayName || u.username)) || getLinkedUsername() || "player";
+    name = String(name).trim();
+    if (!name) name = "player";
+    return name.length > 24 ? name.slice(0, 24) : name;
+  }
+
+  var HUB_PAGES = { "Hub": 1, "Messages": 1, "Friends": 1, "Leaderboard": 1, "Season Pass": 1, "Spectating": 1 };
+  // online = on the hub / Messages / Friends; game = in a game; away = tab hidden.
+  function presenceStatus(page) {
+    try { if (document.hidden) return "away"; } catch (e) {}
+    return HUB_PAGES[page] ? "online" : "game";
+  }
+
+  function writePresence() {
+    if (!presenceState.meRef) return;
+    var path = currentPath();
+    var page = pageLabel(path);
+    presenceState.meRef.set({
+      name: presenceName(),
+      at: firebase.database.ServerValue.TIMESTAMP,
+      page: page,
+      path: String(path || "/").slice(0, 200)
+    }).catch(function () {});
+    if (presenceState.pubRef) {
+      var pub = { name: presenceName(), page: page, st: presenceStatus(page) };
+      if (presenceState.watch) pub.w = presenceState.watch;
+      presenceState.pubRef.set(pub).catch(function () {});
+    }
+  }
+
+  function ensureAlertStyle() {
+    if (document.getElementById("gg-owner-alert-style")) return;
+    var css = document.createElement("style");
+    css.id = "gg-owner-alert-style";
+    css.textContent =
+      "#gg-owner-alert{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;" +
+      "background:rgba(0,0,0,.55);font-family:Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;padding:16px;}" +
+      "#gg-owner-alert .gg-box{width:min(420px,100%);background:#fff;color:#111;border-radius:14px;padding:22px 20px 18px;" +
+      "box-shadow:0 16px 50px rgba(0,0,0,.35);}" +
+      "#gg-owner-alert h2{margin:0 0 6px;font-size:18px;letter-spacing:-.03em;}" +
+      "#gg-owner-alert p{margin:0 0 16px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;}" +
+      "#gg-owner-alert .gg-sub{margin:0 0 10px;color:#555;font-size:12px;font-weight:600;}" +
+      "#gg-owner-alert button{height:40px;padding:0 16px;border:0;border-radius:8px;background:#111;color:#fff;" +
+      "font-size:14px;font-weight:650;cursor:pointer;width:100%;}" +
+      "#gg-owner-alert .gg-actions{display:flex;gap:8px;}" +
+      "#gg-owner-alert .gg-actions button{width:auto;flex:1;}" +
+      "#gg-owner-alert .gg-actions button.gg-alt{background:#eee;color:#111;}" +
+      "#gg-owner-alert .gg-actions button.gg-alt:hover{background:#e2e2e2;}";
+    document.head.appendChild(css);
+  }
+
+  function hideOwnerAlert() {
+    var el = document.getElementById("gg-owner-alert");
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+    presenceState.currentAlertId = null;
+  }
+
+  function gamesPageUrl(game, query) {
+    var path = String((location && location.pathname) || "/");
+    var root;
+    var m = path.match(/^(.*?\/)games\/[^/]+(?:\/|$)/);
+    if (m) root = m[1];
+    else {
+      root = path.replace(/[^/]+$/, "");
+      if (!root) root = "/";
+    }
+    return root + "games/" + game + "/index.html" + (query ? "?" + query : "");
+  }
+
+  function onMessagesPage() {
+    return /\/games\/messages(?:\/|$)/.test(String((location && location.pathname) || ""));
+  }
+
+  function onCitySimPage() {
+    return /\/games\/city-sim(?:\/|$)/.test(String((location && location.pathname) || ""));
+  }
+
+  function onTourSimPage() {
+    return /\/games\/tour-sim(?:\/|$)/.test(String((location && location.pathname) || ""));
+  }
+
+  function showOwnerAlert(item) {
+    if (!item) return;
+    var mount = function () {
+      if (!document.body) {
+        setTimeout(mount, 50);
+        return;
+      }
+      if (document.getElementById("gg-owner-alert")) return;
+      if (item.kind === "message" && window.__msgOpenCid && window.__msgOpenCid === item.cid) {
+        markNoticeDone(item.id);
+        flushAlertQueue();
+        return;
+      }
+      ensureAlertStyle();
+      var wrap = document.createElement("div");
+      wrap.id = "gg-owner-alert";
+      wrap.setAttribute("role", "alertdialog");
+      wrap.setAttribute("aria-modal", "true");
+      wrap.setAttribute("data-alert-id", item.id || "");
+      var html;
+      if (item.kind === "message") {
+        html =
+          '<div class="gg-box">' +
+            '<div class="gg-sub">New message</div>' +
+            "<h2>" + escapeAlertHtml(item.fromName || "Someone") + "</h2>" +
+            "<p>" + escapeAlertHtml(item.preview || "") + "</p>" +
+            '<div class="gg-actions">' +
+              '<button type="button" data-act="open">Open</button>' +
+              '<button type="button" class="gg-alt" data-act="dismiss">Dismiss</button>' +
+            "</div>" +
+          "</div>";
+      } else if (item.kind === "friend") {
+        html =
+          '<div class="gg-box">' +
+            '<div class="gg-sub">Friend request</div>' +
+            "<h2>" + escapeAlertHtml(item.fromName || "Someone") + "</h2>" +
+            "<p>" + escapeAlertHtml((item.fromName || "Someone") + " wants to be friends.") + "</p>" +
+            '<div class="gg-actions">' +
+              '<button type="button" data-act="faccept">Accept</button>' +
+              '<button type="button" class="gg-alt" data-act="flater">Later</button>' +
+            "</div>" +
+          "</div>";
+      } else if (item.kind === "invite") {
+        var gameName = item.game === "tour-sim" ? "Tour Sim" : "City Sim";
+        var detail = item.game === "tour-sim"
+          ? (item.fromName || "Someone") + " invited you to a Tour Sim room."
+          : item.game === "city-ffa"
+          ? (item.fromName || "Someone") + (item.kind === "tvt"
+            ? " invited you to a City Sim 2v2."
+            : " invited you to a City Sim free-for-all (up to 6 players).")
+          : (item.fromName || "Someone") + " challenges you to a best-of-" + (item.bestOf || 3) + " City Sim duel.";
+        html =
+          '<div class="gg-box">' +
+            '<div class="gg-sub">' + escapeAlertHtml(gameName) + "</div>" +
+            "<h2>Play together?</h2>" +
+            "<p>" + escapeAlertHtml(detail) + "</p>" +
+            '<div class="gg-actions">' +
+              '<button type="button" data-act="join">Join</button>' +
+              '<button type="button" class="gg-alt" data-act="decline">Decline</button>' +
+            "</div>" +
+          "</div>";
+      } else {
+        var data = item.data || {};
+        var from = data.from ? String(data.from) : "the site owner";
+        var message = data.text ? String(data.text) : "";
+        html =
+          '<div class="gg-box">' +
+            '<div class="gg-sub">Message from ' + escapeAlertHtml(from) + "</div>" +
+            "<h2>Alert</h2>" +
+            "<p>" + escapeAlertHtml(message) + "</p>" +
+            '<button type="button" data-act="ok">OK</button>' +
+          "</div>";
+      }
+      wrap.innerHTML = html;
+      wrap.addEventListener("click", function (ev) {
+        var btn = ev.target && ev.target.closest && ev.target.closest("button[data-act]");
+        if (!btn) return;
+        var act = btn.getAttribute("data-act");
+        hideOwnerAlert();
+        markNoticeDone(item.id);
+        if (act === "ok") {
+          if (item.ref) item.ref.remove().catch(function () {});
+        } else if (act === "open") {
+          openMessageNotice(item);
+        } else if (act === "join") {
+          answerInviteNotice(item, true);
+        } else if (act === "decline") {
+          answerInviteNotice(item, false);
+        } else if (act === "faccept") {
+          answerFriendNotice(item, true);
+        }
+        flushAlertQueue();
+      });
+      presenceState.currentAlertId = item.id;
+      document.body.appendChild(wrap);
+      try {
+        var first = wrap.querySelector("button");
+        if (first) first.focus();
+      } catch (e) {}
+    };
+    mount();
+  }
+
+  function markNoticeDone(id) {
+    if (id && presenceState.shownAlerts) presenceState.shownAlerts[id] = "done";
+  }
+
+  function openMessageNotice(item) {
+    if (!item || !item.cid) return;
+    if (typeof window.__msgOpenChat === "function") {
+      try { window.__msgOpenChat(item.cid); return; } catch (e) {}
+    }
+    if (onMessagesPage()) {
+      try { location.replace(gamesPageUrl("messages", "c=" + encodeURIComponent(item.cid))); return; } catch (e) {}
+    }
+    location.href = gamesPageUrl("messages", "c=" + encodeURIComponent(item.cid));
+  }
+
+  function answerInviteNotice(item, yes) {
+    if (!item) return;
+    var after = function () {
+      if (!yes) return;
+      if (item.game === "city-sim") {
+        if (typeof window.__ggJoinCityInvite === "function") {
+          try { window.__ggJoinCityInvite(item); return; } catch (e) {}
+        }
+        location.href = gamesPageUrl("city-sim", "join=" + encodeURIComponent(item.mid || ""));
+        return;
+      }
+      if (item.game === "city-ffa") {
+        if (typeof window.__ggJoinCityFfa === "function") {
+          try { window.__ggJoinCityFfa(item); return; } catch (e) {}
+        }
+        location.href = gamesPageUrl("city-sim", "ffa=" + encodeURIComponent(item.mid || ""));
+        return;
+      }
+      if (item.game === "tour-sim") {
+        if (typeof window.__ggJoinTourInvite === "function") {
+          try { window.__ggJoinTourInvite(item); return; } catch (e) {}
+        }
+        location.href = gamesPageUrl("tour-sim", "join=" + encodeURIComponent(item.code || ""));
+      }
+    };
+    if (item.ref && yes !== undefined) {
+      item.ref.update({ status: yes ? "accepted" : "declined" }).then(after).catch(function () {
+        if (yes) after();
+      });
+    } else {
+      after();
+    }
+  }
+
+  function enqueueNotice(item) {
+    if (!item || !item.id) return;
+    if (item.from && presenceState.blocked && presenceState.blocked[item.from]) return;
+    if (presenceState.shownAlerts && presenceState.shownAlerts[item.id]) return;
+    if (!presenceState.shownAlerts) presenceState.shownAlerts = {};
+    if (!presenceState.alertQueue) presenceState.alertQueue = [];
+    presenceState.shownAlerts[item.id] = true;
+    presenceState.alertQueue.push(item);
+    flushAlertQueue();
+  }
+
+  function dropNotice(id) {
+    if (!id) return;
+    if (presenceState.shownAlerts) presenceState.shownAlerts[id] = "done";
+    if (presenceState.alertQueue) {
+      presenceState.alertQueue = presenceState.alertQueue.filter(function (it) { return it.id !== id; });
+    }
+    if (presenceState.currentAlertId === id) {
+      hideOwnerAlert();
+      flushAlertQueue();
+    }
+  }
+
+  function flushAlertQueue() {
+    if (document.getElementById("gg-owner-alert")) return;
+    var q = presenceState.alertQueue || [];
+    while (q.length && presenceState.shownAlerts && presenceState.shownAlerts[q[0].id] === "done") q.shift();
+    if (!q.length) return;
+    var next = q.shift();
+    if (next.kind === "message" && window.__msgOpenCid && window.__msgOpenCid === next.cid) {
+      markNoticeDone(next.id);
+      flushAlertQueue();
+      return;
+    }
+    showOwnerAlert(next);
+  }
+
+  function escapeAlertHtml(s) {
+    return String(s || "").replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+
+  function startInviteWatch(path, game, fields) {
+    if (!fbRtdb || !fbUser) return function () {};
+    var ref = fbRtdb.ref(path + fbUser.uid);
+    var lastId = {};
+    var apply = function (snap) {
+      var from = snap.key;
+      var v = snap.val() || {};
+      var prev = lastId[from];
+      if (!from || v.status !== "pending") {
+        if (prev) dropNotice(prev);
+        delete lastId[from];
+        return;
+      }
+      var token = v.mid || v.code || "";
+      var id = game + ":" + from + ":" + token;
+      if (prev && prev !== id) dropNotice(prev);
+      lastId[from] = id;
+      var item = { kind: "invite", id: id, game: game, from: from, fromName: v.fromName || "Someone", ref: snap.ref };
+      (fields || []).forEach(function (k) { item[k] = v[k]; });
+      enqueueNotice(item);
+    };
+    var onAdd = ref.on("child_added", apply);
+    var onCh = ref.on("child_changed", apply);
+    var onRem = ref.on("child_removed", function (snap) {
+      var prev = lastId[snap.key];
+      if (prev) dropNotice(prev);
+      delete lastId[snap.key];
+    });
+    return function () {
+      try { ref.off("child_added", onAdd); } catch (e) {}
+      try { ref.off("child_changed", onCh); } catch (e) {}
+      try { ref.off("child_removed", onRem); } catch (e) {}
+    };
+  }
+
+  function startMessageWatch() {
+    if (!fbDb || !fbUser || !fbDb.collection) return function () {};
+    var primed = false;
+    var seen = {};
+    var q = fbDb.collection("conversations").where("members", "array-contains", fbUser.uid);
+    var unsub = q.onSnapshot(function (snap) {
+      if (!primed) {
+        snap.forEach(function (doc) {
+          var c = doc.data() || {};
+          seen[doc.id] = c.lastAt || 0;
+        });
+        primed = true;
+        return;
+      }
+      snap.docChanges().forEach(function (ch) {
+        if (ch.type === "removed") return;
+        var c = ch.doc.data() || {};
+        var cid = ch.doc.id;
+        var at = c.lastAt || 0;
+        if (c.lastFrom && c.lastFrom === fbUser.uid) {
+          seen[cid] = at;
+          return;
+        }
+        if (!c.lastFrom || at <= (seen[cid] || 0)) return;
+        seen[cid] = at;
+        if (window.__msgOpenCid && window.__msgOpenCid === cid) return;
+        var names = c.names || {};
+        var fromName = names[c.lastFrom] || "Someone";
+        if (c.group && c.title) fromName += " in " + c.title;
+        enqueueNotice({
+          kind: "message",
+          id: "msg:" + cid + ":" + at,
+          cid: cid,
+          from: c.lastFrom,
+          fromName: fromName,
+          preview: String(c.lastText || "").slice(0, 120)
+        });
+      });
+    }, function () {});
+    return function () { try { unsub(); } catch (e) {} };
+  }
+
+  // Your block list (to hide their notices) and new friend requests.
+  function startSocialWatch() {
+    if (!fbDb || !fbUser || !fbDb.collection) return function () {};
+    presenceState.blocked = {};
+    var u1 = fbDb.collection("blocks").doc(fbUser.uid).collection("list").onSnapshot(function (snap) {
+      var b = {};
+      snap.forEach(function (d) { b[d.id] = true; });
+      presenceState.blocked = b;
+    }, function () {});
+    var primed = false, frIds = {};
+    var u2 = fbDb.collection("friendReqs").where("to", "==", fbUser.uid).onSnapshot(function (snap) {
+      snap.docChanges().forEach(function (ch) {
+        var r = ch.doc.data() || {};
+        if (ch.type === "removed") { dropNotice(frIds[ch.doc.id]); delete frIds[ch.doc.id]; return; }
+        var id = "fr:" + ch.doc.id + ":" + (r.at || 0);
+        frIds[ch.doc.id] = id;
+        // On first load, only pop requests from the last 10 minutes.
+        if (!primed && Date.now() - (r.at || 0) > 600000) return;
+        enqueueNotice({ kind: "friend", id: id, from: r.from, fromName: r.fromName || "Someone", ref: ch.doc.ref });
+      });
+      primed = true;
+    }, function () {});
+    return function () { try { u1(); } catch (e) {} try { u2(); } catch (e) {} };
+  }
+
+  function answerFriendNotice(item, yes) {
+    if (!item || !fbDb || !fbUser) return;
+    var me = fbUser.uid, other = item.from;
+    if (!other) return;
+    if (!yes) { fbDb.collection("friendReqs").doc(other + "_" + me).delete().catch(function () {}); return; }
+    var fid = me < other ? me + "_" + other : other + "_" + me;
+    var names = {}; names[me] = presenceName(); names[other] = String(item.fromName || "Player").slice(0, 24);
+    var b = fbDb.batch();
+    b.set(fbDb.collection("friendships").doc(fid), { members: fid.split("_"), names: names, since: Date.now() });
+    b.delete(fbDb.collection("friendReqs").doc(other + "_" + me));
+    b.commit().catch(function () {});
+  }
+
+  function startAlertWatch() {
+    if (!fbRtdb || !fbUser) return;
+    stopAlertWatch();
+    presenceState.shownAlerts = {};
+    presenceState.alertQueue = [];
+    presenceState.alertRef = fbRtdb.ref("alerts/" + fbUser.uid);
+    var ref = presenceState.alertRef;
+    var onAdd = ref.on("child_added", function (snap) {
+      var id = snap.key;
+      if (!id) return;
+      enqueueNotice({ kind: "alert", id: id, data: snap.val() || {}, ref: snap.ref });
+    });
+    var onRem = ref.on("child_removed", function (snap) {
+      dropNotice(snap.key);
+    });
+    var stopCity = startInviteWatch("citysim/invites/", "city-sim", ["mid", "bestOf"]);
+    var stopTour = startInviteWatch("toursim/invites/", "tour-sim", ["code"]);
+    var stopFfa = startInviteWatch("citysim/ffaInv/", "city-ffa", ["mid", "kind"]);
+    var stopMsg = startMessageWatch();
+    var stopSocial = startSocialWatch();
+    startAnnounceWatch();
+    startPlayXp();
+    if (!presenceState.loginXp) { presenceState.loginXp = true; awardXp(0); }
+    presenceState.alertUnsub = function () {
+      try { ref.off("child_added", onAdd); } catch (e) {}
+      try { ref.off("child_removed", onRem); } catch (e) {}
+      try { stopCity(); } catch (e) {}
+      try { stopTour(); } catch (e) {}
+      try { stopFfa(); } catch (e) {}
+      try { stopMsg(); } catch (e) {}
+      try { stopSocial(); } catch (e) {}
+      if (presenceState.annOff) { try { presenceState.annOff(); } catch (e) {} presenceState.annOff = null; }
+      if (presenceState.playTimer) { clearInterval(presenceState.playTimer); presenceState.playTimer = null; }
+      presenceState.loginXp = false;
+    };
+  }
+
+  function stopAlertWatch() {
+    if (presenceState.alertUnsub) {
+      try { presenceState.alertUnsub(); } catch (e) {}
+      presenceState.alertUnsub = null;
+    }
+    presenceState.alertRef = null;
+    presenceState.shownAlerts = null;
+    presenceState.alertQueue = null;
+    hideOwnerAlert();
+  }
+
+  function startPresence() {
+    if (!onlineMode() || !fbRtdb || !fbUser || !firebase || !firebase.database) return;
+    if (presenceState.started && presenceState.meRef) {
+      writePresence();
+      return;
+    }
+    stopPresence(true);
+    presenceState.started = true;
+    presenceState.sid = newSessionId();
+    presenceState.meRef = fbRtdb.ref("presence/" + fbUser.uid + "/" + presenceState.sid);
+    presenceState.pubRef = fbRtdb.ref("online/" + fbUser.uid + "/" + presenceState.sid);
+    var connected = fbRtdb.ref(".info/connected");
+    var connHandler = connected.on("value", function (s) {
+      if (s.val() === true && presenceState.meRef) {
+        if (presenceState.pubRef) presenceState.pubRef.onDisconnect().remove().catch(function () {});
+        presenceState.meRef.onDisconnect().remove().then(function () {
+          writePresence();
+        }).catch(function () { writePresence(); });
+      }
+    });
+    presenceState.connUnsub = function () {
+      try { connected.off("value", connHandler); } catch (e) {}
+    };
+    writePresence();
+    if (presenceState.beat) clearInterval(presenceState.beat);
+    presenceState.beat = setInterval(function () { writePresence(); }, 25000);
+    if (!presenceState.visBound) {
+      presenceState.visBound = true;
+      try {
+        document.addEventListener("visibilitychange", function () {
+          if (presenceState.started && presenceState.meRef) writePresence();
+        });
+      } catch (e) {}
+    }
+    startAlertWatch();
+  }
+
+  function stopPresence(keepAuth) {
+    if (presenceState.beat) {
+      clearInterval(presenceState.beat);
+      presenceState.beat = null;
+    }
+    if (presenceState.connUnsub) {
+      try { presenceState.connUnsub(); } catch (e) {}
+      presenceState.connUnsub = null;
+    }
+    var removeP = Promise.resolve();
+    if (presenceState.meRef) {
+      try { presenceState.meRef.onDisconnect().cancel(); } catch (e) {}
+      try { removeP = presenceState.meRef.remove().catch(function () {}); } catch (e) {}
+    }
+    if (presenceState.pubRef) {
+      var pub = presenceState.pubRef;
+      try { pub.onDisconnect().cancel(); } catch (e) {}
+      try { removeP = Promise.all([removeP, pub.remove().catch(function () {})]); } catch (e) {}
+    }
+    presenceState.pubRef = null;
+    presenceState.meRef = null;
+    presenceState.sid = null;
+    presenceState.started = false;
+    if (!keepAuth) stopAlertWatch();
+    return removeP;
+  }
+
+  function isUnlocked() {
+    if (onlineMode()) {
+      if (!fbUser && sdkDown && !onHubPage()) return !!(getUnlock() && getUnlock().ok);
+      return !!(fbUser && getUnlock() && getUnlock().ok);
+    }
+    var u = getUnlock();
+    return !!(u && u.ok);
+  }
+
+  // ---- Eastern-time dates: day number, season (YYYY-MM), week (Monday) ----
+  var etFmt = null;
+  function etParts(ms) {
+    try {
+      if (!etFmt) etFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+      var p = etFmt.format(new Date(ms == null ? Date.now() : ms)).split("-");
+      return { y: +p[0], m: +p[1], d: +p[2] };
+    } catch (e) {
+      var dt = new Date((ms == null ? Date.now() : ms) - 18000000);
+      return { y: dt.getUTCFullYear(), m: dt.getUTCMonth() + 1, d: dt.getUTCDate() };
+    }
+  }
+  function etDay(ms) { var p = etParts(ms); return Math.round(Date.UTC(p.y, p.m - 1, p.d) / 86400000); }
+  function etSeason(ms) { var p = etParts(ms); return p.y + "-" + (p.m < 10 ? "0" : "") + p.m; }
+  function etWeek(ms) {
+    var day = etDay(ms);
+    var dow = (new Date(day * 86400000).getUTCDay() + 6) % 7; // Monday = 0
+    var mon = new Date((day - dow) * 86400000);
+    return mon.toISOString().slice(0, 10);
+  }
+
+  // ---- Season pass XP + daily streak (Firestore pass/{uid}) ----
+  var XP_CAP = 400, LOGIN_XP = 100;
+  var passQueue = Promise.resolve();
+  function awardXp(gain) {
+    gain = Math.max(0, Math.floor(gain || 0));
+    if (!fbDb || !fbUser || !fbDb.runTransaction) return Promise.resolve(null);
+    var uid = fbUser.uid;
+    passQueue = passQueue.then(function () {
+      var ref = fbDb.collection("pass").doc(uid);
+      var uref = fbDb.collection("users").doc(uid);
+      return fbDb.runTransaction(function (tx) {
+        return Promise.all([tx.get(ref), tx.get(uref)]).then(function (r) {
+          var snap = r[0], u = r[1].exists ? r[1].data() : {};
+          var name = u.username || presenceName();
+          var d = etDay(), season = etSeason(), o = snap.exists ? snap.data() : null, n;
+          if (!o) {
+            var dx = Math.min(XP_CAP, LOGIN_XP + gain);
+            n = { name: name, season: season, day: d, days: 1, n: 1, best: 1, dayXp: dx, xp: dx, top: dx, updatedAt: Date.now() };
+          } else if (d > o.day) {
+            var same = season <= o.season;
+            var streak = d === o.day + 1 ? o.n + 1 : 1;
+            var dx2 = Math.min(XP_CAP, LOGIN_XP + gain);
+            var xp = same ? o.xp + dx2 : dx2;
+            n = { name: name, season: same ? o.season : season, day: d, days: same ? o.days + 1 : 1, n: streak,
+                  best: Math.max(o.best, streak), dayXp: dx2, xp: xp, top: Math.max(o.top, xp), updatedAt: Date.now() };
+          } else {
+            var dx3 = Math.min(XP_CAP, o.dayXp + gain);
+            if (dx3 === o.dayXp && o.name === name) return o;
+            var xp3 = o.xp + (dx3 - o.dayXp);
+            n = { name: name, season: o.season, day: o.day, days: o.days, n: o.n, best: o.best, dayXp: dx3, xp: xp3, top: Math.max(o.top, xp3), updatedAt: Date.now() };
+          }
+          tx.set(ref, n);
+          return n;
+        });
+      }).then(function (n) {
+        presenceState.pass = n;
+        (presenceState.passSubs || []).forEach(function (cb) { try { cb(n); } catch (e) {} });
+        return n;
+      });
+    }).catch(function (e) { try { console.warn("pass", e && e.message); } catch (x) {} return null; });
+    return passQueue;
+  }
+  // 25 XP once per game per day after two minutes on a game page.
+  function startPlayXp() {
+    if (presenceState.playTimer) return;
+    var page = pageLabel(currentPath());
+    if (HUB_PAGES[page]) return;
+    var shown = 0, last = Date.now();
+    presenceState.playTimer = setInterval(function () {
+      var now = Date.now();
+      if (!document.hidden) shown += now - last;
+      last = now;
+      if (shown < 120000) return;
+      clearInterval(presenceState.playTimer);
+      var key = "gg-xp-" + etDay() + "-" + page;
+      try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch (e) {}
+      awardXp(25);
+    }, 5000);
+  }
+
+  // ---- Weekly and all-time leaderboards (RTDB lb/w/<week>/<game>, lb/a/<game>) ----
+  var LB_LOW = { tour18: 1, tour9: 1 };
+  var lbPend = {}, lbTimer = {};
+  function lbWrite(path, game, s, inc) {
+    var ref = fbRtdb.ref(path + "/" + game + "/" + fbUser.uid);
+    return ref.once("value").then(function (snap) {
+      var v = snap.val();
+      var next;
+      if (inc) next = (v && v.s ? v.s : 0) + 1;
+      else if (v && typeof v.s === "number" && (LB_LOW[game] ? s >= v.s : s <= v.s)) return;
+      else next = s;
+      return ref.set({ name: presenceName(), s: next, at: firebase.database.ServerValue.TIMESTAMP });
+    }).catch(function () {});
+  }
+  function reportScore(game, s) {
+    if (!fbRtdb || !fbUser) return;
+    if (game === "duel") { lbWrite("lb/w/" + etWeek(), "duel", 1, true); return; }
+    if (game === "ffa") { lbWrite("lb/w/" + etWeek(), "ffa", 1, true).then(function () { return lbWrite("lb/a", "ffa", 1, true); }); return; }
+    if (game === "tvt") { lbWrite("lb/w/" + etWeek(), "tvt", 1, true).then(function () { return lbWrite("lb/a", "tvt", 1, true); }); return; }
+    s = Math.round(+s || 0);
+    var low = !!LB_LOW[game];
+    if (lbPend[game] == null || (low ? s < lbPend[game] : s > lbPend[game])) lbPend[game] = s;
+    clearTimeout(lbTimer[game]);
+    lbTimer[game] = setTimeout(function () {
+      var v = lbPend[game];
+      lbPend[game] = null;
+      lbWrite("lb/w/" + etWeek(), game, v, false).then(function () { return lbWrite("lb/a", game, v, false); });
+    }, 2500);
+  }
+
+  // ---- Owner announcement banner (RTDB announce) ----
+  function startAnnounceWatch() {
+    if (!fbRtdb || !fbUser || presenceState.annOff) return;
+    var ref = fbRtdb.ref("announce");
+    var h = ref.on("value", function (snap) { showAnnounce(snap.val()); }, function () {});
+    presenceState.annOff = function () { try { ref.off("value", h); } catch (e) {} };
+  }
+  function showAnnounce(a) {
+    var old = document.getElementById("gg-announce");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    if (!a || !a.text || !a.id) return;
+    try { if (localStorage.getItem("gg-ann-dismissed") === a.id) return; } catch (e) {}
+    var mount = function () {
+      if (!document.body) return setTimeout(mount, 50);
+      if (document.getElementById("gg-announce")) return;
+      var bg = a.tone === "warn" ? "#b42318" : a.tone === "event" ? "#7c3aed" : "#111";
+      var el = document.createElement("div");
+      el.id = "gg-announce";
+      el.setAttribute("role", "status");
+      el.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483645;max-width:min(720px,calc(100% - 20px));" +
+        "background:" + bg + ";color:#fff;border-radius:12px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;" +
+        "font:600 14px/1.35 Inter,ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;box-shadow:0 8px 30px rgba(0,0,0,.3);";
+      el.innerHTML = '<span style="flex:1;min-width:0;overflow-wrap:anywhere"><b style="opacity:.75;font-size:11px;letter-spacing:.06em;text-transform:uppercase;display:block">Announcement' +
+        (a.from ? " · " + escapeAlertHtml(a.from) : "") + "</b>" + escapeAlertHtml(a.text) + "</span>" +
+        '<button type="button" aria-label="Dismiss" style="border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;flex:none">×</button>';
+      el.querySelector("button").addEventListener("click", function () {
+        try { localStorage.setItem("gg-ann-dismissed", a.id); } catch (e) {}
+        if (el.parentNode) el.parentNode.removeChild(el);
+      });
+      document.body.appendChild(el);
+    };
+    mount();
+  }
+
+  var GrokAuth = {
+    setBackend: function (b) { backend = b; },
+    getBackend: function () { return backend; },
+    activityNotice: ACTIVITY_NOTICE,
+    whenReady: function () { return readyPromise; },
+    usesOnlineAccounts: function () { return onlineMode() && backend && backend.name === "firebase"; },
+
+    hasAccount: function () { return true; },
+
+    isSignedIn: function () {
+      var u = getUnlock();
+      return isUnlocked() && !accountBlocked && !!(u && u.profile) && !profileNeeded;
+    },
+
+    needsProfile: function () {
+      return !!profileNeeded && !!fbUser && !accountBlocked;
+    },
+
+    isBlocked: function () {
+      return !!accountBlocked;
+    },
+
+    onBlocked: null,
+
+    currentUser: function () {
+      var u = getUnlock();
+      if (!u || !u.ok) return null;
+      return u.displayName || u.username || null;
+    },
+
+    // Live list of signed-in players (name + page only). cb(list); returns unsubscribe.
+    watchOnline: function (cb) {
+      if (!fbRtdb || !fbUser) return function () {};
+      var ref = fbRtdb.ref("online");
+      var h = ref.on("value", function (snap) {
+        var val = snap.val() || {};
+        var out = [];
+        Object.keys(val).forEach(function (uid) {
+          var sessions = val[uid] || {};
+          var pages = [], name = null, rank = 0, w = null;
+          var RANK = { away: 1, online: 2, game: 3 };
+          Object.keys(sessions).forEach(function (sid) {
+            var s = sessions[sid];
+            if (!s || typeof s !== "object") return;
+            if (s.name) name = s.name;
+            if (s.w) w = s.w;
+            var r = RANK[s.st || "online"] || 2;
+            if (r > rank) rank = r;
+            if (s.page && s.st !== "away" && pages.indexOf(s.page) < 0) pages.push(s.page);
+          });
+          var st = rank === 3 ? "game" : rank === 1 ? "away" : "online";
+          if (name) out.push({ uid: uid, name: name, pages: pages, st: st, w: w, me: uid === fbUser.uid });
+        });
+        out.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
+        cb(out);
+      }, function () { cb(null); });
+      return function () { try { ref.off("value", h); } catch (e) {} };
+    },
+
+    currentUid: function () {
+      return fbUser ? fbUser.uid : null;
+    },
+
+    // Season pass XP (capped per day by the rules). Returns the pass doc.
+    awardXp: function (n) { return awardXp(n); },
+    passInfo: function () { return presenceState.pass || null; },
+    onPass: function (cb) {
+      if (!presenceState.passSubs) presenceState.passSubs = [];
+      presenceState.passSubs.push(cb);
+      if (presenceState.pass) { try { cb(presenceState.pass); } catch (e) {} }
+      return function () { presenceState.passSubs = (presenceState.passSubs || []).filter(function (f) { return f !== cb; }); };
+    },
+    // Leaderboards: game = snake | g2048 | blast | duel | tour18 | tour9.
+    reportScore: function (game, s) { try { reportScore(game, s); } catch (e) {} },
+    etDay: etDay, etSeason: etSeason, etWeek: etWeek,
+    // Live match others can watch: "cs:<matchId>" or "ts:<roomCode>", or null.
+    __showAnnounce: function (a) { showAnnounce(a); },
+    setWatch: function (w) {
+      presenceState.watch = w && /^(cs|ts):[A-Za-z0-9_-]{1,36}$/.test(w) ? w : null;
+      if (presenceState.started) writePresence();
+    },
+
+    // Same Firestore instance as sign-in (for Tour Sim online multiplayer, etc.).
+    firestore: function () {
+      return fbDb || null;
+    },
+
+    linkedUsername: function () { return backend.linkedUsername(); },
+
+    createAccount: function (username, password, profile) {
+      return backend.createAccount(username, password, profile).then(persistUnlock).then(function (account) {
+        touchLastSeen({ type: "page", path: currentPath(), at: Date.now() });
+        startBlockedWatch();
+        startPresence();
+        return account;
+      });
+    },
+
+    signIn: function (username, password) {
+      return backend.signIn(username, password).then(function (account) {
+        if (account && account.profileComplete) {
+          persistUnlock(account);
+          touchLastSeen({ type: "page", path: currentPath(), at: Date.now() });
+          startPresence();
+        } else {
+          profileNeeded = true;
+        }
+        return account;
+      });
+    },
+
+    completeProfile: function (profile) {
+      var run = backend.completeProfile
+        ? backend.completeProfile(profile)
+        : Promise.reject(fail("UNAVAILABLE", "Finish your account on the online site."));
+      return run.then(persistUnlock).then(function (account) {
+        profileNeeded = false;
+        touchLastSeen({ type: "page", path: currentPath(), at: Date.now() });
+        startBlockedWatch();
+        startPresence();
+        return account;
+      });
+    },
+
+    signOut: function () {
+      var done = stopPresence();
+      stopBlockedWatch();
+      accountBlocked = false;
+      profileNeeded = false;
+      clearUnlock();
+      return Promise.resolve(done).then(function () {
+        if (fbAuth) {
+          return fbAuth.signOut().then(function () { fbUser = null; });
+        }
+        setSession(null);
+      });
+    },
+
+    logActivity: function (payload) {
+      if (!onlineMode() || !fbUser) return Promise.resolve();
+      return writeActivity(payload);
+    },
+
+    requireSession: function () {
+      // Chrome treats each file:// path as its own origin, so a game page
+      // cannot read the launcher sign-in. Still start presence if this
+      // origin has a Firebase session, but never bounce a local game back
+      // to the launcher for a missing session.
+      if (location.protocol === "file:") {
+        var self = this;
+        var go = function () {
+          if (accountBlocked) return;
+          if (self.isSignedIn()) {
+            touchLastSeen();
+            startBlockedWatch();
+            startPresence();
+          }
+        };
+        if (fbReady) go();
+        else readyPromise.then(go);
+        return true;
+      }
+      if (!onlineMode()) {
+        if (this.isSignedIn()) return true;
+        var url = launcherUrl();
+        try { location.replace(url); } catch (e) { location.href = url; }
+        return false;
+      }
+      if (fbReady) {
+        if (accountBlocked) {
+          var blockedUrl = launcherUrl() + (launcherUrl().indexOf("?") >= 0 ? "&" : "?") + "blocked=1";
+          try { location.replace(blockedUrl); } catch (e) { location.href = blockedUrl; }
+          return false;
+        }
+        if (this.isSignedIn()) {
+          touchLastSeen();
+          startBlockedWatch();
+          startPresence();
+          return true;
+        }
+        try { location.replace(gateUrl()); } catch (e) { location.href = gateUrl(); }
+        return false;
+      }
+      try { document.documentElement.style.visibility = "hidden"; } catch (e) {}
+      var self = this;
+      readyPromise.then(function () {
+        try { document.documentElement.style.visibility = ""; } catch (e) {}
+        if (accountBlocked) {
+          var blockedUrl = launcherUrl() + (launcherUrl().indexOf("?") >= 0 ? "&" : "?") + "blocked=1";
+          try { location.replace(blockedUrl); } catch (e) { location.href = blockedUrl; }
+        } else if (self.isSignedIn()) {
+          touchLastSeen();
+          startBlockedWatch();
+          startPresence();
+        } else {
+          try { location.replace(gateUrl()); } catch (e) { location.href = gateUrl(); }
+        }
+      });
+      return false;
+    }
+  };
+
+  function markReady() {
+    fbReady = true;
+    readyResolve();
+  }
+
+  function startFirebase() {
+    if (!onlineMode()) {
+      backend = LocalBackend;
+      markReady();
+      return;
+    }
+    var base = scriptBase();
+    var cfgUrl = base ? new URL("firebase-config.js", base).href : "firebase-config.js";
+    var gstatic = "https://www.gstatic.com/firebasejs/" + FB_VERSION + "/";
+    loadScript(cfgUrl).then(function () {
+      var cfg = global.GG_FIREBASE_CONFIG;
+      if (!cfg || !cfg.apiKey) throw new Error("Missing Firebase config");
+      return loadScript(gstatic + "firebase-app-compat.js").then(function () {
+        return loadScript(gstatic + "firebase-auth-compat.js");
+      }).then(function () {
+        return loadScript(gstatic + "firebase-firestore-compat.js");
+      }).then(function () {
+        return loadScript(gstatic + "firebase-database-compat.js").catch(function () {});
+      }).then(function () { return cfg; });
+    }).then(function (cfg) {
+      if (!global.firebase) throw new Error("Firebase SDK failed to load");
+      if (!cfg.databaseURL) cfg.databaseURL = "https://grok-games-hub-default-rtdb.firebaseio.com";
+      fbApp = firebase.apps && firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(cfg);
+      fbAuth = firebase.auth();
+      fbDb = firebase.firestore();
+      try { fbRtdb = firebase.database ? firebase.database() : null; } catch (e) { fbRtdb = null; }
+      backend = new FirebaseBackend();
+      return new Promise(function (resolve) {
+        fbAuth.onAuthStateChanged(function (user) {
+          fbUser = user || null;
+          if (!fbUser) {
+            profileNeeded = false;
+            if (getUnlock() && getUnlock().ok) {
+              // Stale local unlock, or a dropped session.
+              clearUnlock();
+            }
+            resolve();
+            return;
+          }
+          var hub = onHubPage();
+          var cachedU = getUnlock();
+          var settled = false;
+          var userNow = fbUser;
+          var fallback = function () {
+            if (settled) return;
+            settled = true;
+            if (!hub || (cachedU && cachedU.uid === userNow.uid && cachedU.profile)) {
+              profileNeeded = false;
+              keepGameSession(userNow);
+              startBlockedWatch();
+              startPresence();
+            } else {
+              profileNeeded = true;
+              clearUnlock();
+            }
+            resolve();
+          };
+          var slow = setTimeout(fallback, 8000);
+          fbDb.collection("users").doc(fbUser.uid).get().then(function (snap) {
+            clearTimeout(slow);
+            if (settled) return;
+            settled = true;
+            var data = snap.data() || {};
+            if (data.blocked) {
+              accountBlocked = true;
+              profileNeeded = false;
+              clearUnlock();
+              resolve();
+              return;
+            }
+            var prof = profileFromData(data);
+            if (prof) {
+              profileNeeded = false;
+              persistUnlock({
+                username: data.username || getLinkedUsername() || "player",
+                uid: fbUser.uid,
+                firstName: prof.firstName,
+                lastInitial: prof.lastInitial,
+                displayName: prof.displayName,
+                profileComplete: true,
+                at: Date.now()
+              });
+              startBlockedWatch();
+              startPresence();
+            } else if (!hub) {
+              // finishing the profile is asked for on the hub; never gate a game page
+              profileNeeded = false;
+              keepGameSession(userNow);
+              startBlockedWatch();
+              startPresence();
+            } else {
+              // Existing session without the new-style profile must finish sign-up.
+              profileNeeded = true;
+              clearUnlock();
+            }
+            resolve();
+          }).catch(function () {
+            clearTimeout(slow);
+            fallback();
+          });
+        });
+      });
+    }).then(markReady).catch(function (err) {
+      console.warn("GrokAuth: online accounts unavailable", err && err.message ? err.message : err);
+      if (location.protocol === "file:") {
+        var hosted = "https://jamesgregory5-svg.github.io/grok-games-v2/";
+        try { location.replace(hosted); } catch (e) { location.href = hosted; }
+        return;
+      }
+      backend = LocalBackend;
+      sdkDown = true;
+      // On the hub, do not keep an old unlock as a signed-in HTTPS session without Firebase.
+      // A game page keeps playing on the cached session instead of bouncing to the gate.
+      if (onHubPage() && getUnlock() && getUnlock().ok && !fbUser) clearUnlock();
+      markReady();
+    });
+  }
+
+  global.GrokAuth = GrokAuth;
+  startFirebase();
+})(typeof window !== "undefined" ? window : this);
