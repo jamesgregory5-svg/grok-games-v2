@@ -1348,7 +1348,7 @@
       var el = document.createElement("div");
       el.id = "gg-announce";
       el.setAttribute("role", "status");
-      el.style.cssText = "position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:2147483645;max-width:min(720px,calc(100% - 20px));" +
+      el.style.cssText = "position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147483645;max-width:min(720px,calc(100% - 20px));" +
         "background:" + bg + ";color:#fbeaff;border:1.5px solid " + bc + ";border-radius:12px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;" +
         "font:600 14px/1.35 'Avenir Next','Century Gothic','Segoe UI',Montserrat,system-ui,sans-serif;box-shadow:0 0 14px " + bc + ",inset 0 0 12px rgba(255,63,180,.15);";
       el.innerHTML = '<span style="flex:1;min-width:0;overflow-wrap:anywhere"><b style="opacity:.75;font-size:11px;letter-spacing:.06em;text-transform:uppercase;display:block">Announcement' +
