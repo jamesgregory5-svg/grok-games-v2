@@ -8,6 +8,13 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.1.1 (City Sim v3.20.4)
+
+- City Sim: all vehicles are about 15% faster (top speed and acceleration). Handling is unchanged.
+- City Sim: outskirts redo — longer sky-blue fog, a harbour to the east, beach and ocean to the south, fields and low hills past the highway, and no buildings in the water.
+- City Sim: loading screen is just CITY SIM, a real percent, and a neon bar (no skyline). The bar fills to 100% and holds briefly before the game appears.
+- City Sim: the READY-page weapon wheel uses 9 Miami colors so no two neighboring slices match (including the first and last).
+
 ## V2.0.3 (City Sim v3.20.3)
 
 - City Sim: a Miami-night loading screen: CITY SIM with a real "Loading NN%" (it follows the actual map build steps) and a thin neon bar; it fades out when the game is ready.
