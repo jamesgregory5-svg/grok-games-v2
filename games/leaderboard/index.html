@@ -89,17 +89,24 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
       return diff * 3600000;
     } catch (e) { return 5 * 3600000; }
   }
-  function render(rows, b, empty) {
-    rows = rows.slice(0, 50);
+  function render(rows, b, empty, again) {
+    rows = (rows || []).filter(function (r) { return r && r.uid; }).slice(0, 50);
     $("board").innerHTML = rows.length ? rows.map(function (r, i) {
-      var shown = b.low ? par(r.s) : (Number(r.s).toLocaleString() + (b.unit ? " " + b.unit : ""));
-      return '<a class="row' + (r.uid === me ? " me" : "") + '" href="../friends/index.html?u=' + encodeURIComponent(r.uid) + '&name=' + encodeURIComponent(r.name) + '">' +
-        '<span class="rank r' + (i + 1) + '">' + (i + 1) + '</span>' + S.avatarHtml(r.uid, r.name, 34) +
-        '<span class="nm">' + esc(r.name) + (r.uid === me ? " (you)" : "") + (r.sub ? "<small>" + esc(r.sub) + "</small>" : "") + '</span><span class="sc">' + esc(shown) + '</span></a>';
+      var sc = Number(r.s);
+      if (!isFinite(sc)) sc = 0;
+      var shown = b.low ? par(sc) : (sc.toLocaleString() + (b.unit ? " " + b.unit : ""));
+      var nm = r.name || "Player";
+      return '<a class="row' + (r.uid === me ? " me" : "") + '" href="../friends/index.html?u=' + encodeURIComponent(r.uid) + '&name=' + encodeURIComponent(nm) + '">' +
+        '<span class="rank r' + (i + 1) + '">' + (i + 1) + '</span>' + S.avatarHtml(r.uid, nm, 34) +
+        '<span class="nm">' + esc(nm) + (r.uid === me ? " (you)" : "") + (r.sub ? "<small>" + esc(r.sub) + "</small>" : "") + '</span><span class="sc">' + esc(shown) + '</span></a>';
     }).join("") : '<div class="empty">' + esc(empty || "Nobody is on this board yet. Be the first!") + '</div>';
-    S.loadProfiles(rows.map(function (r) { return r.uid; })).then(function () {
-      if (rows.length && !render._again) { render._again = true; render(rows, b, empty); render._again = false; }
-    });
+    // Load avatars once, then repaint once (repainting must not reload again: that looped forever and froze the page).
+    if (!again && rows.length) {
+      var token = req;
+      Promise.resolve(S.loadProfiles(rows.map(function (r) { return r.uid; }))).then(function () {
+        if (token === req) render(rows, b, empty, true);
+      }).catch(function () {});
+    }
   }
   function load() {
     var r = ++req, b = BOARDS.filter(function (x) { return x.id === cur; })[0];
@@ -160,7 +167,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
           var v = d.data() || {};
           var s = src === "season" ? v.xp : src === "top" ? v.top : src === "streak" ? v.n : v.best;
           if (src === "streak" && v.day < today - 1) return; // streak already broken
-          if (s > 0) rows.push({ uid: d.id, name: v.name || "Player", s: s, sub: src === "season" || src === "top" ? "Tier " + Math.min(20, Math.floor(s / S.TIER_XP)) : "" });
+          if (s > 0) rows.push({ uid: d.id, name: v.name || "Player", s: s, sub: src === "season" || src === "top" ? "Tier " + Math.min(20, Math.floor(s / (S.TIER_XP || 250))) : "" });
         });
         done(rows);
       }).catch(function () { done([], "Nobody is on this board yet. Be the first!"); });
