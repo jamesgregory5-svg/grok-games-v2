@@ -152,6 +152,7 @@
     .hublogo h1 { margin:0; line-height:.95; font-size:clamp(44px,8.5vw,104px); display:flex; justify-content:center; gap:.26em; }
     .hublogo h1.stencil { font-family:Arial,"Helvetica Neue",Helvetica,sans-serif; font-weight:700; letter-spacing:-0.04em; transform:none; }
     .hublogo h1.stencil span { text-shadow:none !important; transform:none; }
+    .hublogo h1.stencil { text-transform:none; }
     .hublogo h1.stencil span + span { margin-left:0; }
     .hublogo .rule { display:flex; align-items:center; justify-content:center; gap:12px; margin-top:10px; color:#a4abb3; font-size:clamp(10px,1.2vw,13px); letter-spacing:.38em; text-transform:uppercase; font-weight:700; }
     .hublogo .rule::before, .hublogo .rule::after { content:""; height:2px; width:min(180px,18vw); background:linear-gradient(90deg, transparent, #FF9000); }
@@ -292,7 +293,7 @@
       <p class="lead">This account has been blocked by the site owner.</p>
     </section>
 
-    <div class="hublogo hidden" id="hublogo" aria-label="Grok Games"><h1 class="stencil"><span class="neon-pink">GROK</span><span class="neon-cyan">GAMES</span></h1><div class="rule"><i></i><span>Your arena. Your rules. Your hub.</span><i></i></div></div>
+    <div class="hublogo hidden" id="hublogo" aria-label="Grok Games"><h1 class="stencil"><span class="neon-pink">Grok</span><span class="neon-cyan">Games</span></h1><div class="rule"><i></i><span>Your arena. Your rules. Your hub.</span><i></i></div></div>
 
     <div class="hub hidden" id="games">
       <aside class="panel members online-panel" id="online-panel" aria-live="polite">
@@ -324,7 +325,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.2.3";
+    const HUB_BUILD = "2.2.4";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
