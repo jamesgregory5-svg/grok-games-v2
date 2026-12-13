@@ -150,8 +150,9 @@
     .enter-btn { border-radius:2px; background:#14181c; color:#f4f6f8; border-color:#FF9000; box-shadow:none; text-shadow:none; font-family:"Arial Black","Arial Bold",Impact,sans-serif; }
     .hublogo { text-align:center; margin:6px 0 20px; position:relative; }
     .hublogo h1 { margin:0; line-height:.95; font-size:clamp(44px,8.5vw,104px); display:flex; justify-content:center; gap:.26em; }
-    .hublogo h1.stencil { font-family:"Arial Black","Helvetica Neue",Helvetica,Arial,sans-serif; font-weight:900; letter-spacing:-0.02em; }
-    .hublogo h1.stencil span + span { margin-left:-0.12em; }
+    .hublogo h1.stencil { font-family:Arial,"Helvetica Neue",Helvetica,sans-serif; font-weight:700; letter-spacing:-0.04em; transform:none; }
+    .hublogo h1.stencil span { text-shadow:none !important; transform:none; }
+    .hublogo h1.stencil span + span { margin-left:0; }
     .hublogo .rule { display:flex; align-items:center; justify-content:center; gap:12px; margin-top:10px; color:#a4abb3; font-size:clamp(10px,1.2vw,13px); letter-spacing:.38em; text-transform:uppercase; font-weight:700; }
     .hublogo .rule::before, .hublogo .rule::after { content:""; height:2px; width:min(180px,18vw); background:linear-gradient(90deg, transparent, #FF9000); }
     .hublogo .rule::after { background:linear-gradient(90deg, #FF9000, transparent); }
@@ -323,7 +324,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.2.2";
+    const HUB_BUILD = "2.2.3";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
