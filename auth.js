@@ -829,7 +829,7 @@
             "</div>" +
           "</div>";
       } else if (item.kind === "invite") {
-        var gameName = item.game === "tour-sim" ? "Tour Sim" : item.game === "pong" ? "Pong 1v1" : "City Sim";
+        var gameName = item.game === "tour-sim" ? "Tour Sim" : item.game === "pong" ? "Pong 1v1" : item.game === "casino" ? "Grok Casino" : "City Sim";
         var detail = item.game === "pong"
           ? (item.fromName || "Someone") + " invited you to a Pong 1v1 match."
           : item.game === "tour-sim"
@@ -838,6 +838,8 @@
           ? (item.fromName || "Someone") + (item.kind === "tvt"
             ? " invited you to a City Sim 2v2."
             : " invited you to a City Sim free-for-all (up to 6 players).")
+          : item.game === "casino"
+          ? (item.fromName || "Someone") + " invited you to a Casino Hold'em table."
           : (item.fromName || "Someone") + " challenges you to a best-of-" + (item.bestOf || 3) + " City Sim duel.";
         html =
           '<div class="gg-box">' +
@@ -922,6 +924,13 @@
           try { window.__ggJoinCityFfa(item); return; } catch (e) {}
         }
         location.href = gamesPageUrl("city-sim", "ffa=" + encodeURIComponent(item.mid || ""));
+        return;
+      }
+      if (item.game === "casino") {
+        if (typeof window.__ggJoinCasino === "function") {
+          try { window.__ggJoinCasino(item); return; } catch (e) {}
+        }
+        location.href = gamesPageUrl("casino", "join=" + encodeURIComponent(item.mid || "")) + "#holdem";
         return;
       }
       if (item.game === "pong") {
@@ -1124,6 +1133,7 @@
     var stopTour = startInviteWatch("toursim/invites/", "tour-sim", ["code"]);
     var stopFfa = startInviteWatch("citysim/ffaInv/", "city-ffa", ["mid", "kind"]);
     var stopPong = startInviteWatch("pong/inv/", "pong", ["mid"]);
+    var stopCasino = startInviteWatch("casino/inv/", "casino", ["mid"]);
     var stopMsg = startMessageWatch();
     var stopSocial = startSocialWatch();
     startAnnounceWatch();
@@ -1136,6 +1146,7 @@
       try { stopTour(); } catch (e) {}
       try { stopFfa(); } catch (e) {}
       try { stopPong(); } catch (e) {}
+      try { stopCasino(); } catch (e) {}
       try { stopMsg(); } catch (e) {}
       try { stopSocial(); } catch (e) {}
       if (presenceState.annOff) { try { presenceState.annOff(); } catch (e) {} presenceState.annOff = null; }

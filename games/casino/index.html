@@ -1742,7 +1742,7 @@ function selfTest() {
     }
   }
 
-  // ================= ONLINE TABLES (2-6 players, invite by room code) =================
+  // ================= ONLINE TABLES (2-6 players, join by invite) =================
   // Host-authoritative: the host's browser runs the dealer. Everyone sees the public table (casino/poker/<code>/pub);
   // each player's hole cards are written to casino/poker/<code>/hole/<uid>, which only that player can read.
   const PK_ROOT = "casino/poker/";
@@ -1766,15 +1766,13 @@ function selfTest() {
         <div class="pk-modes">
           <button class="btn primary" id="pk-cpu">Play vs CPUs</button>
           <button class="btn" id="pk-create">Create online table</button>
-          <input id="pk-code" maxlength="5" placeholder="ROOM CODE" autocomplete="off">
-          <button class="btn" id="pk-join">Join with code</button>
           <div class="pk-err" id="pk-err">${pkEsc(err || "")}</div>
         </div>
         <p class="fine">Online tables use 1,000 table chips each and don't change your casino bankroll. Play money only.</p>
       </div>`;
     el("pk-cpu").onclick = () => playRun();
     el("pk-create").onclick = () => onlineCreate().catch((e) => renderModes(e.message || String(e)));
-    el("pk-join").onclick = () => onlineJoin(el("pk-code").value).catch((e) => renderModes(e.message || String(e)));
+    pkAutoJoin();
   }
   function pkOff() {
     if (!online) return;
@@ -1799,10 +1797,10 @@ function selfTest() {
   }
   async function onlineJoin(code) {
     code = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-    if (code.length !== 5) throw new Error("Enter the 5-letter room code.");
+    if (code.length !== 5) throw new Error("That invite is no longer valid.");
     const { db, uid, name } = await pkDb();
     const st = (await db.ref(PK_ROOT + code + "/status").get()).val();
-    if (!st) throw new Error("No table with that code.");
+    if (!st) throw new Error("That table is no longer open.");
     if (st !== "lobby") throw new Error(st === "playing" ? "That table already started." : "That table is closed.");
     const mem = (await db.ref(PK_ROOT + code + "/members").get()).val() || {};
     if (!mem[uid] && Object.keys(mem).length >= 6) throw new Error("That table is full (6 players).");
@@ -1822,9 +1820,9 @@ function selfTest() {
         <div class="screen title-screen">
           <a class="back" href="#" id="pk-leave">Leave table</a>
           <div class="brand-row"><span class="mark" aria-hidden="true"></span><h1>HOLD'EM ONLINE</h1></div>
-          <p class="lead">Room code — send it to friends so they can join:</p>
-          <div class="pk-code">${online.rid}</div>
+          <p class="lead">${ids.length}/6 seats filled — invite players who are online.</p>
           <ul class="pk-members">${list}</ul>
+          <div class="pk-inv"><h2 style="font-size:18px;margin:14px 0 6px">Invite players</h2><ul class="pk-members" id="pk-plist"><li>Loading…</li></ul><div class="pk-err" id="pk-invmsg">${pkEsc(online.invMsg || "")}</div></div>
           ${online.host ? `<label class="fine"><input type="checkbox" id="pk-cpus" ${online.cpus ? "checked" : ""}> Fill empty seats with CPU players (up to 5 seats)</label>
             <div class="pk-modes"><button class="btn primary" id="pk-start" ${ids.length < 2 ? "disabled" : ""}>${ids.length < 2 ? "Waiting for players…" : "Start game (" + ids.length + " players)"}</button></div>`
           : '<p class="lead">Waiting for the host to start…</p>'}
@@ -1833,6 +1831,7 @@ function selfTest() {
       el("pk-leave").onclick = (e) => { e.preventDefault(); onlineLeave(true); };
       const cb = el("pk-cpus"); if (cb) cb.onchange = () => { online.cpus = cb.checked; };
       const sb2 = el("pk-start"); if (sb2) sb2.onclick = () => { if (ids.length >= 2) onlineStart(ids); };
+      pkDrawInvites();
     };
     pkOn(online.db.ref(online.base + "/host"), "value", (sn) => { online.hostUid = sn.val(); draw(); });
     pkOn(online.db.ref(online.base + "/members"), "value", (sn) => {
@@ -1848,6 +1847,60 @@ function selfTest() {
       if (st === "playing" && !online.host && screen === "pklobby") onlineClientStart();
     });
   }
+  // ---------- invites (uses the hub presence list + auth.js invite popup)
+  let pkOnlineRows = [], pkWatching = false;
+  function pkStartWatch() {
+    if (pkWatching || !window.GrokAuth || !GrokAuth.watchOnline) return;
+    pkWatching = true;
+    GrokAuth.watchOnline((rows) => { pkOnlineRows = rows || []; pkDrawInvites(); });
+  }
+  function pkDrawInvites() {
+    const ul = el("pk-plist"); if (!ul || !online) return;
+    const mem = online.members || {};
+    const rows = pkOnlineRows.filter((u) => !u.me && u.uid !== online.uid && !mem[u.uid]);
+    const full = Object.keys(mem).length >= 6;
+    ul.innerHTML = rows.length ? rows.map((u) => {
+      const sent = online.invited && online.invited[u.uid];
+      return '<li style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>' + pkEsc(u.name) + ' <small>' + pkEsc(u.st === "game" ? "in a game" : u.st === "away" ? "away" : "online") + '</small></span>'
+        + '<button class="btn pk-invbtn" type="button" data-u="' + pkEsc(u.uid) + '" data-n="' + pkEsc(u.name) + '"' + (sent || full ? " disabled" : "") + '>' + (sent ? "Invited" : "Invite") + '</button></li>';
+    }).join("") : '<li><small>Nobody else is online right now.</small></li>';
+  }
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest(".pk-invbtn"); if (!b || !online) return;
+    pkInvite(b.getAttribute("data-u"), b.getAttribute("data-n"));
+  });
+  async function pkInvite(uid, name) {
+    const o = online; if (!o) return;
+    if (Object.keys(o.members || {}).length >= 6) { o.invMsg = "The table is full (6 players)."; pkDrawInvites(); return; }
+    try {
+      const ref = o.db.ref("casino/inv/" + uid + "/" + o.uid);
+      await ref.set({ from: o.uid, fromName: String(o.name).slice(0, 24), mid: o.rid, at: firebase.database.ServerValue.TIMESTAMP, status: "pending" });
+      try { ref.onDisconnect().remove(); } catch (e) {}
+      (o.invited = o.invited || {})[uid] = true;
+      o.invMsg = "Invite sent to " + name + ".";
+      ref.on("value", (sn) => { const v = sn.val(); if (o.invited && v && v.status === "declined") { delete o.invited[uid]; o.invMsg = name + " declined."; if (screen === "pklobby") { const m = el("pk-invmsg"); if (m) m.textContent = o.invMsg; pkDrawInvites(); } } });
+    } catch (e) { o.invMsg = "Couldn't send the invite."; }
+    const m = el("pk-invmsg"); if (m) m.textContent = o.invMsg || "";
+    pkDrawInvites();
+  }
+  let pkJoinRid = (new URLSearchParams(location.search).get("join") || "").toUpperCase();
+  function pkAutoJoin() {
+    if (!pkJoinRid) return;
+    const rid = pkJoinRid; pkJoinRid = "";
+    try { history.replaceState(null, "", location.pathname + "#holdem"); } catch (e) {}
+    if (!/^[A-Z0-9]{5}$/.test(rid)) return;
+    if (online) return;
+    onlineJoin(rid).catch((e) => renderModes(e.message || String(e)));
+  }
+  window.__ggJoinCasino = function (item) {
+    const rid = String((item && item.mid) || "").toUpperCase();
+    if (online || !/^[A-Z0-9]{5}$/.test(rid)) { if (rid) location.href = "index.html?join=" + encodeURIComponent(rid) + "#holdem"; return; }
+    if (location.hash !== "#holdem") { pkJoinRid = rid; location.hash = "holdem"; return; }
+    onlineJoin(rid).catch((e) => renderModes(e.message || String(e)));
+  };
+  if (window.GrokAuth && GrokAuth.whenReady) GrokAuth.whenReady().then(pkStartWatch); else pkStartWatch();
+  if (pkJoinRid && location.hash !== "#holdem") { try { history.replaceState(null, "", location.pathname + location.search + "#holdem"); } catch (e) {} }
+
   function onlineLeave(goModes) {
     if (!online) return;
     const o = online;
@@ -1877,7 +1930,7 @@ function selfTest() {
     pkOn(o.db.ref(o.base + "/act"), "child_added", onRemoteAct);
     pkOn(o.db.ref(o.base + "/act"), "child_changed", onRemoteAct);
     await o.db.ref(o.base + "/status").set("playing");
-    log("Online table " + o.rid + ". Good luck!");
+    log("Online table. Good luck!");
     render();
     try {
       while (online === o && !cancelled) {
@@ -2219,7 +2272,7 @@ function selfTest() {
         <header class="top">
           <a class="back" href="../../index.html">Back to Grok Games</a>
           <a class="back" href="#lobby" id="to-lobby">Casino lobby</a>
-          <div class="word">HOLD'EM${online ? " · ONLINE " + online.rid : ""}</div>
+          <div class="word">HOLD'EM${online ? " · ONLINE" : ""}</div>
           <div class="stats">
             <span>Blinds ${money(sb)}/${money(bb)}</span>
             <span>Hand ${handNo}</span>

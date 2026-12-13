@@ -843,6 +843,34 @@
             }
           }
         }
+      },
+      "inv": {
+        "$to": {
+          ".read": "auth != null && auth.uid === $to",
+          "$from": {
+            ".read": "auth != null && (auth.uid === $from || auth.uid === $to)",
+            ".write": "auth != null && (auth.uid === $from || (auth.uid === $to && data.exists() && (!newData.exists() || (newData.child('from').val() === data.child('from').val() && newData.child('mid').val() === data.child('mid').val() && newData.child('fromName').val() === data.child('fromName').val() && newData.child('at').val() === data.child('at').val()))))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['from','fromName','mid','at','status']) && newData.child('from').val() === $from && $from !== $to && root.child('casino/poker/' + newData.child('mid').val() + '/host').val() === $from)",
+            "from": {
+              ".validate": "newData.isString()"
+            },
+            "fromName": {
+              ".validate": "newData.isString() && newData.val().length <= 24"
+            },
+            "mid": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{5}$/)"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "status": {
+              ".validate": "newData.val() === 'pending' || newData.val() === 'accepted' || newData.val() === 'declined'"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
       }
     },
     "pong": {
