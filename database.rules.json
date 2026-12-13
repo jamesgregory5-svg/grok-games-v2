@@ -963,6 +963,35 @@
           }
         }
       }
+    },
+    "casinoplay": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "adj": {
+          ".validate": "newData.isNumber()"
+        },
+        "bets": {
+          "$bid": {
+            ".validate": "!newData.exists() || (newData.hasChildren(['sport','eid','pick','stake','dec','cur','status','at']) && newData.child('stake').isNumber() && newData.child('stake').val() >= 1 && newData.child('dec').isNumber() && newData.child('dec').val() >= 1 && newData.child('dec').val() <= 100 && (newData.child('cur').val() === 'xp' || newData.child('cur').val() === 'cash') && (newData.child('status').val() === 'open' || newData.child('status').val() === 'won' || newData.child('status').val() === 'lost' || newData.child('status').val() === 'push'))",
+            "sport": {
+              ".validate": "newData.isString() && newData.val().length <= 40"
+            },
+            "eid": {
+              ".validate": "newData.isString() && newData.val().length <= 20"
+            },
+            "pick": {
+              ".validate": "newData.val() === 'home' || newData.val() === 'away'"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            }
+          }
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      }
     }
   }
 }

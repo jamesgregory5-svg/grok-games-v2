@@ -564,9 +564,36 @@ header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .pk-members li { padding:6px 10px; border-bottom:1px solid rgba(0,0,0,.12); font-weight:700; }
 .pk-err { color:#c0392b; font-weight:700; min-height:1.2em; }
 </style>
+<style>
+  .cur-toggle { display:inline-flex; border:1.5px solid #FF9000; border-radius:3px; overflow:hidden; }
+  .cur-toggle button { border:0; background:#14181c; color:#f4f6f8; padding:5px 10px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+  .cur-toggle button.on { background:#FF9000; color:#0a0c0e; }
+  .sb-screen { background:#0f1215; color:#f4f6f8; padding:14px 16px 30px; min-height:70vh; }
+  .sb-head { display:flex; align-items:center; gap:14px; flex-wrap:wrap; } .sb-head h1 { margin:0; font-size:24px; letter-spacing:.06em; color:#FF9000; flex:1; }
+  .sb-bal b { color:#FF9000; }
+  .sb-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 8px; }
+  .sb-tabs button { background:#14181c; color:#f4f6f8; border:1px solid rgba(255,144,0,.45); border-radius:3px; padding:6px 12px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+  .sb-tabs button.on { background:#FF9000; color:#0a0c0e; border-color:#FF9000; } .sb-tabs .sb-my { margin-left:auto; }
+  .sb-h { margin:16px 0 8px; font-size:14px; letter-spacing:.16em; text-transform:uppercase; color:#FF9000; }
+  .sb-game { background:#14181c; border:1px solid rgba(255,144,0,.3); border-radius:3px; padding:10px 12px; margin-bottom:8px; }
+  .sb-when { font-size:12px; color:#a4abb3; margin-bottom:4px; } .sb-live { color:#FF9000; font-weight:800; }
+  .sb-team { display:flex; align-items:center; gap:10px; padding:4px 0; } .sb-nm { flex:1; font-weight:700; } .sb-sc { min-width:28px; text-align:right; font-size:18px; }
+  .sb-team.won .sb-nm { color:#FF9000; }
+  .sb-pick { min-width:92px; background:#0a0c0e; color:#f4f6f8; border:1.5px solid #FF9000; border-radius:3px; padding:5px 8px; font:inherit; font-weight:700; cursor:pointer; }
+  .sb-pick small { color:#a4abb3; font-weight:500; } .sb-pick.on, .sb-pick:hover { background:#FF9000; color:#0a0c0e; } .sb-pick.on small, .sb-pick:hover small { color:#0a0c0e; }
+  .sb-odds { font-size:12px; color:#a4abb3; margin-top:4px; }
+  .sb-form { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,144,0,.25); }
+  .sb-form input { width:110px; height:34px; background:#0a0c0e; color:#fff; border:1.5px solid #FF9000; border-radius:3px; padding:0 8px; font:inherit; }
+  .sb-msg { background:rgba(255,144,0,.12); border:1px solid #FF9000; border-radius:3px; padding:8px 10px; }
+  .sb-note, .sb-empty { color:#a4abb3; font-size:13px; }
+  .sb-bet { display:flex; justify-content:space-between; gap:10px; background:#14181c; border:1px solid rgba(255,144,0,.3); border-left:4px solid #a4abb3; border-radius:3px; padding:8px 12px; margin-bottom:6px; }
+  .sb-bet.won { border-left-color:#22c55e; } .sb-bet.lost { border-left-color:#ef4444; } .sb-bet.open { border-left-color:#FF9000; }
+  .sb-bet small { display:block; color:#a4abb3; font-size:12px; } .sb-bet > div:last-child { text-align:right; }
+</style>
 </head>
 <body>
   <div id="app"></div>
+<script src="sports.js"></script>
   <script>
 const Casino = (function () {
   const START = 1000;
@@ -642,6 +669,79 @@ const Casino = (function () {
   return api;
 })();
 window.Casino = Casino;
+/* Currency toggle: fake money (local bankroll) or Season XP (RTDB casinoplay/<uid>/adj offset). */
+const CasinoWallet = (function () {
+  const KEY = "gg-casino-currency";
+  let cur = "cash";
+  try { cur = localStorage.getItem(KEY) === "xp" ? "xp" : "cash"; } catch (e) {}
+  let db = null, uid = null, adj = 0, seasonXp = 0, readyP = null, listening = false;
+  const listeners = [];
+  function emit() { listeners.forEach((f) => { try { f(); } catch (e) {} }); }
+  function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+  function ready() {
+    if (readyP) return readyP;
+    readyP = (async () => {
+      const GA = window.GrokAuth;
+      if (!GA || !GA.whenReady) return null;
+      await GA.whenReady();
+      if (!GA.usesOnlineAccounts || !GA.usesOnlineAccounts() || !GA.currentUid || !GA.currentUid() || !window.firebase) return null;
+      if (!firebase.database) await loadScript("https://www.gstatic.com/firebasejs/" + (firebase.SDK_VERSION || "11.6.0") + "/firebase-database-compat.js");
+      db = firebase.database(); uid = GA.currentUid();
+      if (!listening) {
+        listening = true;
+        db.ref("casinoplay/" + uid + "/adj").on("value", (s) => { adj = Number(s.val()) || 0; emit(); });
+        const fdb = GA.firestore && GA.firestore();
+        if (fdb) fdb.collection("pass").doc(uid).onSnapshot((s) => {
+          const p = s.exists ? s.data() : null;
+          seasonXp = p && p.season === GA.etSeason() ? (Number(p.xp) || 0) : 0;
+          emit();
+        }, () => {});
+      }
+      return { db, uid };
+    })().catch(() => null);
+    return readyP;
+  }
+  const api = {
+    ready,
+    currency() { return cur; },
+    setCurrency(c) { cur = c === "xp" ? "xp" : "cash"; try { localStorage.setItem(KEY, cur); } catch (e) {} emit(); },
+    seasonXp() { return seasonXp; },
+    adj() { return adj; },
+    xpBalance() { return Math.max(0, Math.floor(seasonXp + adj)); },
+    online() { return !!db; },
+    async xpAdd(n) {
+      const d = await ready(); if (!d) return false;
+      await d.db.ref("casinoplay/" + d.uid + "/adj").transaction((v) => (Number(v) || 0) + n);
+      return true;
+    },
+    on(f) { listeners.push(f); }
+  };
+  ready();
+  return api;
+})();
+window.CasinoWallet = CasinoWallet;
+
+// Route Casino.get/set/add through the chosen currency.
+(function () {
+  const W = CasinoWallet, cashGet = Casino.get.bind(Casino), cashSet = Casino.set.bind(Casino);
+  const xpPending = { n: 0 };
+  Casino.currency = () => W.currency();
+  Casino.cashBalance = cashGet;
+  Casino.cashAdd = (n) => cashSet(cashGet() + (n || 0));
+  Casino.xpBalance = () => W.xpBalance();
+  Casino.seasonXp = () => W.seasonXp();
+  Casino.get = () => (W.currency() === "xp" ? Math.max(0, W.xpBalance() + xpPending.n) : cashGet());
+  Casino.set = (n) => {
+    if (W.currency() !== "xp") return cashSet(n);
+    n = Math.max(0, Math.round((n || 0) * 100) / 100);
+    const d = n - Casino.get();
+    if (d) { xpPending.n += d; W.xpAdd(d).then(() => { xpPending.n -= d; W.on && 0; Casino.note(n); refreshChrome(); }); }
+    return n;
+  };
+  Casino.add = (n) => Casino.set(Casino.get() + (n || 0));
+  Casino.rebuy = () => (W.currency() === "xp" ? Casino.get() : cashSet(Casino.START));
+  W.on(() => { refreshChrome(); paintCurrency(); });
+})();
 
 function casinoChrome(extra) {
   return '<header class="top casino-bar">'
@@ -649,19 +749,39 @@ function casinoChrome(extra) {
     + '<a class="back" href="#lobby" id="to-lobby">Casino lobby</a>'
     + '<div class="word">GROK CASINO</div>'
     + '<div class="stats">'
-    + '<span class="you-stack">Bankroll <strong id="bank-now">' + Casino.money(Casino.get()) + "</strong></span>"
+    + '<span class="cur-toggle" id="cur-toggle" role="group" aria-label="Currency"><button type="button" data-cur="cash">Fake money</button><button type="button" data-cur="xp">XP</button></span>'
+    + '<span class="you-stack"><span id="bank-label">Bankroll</span> <strong id="bank-now">' + Casino.money(Casino.get()) + "</strong></span>"
     + '<span>Best <strong id="bank-best">' + Casino.money(Casino.best()) + "</strong></span>"
     + "</div></header>" + (extra || "");
 }
 function refreshChrome() {
   const a = document.getElementById("bank-now");
   const b = document.getElementById("bank-best");
-  if (a) a.textContent = Casino.money(Casino.get());
+  const xp = Casino.currency && Casino.currency() === "xp";
+  if (a) a.textContent = xp ? Casino.get().toLocaleString() + " XP" : Casino.money(Casino.get());
+  const lab = document.getElementById("bank-label"); if (lab) lab.textContent = xp ? "XP balance" : "Bankroll";
   if (b) b.textContent = Casino.money(Casino.best());
+  paintCurrency();
   const ov = document.getElementById("rebuy-ov");
-  if (ov) ov.hidden = Casino.get() > 0;
+  if (ov) ov.hidden = Casino.get() > 0 || (Casino.currency && Casino.currency() === "xp");
 }
 Casino.on(refreshChrome);
+function paintCurrency() {
+  const t = document.getElementById("cur-toggle"); if (!t || !Casino.currency) return;
+  const c = Casino.currency();
+  Array.prototype.forEach.call(t.children, (b) => b.classList.toggle("on", b.getAttribute("data-cur") === c));
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest("#cur-toggle [data-cur]");
+  if (!b) return;
+  const c = b.getAttribute("data-cur");
+  if (c === Casino.currency()) return;
+  if (Casino.room !== "lobby" && Casino.room !== "sports") { alert("Go back to the Casino lobby to switch between fake money and XP."); return; }
+  if (c === "xp" && !(window.CasinoWallet && CasinoWallet.online())) { CasinoWallet.ready().then((d) => { if (!d) alert("XP play needs the live site and a signed-in account."); }); }
+  CasinoWallet.setCurrency(c);
+  refreshChrome();
+  if (Casino.room === "lobby") renderLobby();
+});
 
 function showRebuy(onYes) {
   let ov = document.getElementById("rebuy-ov");
@@ -701,11 +821,12 @@ function renderLobby() {
     + roomCard("blackjack", "Blackjack", "S17, 3:2 blackjack, double, split, insurance, and surrender.")
     + roomCard("roulette", "Roulette", "European wheel. All the standard bets, with a spinning wheel.")
     + roomCard("slots", "Slots", "Original five-reel game with paylines and a spinning reel animation.")
+    + roomCard("sports", "Live Sports Betting", "Bet XP or fake money on real live games from ESPN: NFL, NBA, NHL, college, MLB and Premier League.")
     + "</div>"
     + '<p class="fine">Play money only. No real money.</p>'
     + '<p class="fine muted">Fan-made game. Not an official xAI or Grok product.</p>'
     + "</div>";
-  if (Casino.get() <= 0) showRebuy(() => renderLobby());
+  if (Casino.get() <= 0 && !(Casino.currency && Casino.currency() === "xp")) showRebuy(() => renderLobby());
 }
 function roomCard(id, title, blurb) {
   return '<a class="room" href="#' + id + '"><h2>' + title + "</h2><p>" + blurb + "</p></a>";
@@ -726,6 +847,7 @@ function route() {
   else if (h === "blackjack") { Casino.room = "blackjack"; if (window.BJ && BJ.start) BJ.start(); else renderLobby(); }
   else if (h === "roulette") { Casino.room = "roulette"; Roulette.start(); }
   else if (h === "slots") { Casino.room = "slots"; Slots.start(); }
+  else if (h === "sports") { Casino.room = "sports"; if (window.SportsBet) SportsBet.start(); else renderLobby(); }
   else renderLobby();
 }
 window.addEventListener("hashchange", route);
