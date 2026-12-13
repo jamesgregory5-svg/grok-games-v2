@@ -8,6 +8,11 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.1.3 (City Sim v3.20.6)
+
+- City Sim: the CPU and online opponents now spawn as the current Mixamo characters (the picked character, or a current CPU pick). They no longer stay on the old blocky stand-in model.
+- City Sim freeze fixes: 7s timeout on character loads (falls back to the stand-in), character script race fixed, failed model loads can retry, FFA pawns wait for their Mixamo model, loading screen closes if world building fails, static mesh merging split across frames, removed Mixamo characters freed sooner, max 4 physics steps per frame, FFA spawn-spot loop capped.
+
 ## V2.1.2 (City Sim v3.20.5)
 
 - City Sim: removed the random-colored crate cubes along the docks (they had no gameplay purpose). Warehouses, cranes, and piers stay.
