@@ -992,6 +992,45 @@
           ".validate": "false"
         }
       }
+    },
+    "tankio": {
+      "p": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && (auth.uid === $uid || (!newData.exists() && data.exists() && data.child('at').val() < now - 10000))",
+          ".validate": "!newData.exists() || (newData.hasChildren(['n','x','y','at']) && newData.child('n').isString() && newData.child('n').val().length <= 24 && newData.child('x').isNumber() && newData.child('y').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000)"
+        }
+      },
+      "bots": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        ".validate": "!newData.exists() || (newData.hasChildren(['host','at']) && newData.child('host').val() === auth.uid && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000)"
+      },
+      "h": {
+        "$v": {
+          ".read": "auth != null && (auth.uid === $v || $v.beginsWith('bot'))",
+          "$id": {
+            ".write": "auth != null && ((!data.exists() && newData.child('f').val() === auth.uid) || (!newData.exists() && (auth.uid === $v || $v.beginsWith('bot'))))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['f','k','d']) && newData.child('d').isNumber() && newData.child('d').val() > 0 && newData.child('d').val() <= 2000 && newData.child('k').isString() && newData.child('k').val().length <= 40)"
+          }
+        }
+      },
+      "k": {
+        "$to": {
+          ".read": "auth != null && auth.uid === $to",
+          "$id": {
+            ".write": "auth != null && ((!data.exists() && newData.child('f').val() === auth.uid) || (!newData.exists() && auth.uid === $to))",
+            ".validate": "!newData.exists() || (newData.hasChildren(['f','xp','n']) && newData.child('xp').isNumber() && newData.child('xp').val() >= 0 && newData.child('xp').val() <= 30000 && newData.child('n').isString() && newData.child('n').val().length <= 24)"
+          }
+        }
+      },
+      "s": {
+        ".read": "auth != null",
+        "$i": {
+          ".write": "auth != null && $i.matches(/^[0-9]{1,3}$/)",
+          ".validate": "!newData.exists() || (newData.hasChildren(['g','d']) && newData.child('g').isNumber() && newData.child('d').isNumber() && newData.child('d').val() <= now + 120000)"
+        }
+      }
     }
   }
 }

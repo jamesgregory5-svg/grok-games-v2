@@ -1,0 +1,770 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tank.io · Grok Games</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0c0e; color: #f4f6f8; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; user-select: none; }
+  canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; cursor: crosshair; }
+  .ui { position: fixed; pointer-events: none; }
+  .panel { background: rgba(10,12,14,.72); border: 1px solid rgba(255,144,0,.35); border-radius: 4px; }
+  #top { top: 10px; left: 10px; display: flex; gap: 8px; align-items: center; pointer-events: auto; }
+  #top a, #top button { color: #f4f6f8; text-decoration: none; background: rgba(10,12,14,.72); border: 1px solid rgba(255,144,0,.5); border-radius: 3px; padding: 6px 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  #top a:hover { background: #FF9000; color: #0a0c0e; }
+  #net { font-size: 12px; color: #a4abb3; padding: 6px 8px; }
+  #lb { top: 10px; right: 10px; width: 210px; padding: 8px 10px; font-size: 12px; }
+  #lb h3 { margin: 0 0 6px; font-size: 12px; letter-spacing: .14em; color: #FF9000; text-transform: uppercase; }
+  #lb ol { margin: 0; padding-left: 20px; }
+  #lb li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.5; color: #c9ced4; }
+  #lb li.me { color: #FF9000; font-weight: 700; }
+  #lb li span { float: right; color: #f4f6f8; }
+  #mini { right: 10px; bottom: 10px; width: 150px; height: 150px; }
+  #xpbar { left: 50%; bottom: 14px; transform: translateX(-50%); width: min(440px, 50vw); text-align: center; }
+  #xpbar .nm { font-size: 22px; font-weight: 700; text-shadow: 0 2px 0 #000; margin-bottom: 4px; }
+  .bar { position: relative; height: 18px; border-radius: 9px; background: rgba(0,0,0,.6); border: 2px solid #1b1f24; overflow: hidden; margin-top: 4px; }
+  .bar i { position: absolute; left: 0; top: 0; bottom: 0; background: #FF9000; border-radius: 9px; transition: width .2s; }
+  .bar b { position: relative; font-size: 11px; line-height: 14px; color: #fff; text-shadow: 0 1px 2px #000; }
+  .bar.sc i { background: #43d17a; }
+  #stats { left: 10px; bottom: 10px; width: 236px; padding: 8px; pointer-events: auto; }
+  #stats .pts { font-size: 12px; color: #FF9000; font-weight: 700; margin-bottom: 4px; letter-spacing: .06em; }
+  .st { display: flex; align-items: center; gap: 6px; height: 21px; margin: 2px 0; border-radius: 11px; background: rgba(0,0,0,.55); padding: 0 3px 0 8px; font-size: 11px; font-weight: 700; color: #fff; }
+  .st .lab { flex: 1; white-space: nowrap; text-shadow: 0 1px 1px #000; }
+  .st .seg { display: flex; gap: 2px; }
+  .st .seg u { width: 9px; height: 11px; border-radius: 2px; background: #2a2f35; }
+  .st .k { font-size: 10px; color: #a4abb3; width: 12px; text-align: center; }
+  .st button { width: 18px; height: 18px; border-radius: 9px; border: 0; background: #3a3f45; color: #fff; font-weight: 900; font-size: 13px; line-height: 18px; padding: 0; cursor: pointer; }
+  .st button.on { background: #FF9000; color: #0a0c0e; }
+  #classes { top: 54px; left: 10px; padding: 8px; pointer-events: auto; display: none; }
+  #classes h4 { margin: 0 0 6px; font-size: 12px; letter-spacing: .12em; color: #FF9000; text-transform: uppercase; }
+  #classes .grid { display: grid; grid-template-columns: repeat(2, 96px); gap: 6px; }
+  #classes button { width: 96px; height: 104px; border: 2px solid #2a2f35; border-radius: 4px; background: #14181c; color: #f4f6f8; font: 700 12px Arial, sans-serif; cursor: pointer; padding: 2px; }
+  #classes button:hover { border-color: #FF9000; }
+  #classes canvas { width: 88px; height: 80px; display: block; margin: 0 auto 2px; }
+  #death, #start { inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.55); pointer-events: auto; }
+  .card { position: relative; width: min(380px, 92vw); background: #0f1215; border: 2px solid #FF9000; border-radius: 4px; padding: 26px 24px 20px; text-align: center; box-shadow: 0 0 30px rgba(255,144,0,.3); }
+  .card h2 { margin: 0 0 6px; font-size: 30px; letter-spacing: -.02em; }
+  .card h2 em { font-style: normal; color: #FF9000; }
+  .card p { margin: 4px 0; color: #c9ced4; font-size: 14px; }
+  .card .big { margin-top: 16px; width: 100%; padding: 14px; background: #FF9000; color: #0a0c0e; border: 0; border-radius: 4px; font: 700 20px Arial, sans-serif; cursor: pointer; }
+  .card .big:hover { filter: brightness(1.1); }
+  .card .hint { font-size: 12px; color: #8a9199; margin-top: 12px; line-height: 1.5; }
+  #toast { top: 60px; left: 50%; transform: translateX(-50%); font-size: 15px; font-weight: 700; color: #fff; text-shadow: 0 2px 3px #000; opacity: 0; transition: opacity .3s; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="ui" id="top"><a href="../../index.html">&larr; Hub</a><span id="net" class="panel">Connecting…</span></div>
+<div class="ui panel" id="lb"><h3>Leaderboard</h3><ol id="lbl"></ol></div>
+<canvas class="ui panel" id="mini" width="150" height="150"></canvas>
+<div class="ui" id="xpbar"><div class="nm" id="nm"></div><div class="bar sc"><i id="scf"></i><b id="sct">Score 0</b></div><div class="bar"><i id="lvf"></i><b id="lvt">Lvl 1 Tank</b></div></div>
+<div class="ui panel" id="stats"></div>
+<div class="ui panel" id="classes"><h4 id="clh">Choose a class</h4><div class="grid" id="clg"></div></div>
+<div class="ui" id="toast"></div>
+<div class="ui" id="start"><div class="card"><h2>Tank<em>.io</em></h2><p>One arena. Everyone online. Destroy shapes, level up, upgrade.</p><button class="big" id="play">Play</button><div class="hint">WASD move · Mouse aim · Click/hold or Space to shoot<br>1–8 upgrade stats · E auto-fire · Class picks at level 15 and 30</div></div></div>
+<div class="ui" id="death"><div class="card"><h2>You died</h2><p id="dscore"></p><p id="dkill"></p><p id="dxp" style="color:#FF9000"></p><button class="big" id="respawn">Respawn</button></div></div>
+<script>
+(function () {
+"use strict";
+/* ---------- constants ---------- */
+var MAP = 5000, NSHAPE = 260, SEND_MS = 80, STALE = 10000, INTERP = 110, MAXLVL = 45;
+var COL = { me: "#00B2E1", meO: "#0085A8", foe: "#F14E54", foeO: "#B4393E", barrel: "#999999", barrelO: "#727272",
+  sq: "#FFE869", sqO: "#BFAE4E", tri: "#FC7677", triO: "#BD5858", pent: "#768DFC", pentO: "#5869BD", bg: "#15181c", grid: "#1f2328", out: "#0c0e10" };
+var STATN = ["Health Regen", "Max Health", "Body Damage", "Bullet Speed", "Bullet Penetration", "Bullet Damage", "Reload", "Movement Speed"];
+var STATC = ["#E8B18A", "#E666EA", "#9566EA", "#6690EA", "#E7D063", "#EA6666", "#92EA66", "#66EAE6"];
+function lvlScore(l) { return l <= 1 ? 0 : Math.round(Math.pow(l - 1, 2.6) * 1.25); }
+function levelFor(s) { var l = 1; while (l < MAXLVL && s >= lvlScore(l + 1)) l++; return l; }
+function pointsFor(l) { var p = Math.min(l, 28) - 1; for (var k = 30; k <= l; k += 3) p++; return p; }
+/* classes: barrels {l: length (×r), w: width (×r), y: side offset (×r), a: angle, d: fire delay (0..1 of reload), m: dmg mult, s: speed mult, z: bullet size mult, sp: spread, t: trapezoid width end, dr: drone spawner} */
+var CLASSES = {
+  tank: { name: "Tank", tier: 1, b: [{ l: 1.9, w: .84, y: 0, a: 0, d: 0 }] },
+  twin: { name: "Twin", tier: 2, rl: 1, b: [{ l: 1.9, w: .76, y: -.48, a: 0, d: 0, m: .7 }, { l: 1.9, w: .76, y: .48, a: 0, d: .5, m: .7 }] },
+  sniper: { name: "Sniper", tier: 2, rl: 1.5, view: 1.18, b: [{ l: 2.3, w: .84, y: 0, a: 0, d: 0, s: 1.45, m: 1.15 }] },
+  machine: { name: "Machine Gun", tier: 2, rl: .5, b: [{ l: 1.85, w: .84, t: 1.55, y: 0, a: 0, d: 0, m: .7, sp: .2 }] },
+  flank: { name: "Flank Guard", tier: 2, rl: 1, b: [{ l: 1.9, w: .84, y: 0, a: 0, d: 0 }, { l: 1.6, w: .84, y: 0, a: Math.PI, d: 0 }] },
+  triple: { name: "Triple Shot", tier: 3, rl: 1, b: [{ l: 1.9, w: .8, y: 0, a: -.5, d: 0, m: .7 }, { l: 1.9, w: .8, y: 0, a: .5, d: 0, m: .7 }, { l: 2, w: .8, y: 0, a: 0, d: 0, m: .7 }] },
+  assassin: { name: "Assassin", tier: 3, rl: 2, view: 1.35, b: [{ l: 2.7, w: .84, y: 0, a: 0, d: 0, s: 1.75, m: 1.35 }] },
+  destroyer: { name: "Destroyer", tier: 3, rl: 3.6, recoil: 6, b: [{ l: 1.9, w: 1.45, y: 0, a: 0, d: 0, s: .72, m: 3.4, z: 1.9 }] },
+  overseer: { name: "Overseer", tier: 3, rl: 1, view: 1.12, drones: 8, b: [{ l: 1.35, w: .75, t: 1.5, y: 0, a: Math.PI / 2, d: 0, dr: 1 }, { l: 1.35, w: .75, t: 1.5, y: 0, a: -Math.PI / 2, d: .5, dr: 1 }] }
+};
+var CLIST = ["tank", "twin", "sniper", "machine", "flank", "triple", "assassin", "destroyer", "overseer"];
+var T2 = ["twin", "sniper", "machine", "flank"], T3 = ["triple", "assassin", "destroyer", "overseer"];
+/* ---------- utils ---------- */
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function lerpA(a, b, t) { var d = b - a; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return a + d * t; }
+function r1(v) { return Math.round(v * 10) / 10; }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+var $ = function (id) { return document.getElementById(id); };
+var cv = $("c"), ctx = cv.getContext("2d"), mini = $("mini"), mctx = mini.getContext("2d");
+var W = 0, H = 0, DPR = 1;
+function resize() { DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * DPR | 0; cv.height = H * DPR | 0; }
+addEventListener("resize", resize); resize();
+/* ---------- network/time ---------- */
+var db = null, me = "local", myName = "Player", ONLINE = false, srvOff = 0;
+function snow() { return Date.now() + srvOff; }
+/* ---------- shapes (deterministic seeded field) ---------- */
+var SHP = { 0: { n: 4, r: 19, hp: 10, xp: 10, bd: 8, c: COL.sq, o: COL.sqO }, 1: { n: 3, r: 21, hp: 30, xp: 25, bd: 8, c: COL.tri, o: COL.triO }, 2: { n: 5, r: 32, hp: 100, xp: 130, bd: 12, c: COL.pent, o: COL.pentO }, 3: { n: 5, r: 95, hp: 3000, xp: 3000, bd: 20, c: COL.pent, o: COL.pentO } };
+var shapeRec = {}; // shared: index -> {g: destroyed gen, d: respawn at (server ms)}
+var shapeLocal = {}; // index -> {g, hp, flash, pend}
+var shapeFx = []; // death fades
+function shapeGen(i, t) { var r = shapeRec[i]; if (!r) return 0; return t >= r.d ? r.g + 1 : -1; }
+function shapeAt(i, g, t) {
+  var R = rng(i * 7919 + g * 104729 + 13);
+  var type = i < 3 ? 3 : (R() < .6 ? 0 : (R() < .65 ? 1 : 2));
+  var cx = MAP / 2, cy = MAP / 2, x, y;
+  if (type === 3) { var ang = i * 2.1 + g; x = cx + Math.cos(ang) * 260; y = cy + Math.sin(ang) * 260; }
+  else if (type === 2 && R() < .5) { x = cx + (R() - .5) * 1400; y = cy + (R() - .5) * 1400; }
+  else { x = 120 + R() * (MAP - 240); y = 120 + R() * (MAP - 240); }
+  var ph = R() * 6.283, sp = .15 + R() * .2, rot = (R() < .5 ? -1 : 1) * (.2 + R() * .4), tt = t / 1000;
+  return { i: i, g: g, t: type, x: x + Math.sin(tt * sp + ph) * 40, y: y + Math.cos(tt * sp * .8 + ph) * 40, a: ph + tt * rot, r: SHP[type].r };
+}
+var shapes = []; // current frame list
+function updateShapes() {
+  var t = snow(); shapes.length = 0;
+  for (var i = 0; i < NSHAPE; i++) {
+    var g = shapeGen(i, t); if (g < 0) continue;
+    var L = shapeLocal[i];
+    if (!L || L.g !== g) L = shapeLocal[i] = { g: g, hp: SHP[i < 3 ? 3 : 0].hp, flash: 0, pend: 0, init: 0 };
+    if (L.pend) continue;
+    var s = shapeAt(i, g, t);
+    if (!L.init) { L.hp = SHP[s.t].hp; L.init = 1; }
+    s.L = L; shapes.push(s);
+  }
+}
+function killShape(s, owner) {
+  var L = s.L; L.pend = 1;
+  shapeFx.push({ x: s.x, y: s.y, a: s.a, t: s.t, r: s.r, life: 1 });
+  burst(s.x, s.y, SHP[s.t].c, s.t === 3 ? 30 : 10);
+  var respawn = s.t === 3 ? 60000 : 4000 + Math.random() * 6000;
+  var give = function () { if (owner) owner.addScore(SHP[s.t].xp); };
+  if (!db) { shapeRec[s.i] = { g: s.g, d: snow() + respawn }; give(); return; }
+  db.ref("tankio/s/" + s.i).transaction(function (cur) {
+    var t = snow(), g = !cur ? 0 : (t >= cur.d ? cur.g + 1 : -1);
+    if (g !== s.g) return; // already destroyed by someone else
+    return { g: s.g, d: Math.round(t + respawn) };
+  }, function (err, ok, snap) {
+    if (!err && ok) { shapeRec[s.i] = snap.val(); give(); }
+    else L.pend = 0;
+  }, false);
+}
+/* ---------- particles ---------- */
+var parts = [];
+function burst(x, y, c, n) { for (var k = 0; k < n; k++) { var a = Math.random() * 6.283, v = 60 + Math.random() * 220; parts.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 3 + Math.random() * 5, c: c, life: .5 + Math.random() * .4 }); } if (parts.length > 400) parts.splice(0, parts.length - 400); }
+/* ---------- tanks (local simulation: my tank and host-run bots) ---------- */
+var shotSeq = 0;
+function Tank(id, name, isBot) {
+  this.id = id; this.name = name; this.bot = !!isBot; this.reset();
+}
+Tank.prototype.reset = function () {
+  this.x = 300 + Math.random() * (MAP - 600); this.y = 300 + Math.random() * (MAP - 600);
+  this.vx = 0; this.vy = 0; this.a = 0; this.cls = "tank"; this.score = 0; this.lvl = 1;
+  this.st = [0, 0, 0, 0, 0, 0, 0, 0]; this.hp = this.maxHp(); this.dead = false; this.deadAt = 0;
+  this.shield = 3.5; this.cool = 0; this.recoil = []; this.flash = 0; this.lastHurt = 0; this.shots = []; this.drones = [];
+  this.firing = false; this.killer = ""; this.fade = 0; this.dmgIn = {};
+};
+Tank.prototype.rad = function () { return 24 * Math.pow(1.012, this.lvl - 1); };
+Tank.prototype.maxHp = function () { return 50 + 2 * (this.lvl - 1) + 20 * this.st[1]; };
+Tank.prototype.pts = function () { var u = 0; for (var k = 0; k < 8; k++) u += this.st[k]; return pointsFor(this.lvl) - u; };
+Tank.prototype.view = function () { return (CLASSES[this.cls].view || 1) * (1 + (this.lvl - 1) * .006); };
+Tank.prototype.addScore = function (n) {
+  if (this.dead) return;
+  this.score += n; var nl = levelFor(this.score);
+  if (nl !== this.lvl) { var f = this.hp / this.maxHp(); this.lvl = nl; this.hp = f * this.maxHp(); if (!this.bot) onLevel(); }
+};
+Tank.prototype.upgrade = function (k) { if (this.pts() > 0 && this.st[k] < 7) { var f = this.hp / this.maxHp(); this.st[k]++; if (k === 1) this.hp = f * this.maxHp(); return true; } return false; };
+Tank.prototype.canClass = function () { var t = CLASSES[this.cls].tier; return t === 1 && this.lvl >= 15 ? T2 : t === 2 && this.lvl >= 30 ? T3 : null; };
+Tank.prototype.bSpd = function () { return 540 + 70 * this.st[3]; };
+Tank.prototype.bDmg = function () { return 7 + 3 * this.st[5]; };
+Tank.prototype.bPen = function () { return 1 + .6 * this.st[4]; };
+Tank.prototype.reload = function () { return .6 * Math.pow(.87, this.st[6]) * (CLASSES[this.cls].rl || 1); };
+Tank.prototype.speed = function () { return 300 * (1 + .075 * this.st[7]) * Math.pow(.993, this.lvl - 1); };
+Tank.prototype.bodyDps = function () { return 45 + 16 * this.st[2]; };
+Tank.prototype.hurt = function (d, by) {
+  if (this.dead || this.shield > 0 || !(d > 0)) return;
+  this.hp -= d; this.flash = .12; this.lastHurt = performance.now();
+  if (this.hp <= 0) { this.hp = 0; this.dead = true; this.deadAt = performance.now(); this.killer = by || ""; this.fade = 1; burst(this.x, this.y, this.bot ? COL.foe : COL.me, 14); this.drones.length = 0; onTankDeath(this, by); }
+};
+Tank.prototype.step = function (dt, input) {
+  var C = CLASSES[this.cls], r = this.rad();
+  if (this.flash > 0) this.flash -= dt;
+  for (var k = 0; k < this.recoil.length; k++) this.recoil[k] = Math.max(0, (this.recoil[k] || 0) - dt * 30);
+  if (this.dead) { if (this.fade > 0) this.fade -= dt * 2.5; return; }
+  if (this.shield > 0) this.shield -= dt;
+  var sp = this.speed(), acc = sp * 6;
+  var mx = input.mx, my = input.my, ml = Math.hypot(mx, my);
+  if (ml > 0) { mx /= ml; my /= ml; }
+  this.vx += (mx * sp - this.vx) * Math.min(1, dt * 6); this.vy += (my * sp - this.vy) * Math.min(1, dt * 6);
+  this.x = clamp(this.x + this.vx * dt, r, MAP - r); this.y = clamp(this.y + this.vy * dt, r, MAP - r);
+  this.a = input.a;
+  var mh = this.maxHp(), idle = performance.now() - this.lastHurt;
+  this.hp = Math.min(mh, this.hp + mh * (.008 + .011 * this.st[0]) * dt * (idle > 20000 ? 4 : 1));
+  /* firing */
+  this.cool -= dt;
+  var rl = this.reload();
+  if (input.fire && this.shield > 0) this.shield = 0;
+  if (input.fire || C.drones) {
+    if (this.cool <= 0) {
+      this.cool = rl;
+      var self = this;
+      C.b.forEach(function (b, bi) {
+        var delay = b.d * rl * 1000;
+        var go = function () { if (!self.dead && self.cls === C.key) self.fireBarrel(b, bi); };
+        if (delay > 0) setTimeout(go, delay); else go();
+      });
+    }
+  }
+  /* drones */
+  for (var d = this.drones.length - 1; d >= 0; d--) {
+    var dr = this.drones[d], tx, ty;
+    if (input.fire) { tx = input.wx; ty = input.wy; }
+    else { var oa = performance.now() / 900 + d * .8; tx = this.x + Math.cos(oa) * r * 3.2; ty = this.y + Math.sin(oa) * r * 3.2; }
+    var ang = Math.atan2(ty - dr.y, tx - dr.x), dsp = this.bSpd() * .55;
+    dr.vx += (Math.cos(ang) * dsp - dr.vx) * Math.min(1, dt * 4); dr.vy += (Math.sin(ang) * dsp - dr.vy) * Math.min(1, dt * 4);
+    dr.x = clamp(dr.x + dr.vx * dt, 0, MAP); dr.y = clamp(dr.y + dr.vy * dt, 0, MAP); dr.a = Math.atan2(dr.vy, dr.vx);
+    if (dr.hp <= 0) { burst(dr.x, dr.y, this.bot ? COL.foe : COL.me, 4); this.drones.splice(d, 1); }
+  }
+};
+Tank.prototype.fireBarrel = function (b, bi) {
+  var C = CLASSES[this.cls], r = this.rad();
+  if (b.dr && this.drones.length >= (C.drones || 0)) return;
+  var ang = this.a + b.a + (b.sp ? (Math.random() - .5) * b.sp * 2 : 0);
+  var bx = this.x + Math.cos(this.a + b.a) * r * b.l * .9 - Math.sin(this.a + b.a) * b.y * r;
+  var by = this.y + Math.sin(this.a + b.a) * r * b.l * .9 + Math.cos(this.a + b.a) * b.y * r;
+  var size = r * b.w * .5 * (b.z || 1) * (b.t ? .85 : 1);
+  this.recoil[bi] = r * .28;
+  if (b.dr) {
+    this.drones.push({ x: bx, y: by, vx: Math.cos(ang) * 200, vy: Math.sin(ang) * 200, a: ang, r: r * .42, hp: 1 + .6 * this.st[4] + 1, dmg: this.bDmg() * .7 });
+    return;
+  }
+  var spd = this.bSpd() * (b.s || 1) * (b.sp ? .95 : 1);
+  var kb = (C.recoil || 1) * 14;
+  this.vx -= Math.cos(ang) * kb; this.vy -= Math.sin(ang) * kb;
+  var s = { id: (++shotSeq) % 100000, x: bx, y: by, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: size, life: 1.6 * (C.view || 1), hp: this.bPen() * (b.z ? 3 : 1), dmg: this.bDmg() * (b.m || 1), own: this, hit: {} };
+  bullets.push(s);
+  this.shots.push([s.id, Math.round(bx), Math.round(by), r1(ang * 100) / 100 * 1, Math.round(spd), r1(size), r1(s.life), Date.now()]);
+};
+CLIST.forEach(function (k) { CLASSES[k].key = k; });
+/* ---------- world state ---------- */
+var my = new Tank("local", "Player", false);
+my.dead = true; my.fade = 0;
+var started = false;
+var bullets = [];     // local authoritative bullets (mine + bots on host)
+var rbullets = [];    // remote visual bullets
+var remotes = {};     // uid -> {snaps:[], name, ..., seen: {} shot ids}
+var bots = {};        // host-run bot Tanks by id
+var rbots = {};       // remote bots view (non-host)
+var isHost = false, botHostUid = null;
+var keys = {}, mouse = { x: W / 2, y: H / 2, down: false }, autoFire = false;
+var cam = { x: MAP / 2, y: MAP / 2, z: 1 };
+/* ---------- remote entities ---------- */
+function remoteAdd(id, v, isBot) {
+  var R = (isBot ? rbots : remotes)[id];
+  var now = performance.now();
+  if (!R) { R = (isBot ? rbots : remotes)[id] = { id: id, bot: isBot, snaps: [], seen: {}, off: null, flash: 0, lastHp: 1, fade: 0, rx: v.x, ry: v.y, ra: v.a || 0, recoil: [], drones: [] }; }
+  var off = now - v.t;
+  R.off = R.off === null ? off : (off < R.off ? off : R.off + (off - R.off) * .02);
+  R.snaps.push({ t: v.t, x: v.x, y: v.y, a: v.a || 0 }); if (R.snaps.length > 30) R.snaps.shift();
+  R.name = String(v.n || "Tank").slice(0, 24); R.cls = CLASSES[v.c] ? v.c : "tank"; R.lvl = v.l | 0 || 1; R.score = v.s | 0; R.sh = !!v.sh; R.at = v.at || 0; R.idle = !!v.idle; R.hidden = !!v.hid;
+  var hp = typeof v.h === "number" ? v.h : 1;
+  if (hp < R.lastHp - .001) R.flash = .12;
+  R.lastHp = hp; R.hp = hp;
+  if (v.d && !R.dead) { R.fade = 1; burst(v.x, v.y, COL.foe, 14); }
+  R.dead = !!v.d;
+  R.dronesNet = Array.isArray(v.dr) ? v.dr : [];
+  if (Array.isArray(v.b)) v.b.forEach(function (s) {
+    if (!Array.isArray(s) || R.seen[s[0]]) return;
+    R.seen[s[0]] = now;
+    if (R.dead) return;
+    var bi = 0;
+    rbullets.push({ x: s[1], y: s[2], vx: Math.cos(s[3]) * s[4], vy: Math.sin(s[3]) * s[4], r: s[5], life: s[6], own: id });
+    R.recoil[bi] = 6;
+  });
+  for (var k in R.seen) if (now - R.seen[k] > 3000) delete R.seen[k];
+}
+function remoteView(R, now) {
+  var rt = now - R.off - INTERP, S = R.snaps, a = null, b = null;
+  for (var i = S.length - 1; i >= 0; i--) { if (S[i].t <= rt) { a = S[i]; b = S[i + 1] || null; break; } }
+  if (!a) a = S[0];
+  var x, y, ang;
+  if (b) { var f = clamp((rt - a.t) / Math.max(1, b.t - a.t), 0, 1); x = a.x + (b.x - a.x) * f; y = a.y + (b.y - a.y) * f; ang = lerpA(a.a, b.a, f); }
+  else { var last = S[S.length - 1]; x = last.x; y = last.y; ang = last.a; }
+  R.rx += (x - R.rx) * .5; R.ry += (y - R.ry) * .5; R.ra = lerpA(R.ra, ang, .5);
+  if (Math.hypot(x - R.rx, y - R.ry) > 300) { R.rx = x; R.ry = y; }
+  R.lvlR = 24 * Math.pow(1.012, R.lvl - 1);
+}
+/* ---------- input ---------- */
+addEventListener("keydown", function (e) {
+  if (e.target && e.target.tagName === "INPUT") return;
+  var k = e.key.toLowerCase(); keys[k] = true;
+  if (k === " ") e.preventDefault();
+  if (k === "e" && !e.repeat) { autoFire = !autoFire; toast("Auto-fire " + (autoFire ? "on" : "off")); }
+  if (/^[1-8]$/.test(k) && !my.dead) { if (my.upgrade(+k - 1)) renderStats(); }
+});
+addEventListener("keyup", function (e) { keys[e.key.toLowerCase()] = false; });
+addEventListener("blur", function () { keys = {}; mouse.down = false; });
+cv.addEventListener("mousemove", function (e) { mouse.x = e.clientX; mouse.y = e.clientY; });
+cv.addEventListener("mousedown", function (e) { if (e.button === 0) mouse.down = true; });
+addEventListener("mouseup", function (e) { if (e.button === 0) mouse.down = false; });
+cv.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+/* ---------- UI ---------- */
+var toastT = 0;
+function toast(t) { var el = $("toast"); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(function () { el.style.opacity = 0; }, 1600); }
+function renderStats() {
+  var p = my.pts(), h = '<div class="pts">' + (p > 0 ? "x" + p + " upgrade points" : "Upgrades") + "</div>";
+  for (var k = 0; k < 8; k++) {
+    var seg = ""; for (var j = 0; j < 7; j++) seg += '<u style="' + (j < my.st[k] ? "background:" + STATC[k] : "") + '"></u>';
+    h += '<div class="st"><span class="lab">' + STATN[k] + '</span><span class="seg">' + seg + '</span><span class="k">' + (k + 1) + '</span><button data-k="' + k + '" class="' + (p > 0 && my.st[k] < 7 ? "on" : "") + '">+</button></div>';
+  }
+  $("stats").innerHTML = h;
+  renderClasses();
+}
+$("stats").addEventListener("mousedown", function (e) { var b = e.target.closest("button[data-k]"); if (b && !my.dead && my.upgrade(+b.dataset.k)) renderStats(); e.stopPropagation(); });
+var shownClasses = "";
+function renderClasses() {
+  var c = my.dead ? null : my.canClass(), key = c ? c.join() : "";
+  if (key === shownClasses) return; shownClasses = key;
+  $("classes").style.display = c ? "block" : "none"; if (!c) return;
+  $("clh").textContent = "Level " + (CLASSES[my.cls].tier === 1 ? 15 : 30) + ": choose a class";
+  $("clg").innerHTML = c.map(function (k) { return '<button data-c="' + k + '"><canvas width="176" height="160"></canvas>' + CLASSES[k].name + "</button>"; }).join("");
+  [].forEach.call($("clg").querySelectorAll("button"), function (b) {
+    var g = b.querySelector("canvas").getContext("2d"); g.scale(2, 2); g.translate(44, 40);
+    drawTank(g, 0, 0, 18, -Math.PI / 4, b.dataset.c, COL.me, COL.meO, [], 0, 1);
+  });
+}
+$("clg").addEventListener("mousedown", function (e) {
+  var b = e.target.closest("button[data-c]"); e.stopPropagation(); if (!b) return;
+  var c = my.canClass(); if (c && c.indexOf(b.dataset.c) >= 0) { my.cls = b.dataset.c; my.recoil = []; my.drones.length = 0; toast("You are now " + CLASSES[my.cls].name); renderStats(); }
+});
+function onLevel() { renderStats(); }
+function lbRender(list) {
+  $("lbl").innerHTML = list.slice(0, 10).map(function (e) { return '<li class="' + (e.me ? "me" : "") + '">' + esc(e.n) + "<span>" + fmt(e.s) + "</span></li>"; }).join("");
+}
+function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "m" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(n | 0); }
+function hudRender() {
+  var sk = my.pts() + my.cls + my.st.join() + my.dead + my.lvl; if (sk !== hudRender.k) { hudRender.k = sk; renderStats(); }
+  $("nm").textContent = myName;
+  var lv = my.lvl, a = lvlScore(lv), b = lvlScore(lv + 1), f = lv >= MAXLVL ? 1 : (my.score - a) / (b - a);
+  $("lvf").style.width = (clamp(f, 0, 1) * 100) + "%"; $("lvt").textContent = "Lvl " + lv + " " + CLASSES[my.cls].name;
+  var top = Math.max(1, lbTop); $("scf").style.width = clamp(my.score / top, 0, 1) * 100 + "%"; $("sct").textContent = "Score " + fmt(my.score);
+}
+var lbTop = 1;
+/* ---------- season XP ---------- */
+var awardedLife = false;
+function awardSeason() {
+  if (awardedLife || my.score < 150) return; awardedLife = true;
+  var key = "gg-tankio-xp-" + (GrokAuth.etDay ? GrokAuth.etDay() : new Date().toDateString()), used = 0;
+  try { used = +localStorage.getItem(key) || 0; } catch (e) {}
+  var g = Math.min(100, Math.floor(my.score / 150), Math.max(0, 400 - used));
+  if (g <= 0) return 0;
+  try { localStorage.setItem(key, used + g); } catch (e) {}
+  try { GrokAuth.awardXp && GrokAuth.awardXp(g); } catch (e) {}
+  return g;
+}
+addEventListener("pagehide", function () { if (!my.dead) awardSeason(); if (db) { try { db.ref("tankio/p/" + me).remove(); } catch (e) {} } });
+/* ---------- deaths ---------- */
+function nameOf(id) { if (id === me) return myName; if (bots[id]) return bots[id].name; var R = remotes[id] || rbots[id]; return R ? R.name : "a tank"; }
+function onTankDeath(t, by) {
+  var xp = Math.min(30000, Math.max(20, Math.floor(t.score * .5)));
+  if (t === my) {
+    var g = awardSeason();
+    $("dscore").textContent = "Score " + fmt(my.score) + " · Level " + my.lvl + " " + CLASSES[my.cls].name;
+    $("dkill").textContent = by ? "Killed by " + nameOf(by) : (my.killer === "shape" ? "Killed by a shape" : "");
+    $("dxp").textContent = g ? "+" + g + " season XP" : "";
+    setTimeout(function () { if (my.dead) { $("death").style.display = "flex"; } }, 900);
+    shownClasses = "x"; renderClasses();
+    sendNow();
+    if (by && by !== "shape") creditKill(by, xp, myName);
+  } else if (t.bot) {
+    if (by && by !== "shape") creditKill(by, xp, t.name);
+    setTimeout(function () { if (bots[t.id] === t) { t.reset(); t.shield = 2; botBuild(t, Math.random() * 6000); } }, 4000);
+  }
+}
+function creditKill(by, xp, vname) {
+  if (by === me) { my.addScore(xp); toast("You destroyed " + vname); return; }
+  if (bots[by]) { bots[by].addScore(xp); return; }
+  if (/^bot/.test(by) || !db) return;
+  db.ref("tankio/k/" + by).push({ f: me, xp: xp, n: String(vname).slice(0, 24) }).catch(function () {});
+}
+/* ---------- bots ---------- */
+var BOTN = ["Rusty", "Blaster", "Tankette", "Zed", "Grizzly", "Bolt", "Nova", "Kiwi"];
+function botBuild(t, score) {
+  t.addScore(score | 0);
+  for (var guard = 0; guard < 60 && t.pts() > 0; guard++) { var pref = [5, 6, 3, 1, 4, 7, 0, 2]; var k = pref[Math.floor(Math.pow(Math.random(), 1.6) * 8)]; t.upgrade(k); }
+  var c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
+  c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
+}
+function botsWanted(humans) { return humans >= 4 ? 0 : Math.min(4, 5 - humans); }
+function syncBots(humans) {
+  var want = botsWanted(humans), ids = Object.keys(bots);
+  for (var i = 0; i < 4; i++) {
+    var id = "bot" + i;
+    if (i < want && !bots[id]) {
+      var t = new Tank(id, BOTN[i] + " [BOT]", true), src = rbots[id];
+      if (src && !src.dead && src.snaps.length) { var l = src.snaps[src.snaps.length - 1]; t.x = l.x; t.y = l.y; botBuild(t, src.score); t.cls = src.cls; t.hp = t.maxHp() * (src.hp || 1); t.shield = 0; }
+      else botBuild(t, Math.random() * 3000);
+      t.ai = { tx: t.x, ty: t.y, retarget: 0 }; bots[id] = t;
+    } else if (i >= want && bots[id]) delete bots[id];
+  }
+}
+function botThink(t, dt) {
+  var ai = t.ai, r = t.rad(); ai.retarget -= dt;
+  var best = null, bd = 900 * t.view();
+  var cands = [];
+  if (!my.dead && my.shield <= 0) cands.push({ id: me, x: my.x, y: my.y, hp: my.hp / my.maxHp() });
+  for (var u in remotes) { var R = remotes[u]; if (!R.dead && R.alive && !R.sh) cands.push({ id: u, x: R.rx, y: R.ry, hp: R.hp }); }
+  for (var b in bots) if (bots[b] !== t && !bots[b].dead) cands.push({ id: b, x: bots[b].x, y: bots[b].y, hp: 1, vx: bots[b].vx, vy: bots[b].vy });
+  cands.forEach(function (c) { var d = Math.hypot(c.x - t.x, c.y - t.y); if (d < bd) { bd = d; best = c; } });
+  var input = { mx: 0, my: 0, a: t.a, fire: false, wx: t.x, wy: t.y };
+  var low = t.hp / t.maxHp() < .3;
+  if (best) {
+    var lead = bd / t.bSpd(); var px = best.x + (best.vx || 0) * lead * .5, py = best.y + (best.vy || 0) * lead * .5;
+    input.a = Math.atan2(py - t.y, px - t.x); input.fire = true; input.wx = px; input.wy = py;
+    var keep = CLASSES[t.cls].view > 1.1 ? 650 : 380, dir = low ? -1 : (bd > keep ? 1 : -.6);
+    input.mx = Math.cos(input.a) * dir + Math.cos(input.a + 1.57) * Math.sin(performance.now() / 700 + r) * .8;
+    input.my = Math.sin(input.a) * dir + Math.sin(input.a + 1.57) * Math.sin(performance.now() / 700 + r) * .8;
+  } else {
+    var sh = null, sd = 1e9;
+    for (var i = 0; i < shapes.length; i++) { var s = shapes[i]; if (s.t === 3) continue; var d = Math.hypot(s.x - t.x, s.y - t.y); if (d < sd) { sd = d; sh = s; } }
+    if (sh && sd < 1000) {
+      input.a = Math.atan2(sh.y - t.y, sh.x - t.x); input.fire = true; input.wx = sh.x; input.wy = sh.y;
+      if (sd > 260) { input.mx = Math.cos(input.a); input.my = Math.sin(input.a); }
+    } else {
+      if (ai.retarget <= 0 || Math.hypot(ai.tx - t.x, ai.ty - t.y) < 80) { ai.tx = 400 + Math.random() * (MAP - 800); ai.ty = 400 + Math.random() * (MAP - 800); ai.retarget = 8; }
+      input.a = Math.atan2(ai.ty - t.y, ai.tx - t.x); input.mx = Math.cos(input.a); input.my = Math.sin(input.a);
+    }
+  }
+  if (t.pts() > 0) { var pref = [5, 6, 3, 1, 4, 7, 0, 2]; t.upgrade(pref[Math.floor(Math.random() * 8)]); }
+  var cc = t.canClass(); if (cc) t.cls = cc[Math.floor(Math.random() * cc.length)];
+  return input;
+}
+/* ---------- collisions (local authority) ---------- */
+var pendHits = {}; // victimId -> {d, k}
+function queueHit(vid, d, k) { var p = pendHits[vid] || (pendHits[vid] = { d: 0, k: k }); p.d += d; p.k = k; }
+function localTanks() { var a = []; if (!my.dead && started) a.push(my); for (var b in bots) if (!bots[b].dead) a.push(bots[b]); return a; }
+function targetsFor(owner) {
+  // returns tanks the owner may damage: {id, x, y, r, local tank or null}
+  var out = [];
+  if (owner !== my && !my.dead && started) out.push({ id: me, x: my.x, y: my.y, r: my.rad(), t: my });
+  for (var b in bots) if (bots[b] !== owner && !bots[b].dead) out.push({ id: b, x: bots[b].x, y: bots[b].y, r: bots[b].rad(), t: bots[b] });
+  for (var u in remotes) { var R = remotes[u]; if (R.alive && !R.dead && !R.sh) out.push({ id: u, x: R.rx, y: R.ry, r: R.lvlR || 24, t: null }); }
+  if (!isHost) for (var q in rbots) { var B = rbots[q]; if (B.alive && !B.dead && !B.sh) out.push({ id: q, x: B.rx, y: B.ry, r: B.lvlR || 24, t: null }); }
+  return out;
+}
+function physics(dt) {
+  // bullets
+  for (var i = bullets.length - 1; i >= 0; i--) {
+    var s = bullets[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    if (s.life <= 0 || s.hp <= 0 || s.x < -50 || s.y < -50 || s.x > MAP + 50 || s.y > MAP + 50 || (s.own.dead && s.own !== my && !s.own.bot)) { bullets.splice(i, 1); continue; }
+    for (var j = 0; j < shapes.length && s.hp > 0; j++) {
+      var sh = shapes[j]; if (s.hit["s" + sh.i] || Math.abs(sh.x - s.x) > sh.r + s.r || Math.abs(sh.y - s.y) > sh.r + s.r) continue;
+      if (Math.hypot(sh.x - s.x, sh.y - s.y) < sh.r + s.r) {
+        s.hit["s" + sh.i] = 1; sh.L.hp -= s.dmg; sh.L.flash = .1; s.hp -= sh.t >= 2 ? 1.5 : 1;
+        if (sh.L.hp <= 0 && !sh.L.pend) killShape(sh, s.own);
+      }
+    }
+    if (s.hp <= 0) continue;
+    var T = targetsFor(s.own);
+    for (var k = 0; k < T.length && s.hp > 0; k++) {
+      var tg = T[k]; if (s.hit[tg.id]) continue;
+      if (Math.hypot(tg.x - s.x, tg.y - s.y) < tg.r + s.r) {
+        s.hit[tg.id] = 1; s.hp -= 1.5;
+        if (tg.t) tg.t.hurt(s.dmg, s.own.id === "local" ? me : s.own.id); else { queueHit(tg.id, s.dmg, s.own === my ? me : s.own.id); hitFx(tg.id); }
+      }
+    }
+  }
+  // drones (as melee projectiles)
+  localTanks().concat(my.dead ? [] : []).forEach(function (o) {
+    o.drones.forEach(function (dr) {
+      for (var j = 0; j < shapes.length; j++) { var sh = shapes[j]; if (Math.abs(sh.x - dr.x) > sh.r + dr.r || Math.abs(sh.y - dr.y) > sh.r + dr.r) continue;
+        if (Math.hypot(sh.x - dr.x, sh.y - dr.y) < sh.r + dr.r) { sh.L.hp -= dr.dmg * dt * 6; sh.L.flash = .1; dr.hp -= dt * 2; var ang = Math.atan2(dr.y - sh.y, dr.x - sh.x); dr.vx += Math.cos(ang) * 60; dr.vy += Math.sin(ang) * 60; if (sh.L.hp <= 0 && !sh.L.pend) killShape(sh, o); } }
+      targetsFor(o).forEach(function (tg) {
+        if (Math.hypot(tg.x - dr.x, tg.y - dr.y) < tg.r + dr.r) { var d = dr.dmg * dt * 6; dr.hp -= dt * 2.5; var ang = Math.atan2(dr.y - tg.y, dr.x - tg.x); dr.vx += Math.cos(ang) * 80; dr.vy += Math.sin(ang) * 80;
+          if (tg.t) tg.t.hurt(d, o === my ? me : o.id); else { queueHit(tg.id, d, o === my ? me : o.id); hitFx(tg.id); } }
+      });
+    });
+  });
+  // tank bodies vs shapes / tanks
+  localTanks().forEach(function (t) {
+    var r = t.rad();
+    for (var j = 0; j < shapes.length; j++) {
+      var sh = shapes[j], dx = t.x - sh.x, dy = t.y - sh.y; if (Math.abs(dx) > r + sh.r || Math.abs(dy) > r + sh.r) continue;
+      var d = Math.hypot(dx, dy);
+      if (d < r + sh.r) {
+        var push = (r + sh.r - d) / (d || 1); t.x += dx * push * .5; t.y += dy * push * .5; t.vx += dx / (d || 1) * 40; t.vy += dy / (d || 1) * 40;
+        if (t.shield <= 0) { t.hurt(SHP[sh.t].bd * dt * 4, "shape"); sh.L.hp -= t.bodyDps() * dt; sh.L.flash = .1; if (sh.L.hp <= 0 && !sh.L.pend) killShape(sh, t); }
+      }
+    }
+    targetsFor(t).forEach(function (tg) {
+      var dx = t.x - tg.x, dy = t.y - tg.y, d = Math.hypot(dx, dy);
+      if (d < r + tg.r && d > 0) {
+        var push = (r + tg.r - d) / d; t.x += dx * push * .5; t.y += dy * push * .5; t.vx += dx / d * 60; t.vy += dy / d * 60;
+        if (t.shield <= 0) { if (tg.t) tg.t.hurt(t.bodyDps() * dt, t === my ? me : t.id); else { queueHit(tg.id, t.bodyDps() * dt, t === my ? me : t.id); hitFx(tg.id); } }
+      }
+    });
+    t.x = clamp(t.x, r, MAP - r); t.y = clamp(t.y, r, MAP - r);
+  });
+  // remote bullets (visual): stop on shapes and on my tank
+  for (var q = rbullets.length - 1; q >= 0; q--) {
+    var b = rbullets[q]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+    var gone = b.life <= 0;
+    if (!gone) for (var z = 0; z < shapes.length; z++) { var s2 = shapes[z]; if (Math.abs(s2.x - b.x) < s2.r + b.r && Math.abs(s2.y - b.y) < s2.r + b.r && Math.hypot(s2.x - b.x, s2.y - b.y) < s2.r + b.r) { gone = true; break; } }
+    if (!gone) localTanks().forEach(function (t) { if (Math.hypot(t.x - b.x, t.y - b.y) < t.rad() + b.r) gone = true; });
+    if (gone) rbullets.splice(q, 1);
+  }
+}
+function hitFx(id) { var R = remotes[id] || rbots[id]; if (R) R.flash = .12; }
+/* ---------- networking ---------- */
+var lastSend = 0, playersRef = null, humansLive = 1;
+function stateOf(t, extra) {
+  var cut = Date.now() - 400;
+  t.shots = t.shots.filter(function (s) { return s[7] >= cut; });
+  var o = { n: t.name, x: Math.round(t.x), y: Math.round(t.y), a: Math.round(t.a * 100) / 100, c: t.cls, l: t.lvl, h: Math.round(t.hp / t.maxHp() * 100) / 100, s: Math.round(t.score), t: Date.now() };
+  if (t.shield > 0) o.sh = 1; if (t.dead) o.d = 1;
+  if (t.shots.length) o.b = t.shots.map(function (s) { return s.slice(0, 7); });
+  if (t.drones.length) o.dr = t.drones.map(function (d) { return [Math.round(d.x), Math.round(d.y), Math.round(d.a * 10) / 10, Math.round(d.r)]; });
+  return o;
+}
+function sendNow() {
+  if (!db) return;
+  var o = stateOf(my); o.n = myName; o.at = firebase.database.ServerValue.TIMESTAMP; if (document.hidden) o.hid = 1; if (!started || (my.dead && $("death").style.display === "flex" && performance.now() - my.deadAt > 30000)) o.idle = 1;
+  db.ref("tankio/p/" + me).set(o).catch(function (e) { setNet("Sync error: " + (e && e.code || e)); });
+  for (var vid in pendHits) { var p = pendHits[vid]; if (p.d > 0.05) db.ref("tankio/h/" + vid).push({ f: me, k: p.k, d: Math.min(2000, Math.round(p.d * 10) / 10) }).catch(function () {}); }
+  pendHits = {};
+  if (isHost) {
+    var bo = { host: me, at: firebase.database.ServerValue.TIMESTAMP, list: {} };
+    for (var b in bots) bo.list[b] = stateOf(bots[b]);
+    db.ref("tankio/bots").set(bo).catch(function () {});
+  }
+}
+function setNet(t) { $("net").textContent = t; }
+var hitBudget = {}; // shooter -> {t, d}
+function applyHit(victim, h, vid) {
+  if (!h || typeof h.d !== "number" || !(h.d > 0)) return;
+  var k = String(h.k || h.f), src = remotes[h.f];
+  // sanity: shooter must be live and nearby; bot hits come from the current bot host
+  var sx, sy;
+  if (/^bot/.test(k)) { var B = rbots[k] || bots[k]; if (!B) return; sx = B.rx !== undefined ? B.rx : B.x; sy = B.ry !== undefined ? B.ry : B.y; }
+  else { if (!src || !src.alive) return; sx = src.rx; sy = src.ry; }
+  if (Math.hypot(sx - victim.x, sy - victim.y) > 2600) return;
+  var now = performance.now(), hb = hitBudget[k] || (hitBudget[k] = { t: now, d: 0 });
+  if (now - hb.t > 1000) { hb.t = now; hb.d = 0; }
+  var d = Math.min(h.d, 900 - hb.d); if (d <= 0) return; hb.d += d;
+  victim.hurt(d, k);
+}
+function startNet() {
+  db = firebase.database();
+  db.ref(".info/serverTimeOffset").on("value", function (s) { srvOff = Number(s.val()) || 0; });
+  db.ref(".info/connected").on("value", function (s) { if (s.val()) { db.ref("tankio/p/" + me).onDisconnect().remove(); setNet("Online"); } else setNet("Reconnecting…"); });
+  db.ref("tankio/s").on("value", function (s) { shapeRec = s.val() || {}; for (var k in shapeLocal) { var L = shapeLocal[k]; if (L.pend && shapeGen(+k, snow()) !== L.g) { /* resolved */ } } });
+  db.ref("tankio/s").on("child_removed", function () {});
+  playersRef = db.ref("tankio/p");
+  playersRef.on("child_added", onP); playersRef.on("child_changed", onP);
+  playersRef.on("child_removed", function (s) { delete remotes[s.key]; });
+  db.ref("tankio/bots").on("value", function (s) {
+    var v = s.val(); botHostUid = v && v.host || null; botsAt = v && v.at || 0;
+    if (!v || v.host === me) return;
+    var list = v.list || {};
+    for (var id in list) if (/^bot\d$/.test(id)) remoteAdd(id, list[id], true);
+    for (var id2 in rbots) if (!list[id2]) delete rbots[id2];
+  });
+  db.ref("tankio/h/" + me).on("child_added", function (s) { applyHit(my, s.val(), me); s.ref.remove().catch(function () {}); });
+  for (var i = 0; i < 4; i++) (function (id) {
+    db.ref("tankio/h/" + id).on("child_added", function (s) { if (isHost && bots[id]) applyHit(bots[id], s.val(), id); if (isHost || !rbots[id] || snow() - botsAt > 4000) s.ref.remove().catch(function () {}); });
+  })("bot" + i);
+  db.ref("tankio/k/" + me).on("child_added", function (s) { var v = s.val(); if (v && typeof v.xp === "number" && remotes[v.f]) { my.addScore(Math.min(30000, v.xp)); toast("You destroyed " + String(v.n || "a tank").slice(0, 24)); } s.ref.remove().catch(function () {}); });
+  setInterval(netTick, SEND_MS);
+}
+var botsAt = 0;
+function onP(s) { if (s.key === me) return; var v = s.val(); if (!v || typeof v.x !== "number") return; remoteAdd(s.key, v, false); }
+function netTick() {
+  var now = performance.now(), sn = snow(), humans = 1, live = started && !document.hidden ? [me] : [];
+  for (var u in remotes) {
+    var R = remotes[u], age = sn - (R.at || 0);
+    R.alive = age < STALE && R.snaps.length && (now - R.off - R.snaps[R.snaps.length - 1].t) < 4000;
+    if (age > STALE) { if (age > STALE + 2000) db.ref("tankio/p/" + u).remove().catch(function () {}); delete remotes[u]; continue; }
+    if (R.alive) { humans++; if (!R.hidden && !R.idle) live.push(u); }
+  }
+  humansLive = humans;
+  // bot host = lowest live, visible uid
+  live.sort(); var host = live[0];
+  var wasHost = isHost; isHost = host === me && started;
+  if (isHost) { syncBots(humans); if (!wasHost) rbots = {}; }
+  else if (wasHost) bots = {};
+  if (!isHost && botHostUid && botHostUid !== me && sn - botsAt > 5000 && live.indexOf(botHostUid) < 0) rbots = {};
+  setNet("Online · " + humans + " player" + (humans === 1 ? "" : "s") + (Object.keys(isHost ? bots : rbots).length ? " + bots" : ""));
+  sendNow();
+}
+document.addEventListener("visibilitychange", function () { if (db) sendNow(); });
+/* ---------- drawing ---------- */
+function shade(hex, f) { var n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255; r = Math.round(r * f); g = Math.round(g * f); b = Math.round(b * f); return "rgb(" + Math.min(255, r) + "," + Math.min(255, g) + "," + Math.min(255, b) + ")"; }
+function poly(g, n, r, a) { g.beginPath(); for (var k = 0; k < n; k++) { var t = a + k * 6.2832 / n; g.lineTo(Math.cos(t) * r, Math.sin(t) * r); } g.closePath(); }
+function drawTank(g, x, y, r, a, cls, fill, stroke, recoil, flash, alpha) {
+  var C = CLASSES[cls] || CLASSES.tank;
+  g.save(); g.translate(x, y); g.globalAlpha = alpha;
+  g.lineWidth = Math.max(2, r * .14); g.lineJoin = "round";
+  C.b.forEach(function (b, i) {
+    g.save(); g.rotate(a + b.a);
+    var L = r * b.l - (recoil[i] || 0), w = r * b.w, y0 = b.y * r;
+    g.fillStyle = flash > 0 ? "#ffffff" : COL.barrel; g.strokeStyle = COL.barrelO;
+    g.beginPath();
+    if (b.t) { var w2 = r * b.w * b.t; g.moveTo(r * .2, y0 - w / 2); g.lineTo(L, y0 - w2 / 2); g.lineTo(L, y0 + w2 / 2); g.lineTo(r * .2, y0 + w / 2); }
+    else g.rect(0, y0 - w / 2, L, w);
+    g.closePath(); g.fill(); g.stroke(); g.restore();
+  });
+  g.beginPath(); g.arc(0, 0, r, 0, 6.2832); g.fillStyle = flash > 0 ? "#ffffff" : fill; g.strokeStyle = stroke; g.fill(); g.stroke();
+  if (flash > 0) { g.globalAlpha = alpha * .55; g.fillStyle = fill; g.fill(); }
+  g.restore();
+}
+function drawDrone(g, x, y, r, a, fill, stroke) {
+  g.save(); g.translate(x, y); g.rotate(a); g.lineWidth = Math.max(2, r * .2); g.lineJoin = "round";
+  poly(g, 3, r, 0); g.fillStyle = fill; g.strokeStyle = stroke; g.fill(); g.stroke(); g.restore();
+}
+function hpBar(g, x, y, r, f) {
+  if (f >= .999) return;
+  var w = r * 2, h = 6; g.fillStyle = "#1a1d21"; g.beginPath(); g.roundRect ? g.roundRect(x - w / 2 - 1, y - 1, w + 2, h + 2, 4) : g.rect(x - w / 2 - 1, y - 1, w + 2, h + 2); g.fill();
+  g.fillStyle = "#86c280"; g.beginPath(); g.roundRect ? g.roundRect(x - w / 2, y, w * clamp(f, 0, 1), h, 3) : g.rect(x - w / 2, y, w * clamp(f, 0, 1), h); g.fill();
+}
+function tag(g, x, y, txt, size) { g.font = "700 " + size + "px Arial"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,.85)"; g.strokeText(txt, x, y); g.fillStyle = "#fff"; g.fillText(txt, x, y); }
+var fpsA = [], lastT = performance.now(), lbTimer = 0;
+function frame(now) {
+  var dt = Math.min(.05, (now - lastT) / 1000); lastT = now;
+  fpsA.push(dt); if (fpsA.length > 120) fpsA.shift();
+  updateShapes();
+  // my input
+  var z = cam.z;
+  var wx = cam.x + (mouse.x - W / 2) / z, wy = cam.y + (mouse.y - H / 2) / z;
+  if (started && !my.dead) {
+    var inp = { mx: (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), my: (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0),
+      a: Math.atan2(wy - my.y, wx - my.x), fire: mouse.down || keys[" "] || autoFire, wx: wx, wy: wy };
+    my.step(dt, inp);
+  } else my.step(dt, { mx: 0, my: 0, a: my.a, fire: false });
+  if (isHost) for (var b in bots) { var t = bots[b]; t.step(dt, t.dead ? { mx: 0, my: 0, a: t.a } : botThink(t, dt)); }
+  physics(dt);
+  for (var u in remotes) remoteView(remotes[u], now);
+  for (var q in rbots) remoteView(rbots[q], now);
+  // camera
+  var tz = clamp(Math.min(W / 1400, H / 820) / (started ? my.view() : 1), .35, 2);
+  cam.z += (tz - cam.z) * Math.min(1, dt * 3);
+  if (started) { cam.x += (my.x - cam.x) * Math.min(1, dt * 10); cam.y += (my.y - cam.y) * Math.min(1, dt * 10); }
+  else { cam.x = MAP / 2 + Math.cos(now / 9000) * 600; cam.y = MAP / 2 + Math.sin(now / 9000) * 600; }
+  draw(now, dt);
+  lbTimer -= dt; if (lbTimer <= 0) { lbTimer = .25; updateLb(); hudRender(); }
+  requestAnimationFrame(frame);
+}
+function updateLb() {
+  var L = [];
+  if (started) L.push({ n: myName, s: my.score, me: 1 });
+  for (var u in remotes) { var R = remotes[u]; if (R.alive && !R.dead) L.push({ n: R.name, s: R.score }); }
+  if (isHost) for (var b in bots) { if (!bots[b].dead) L.push({ n: bots[b].name, s: bots[b].score }); }
+  else for (var q in rbots) { if (!rbots[q].dead) L.push({ n: rbots[q].name, s: rbots[q].score }); }
+  L.sort(function (a, b) { return b.s - a.s; }); lbTop = L.length ? L[0].s : 1; lbRender(L);
+}
+function draw(now, dt) {
+  var g = ctx, z = cam.z * DPR;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = COL.out; g.fillRect(0, 0, cv.width, cv.height);
+  g.setTransform(z, 0, 0, z, cv.width / 2 - cam.x * z, cv.height / 2 - cam.y * z);
+  var vx0 = cam.x - W / 2 / cam.z, vy0 = cam.y - H / 2 / cam.z, vx1 = cam.x + W / 2 / cam.z, vy1 = cam.y + H / 2 / cam.z;
+  g.fillStyle = COL.bg; g.fillRect(0, 0, MAP, MAP);
+  // grid
+  g.strokeStyle = COL.grid; g.lineWidth = 1.2; g.beginPath();
+  var gs = 26, gx0 = Math.max(0, Math.floor(vx0 / gs) * gs), gy0 = Math.max(0, Math.floor(vy0 / gs) * gs);
+  for (var x = gx0; x <= Math.min(MAP, vx1); x += gs) { g.moveTo(x, Math.max(0, vy0)); g.lineTo(x, Math.min(MAP, vy1)); }
+  for (var y = gy0; y <= Math.min(MAP, vy1); y += gs) { g.moveTo(Math.max(0, vx0), y); g.lineTo(Math.min(MAP, vx1), y); }
+  g.stroke();
+  g.strokeStyle = "rgba(255,144,0,.35)"; g.lineWidth = 4; g.strokeRect(0, 0, MAP, MAP);
+  var inView = function (x, y, r) { return x + r > vx0 && x - r < vx1 && y + r > vy0 && y - r < vy1; };
+  // shapes
+  g.lineJoin = "round";
+  for (var i = 0; i < shapes.length; i++) {
+    var s = shapes[i]; if (!inView(s.x, s.y, s.r + 10)) continue;
+    var S = SHP[s.t]; g.save(); g.translate(s.x, s.y); g.rotate(s.a); poly(g, S.n, s.r, 0);
+    var fl = s.L.flash > 0; if (fl) s.L.flash -= dt;
+    g.fillStyle = fl ? "#ffffff" : S.c; g.strokeStyle = S.o; g.lineWidth = s.t === 3 ? 6 : 3.2; g.fill(); g.stroke(); g.restore();
+    if (s.L.hp < SHP[s.t].hp) hpBar(g, s.x, s.y + s.r + 8, Math.max(18, s.r * .9), s.L.hp / SHP[s.t].hp);
+  }
+  for (var f = shapeFx.length - 1; f >= 0; f--) {
+    var e = shapeFx[f]; e.life -= dt * 4; if (e.life <= 0) { shapeFx.splice(f, 1); continue; }
+    var S2 = SHP[e.t]; g.save(); g.globalAlpha = e.life; g.translate(e.x, e.y); g.rotate(e.a); poly(g, S2.n, e.r * (1 + (1 - e.life) * .6), 0); g.fillStyle = S2.c; g.strokeStyle = S2.o; g.lineWidth = 3; g.fill(); g.stroke(); g.restore();
+  }
+  // particles
+  for (var p = parts.length - 1; p >= 0; p--) {
+    var P = parts[p]; P.life -= dt; if (P.life <= 0) { parts.splice(p, 1); continue; }
+    P.x += P.vx * dt; P.y += P.vy * dt; P.vx *= .94; P.vy *= .94;
+    g.globalAlpha = Math.min(1, P.life * 2); g.fillStyle = P.c; g.beginPath(); g.arc(P.x, P.y, P.r, 0, 6.2832); g.fill();
+  }
+  g.globalAlpha = 1;
+  // bullets
+  var drawB = function (b, c, o) { if (!inView(b.x, b.y, b.r)) return; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.2832); g.fillStyle = c; g.strokeStyle = o; g.lineWidth = Math.max(2, b.r * .25); g.globalAlpha = b.life < .2 ? b.life * 5 : 1; g.fill(); g.stroke(); };
+  bullets.forEach(function (b) { if (b.own === my) drawB(b, COL.me, COL.meO); else drawB(b, COL.foe, COL.foeO); });
+  rbullets.forEach(function (b) { drawB(b, COL.foe, COL.foeO); });
+  g.globalAlpha = 1;
+  // remote tanks
+  var drawRemote = function (R) {
+    if (!(R.alive || R.bot) || !R.snaps.length) return;
+    if (R.flash > 0) R.flash -= dt;
+    for (var k = 0; k < R.recoil.length; k++) R.recoil[k] = Math.max(0, (R.recoil[k] || 0) - dt * 30);
+    var r = R.lvlR || 24;
+    if (R.dead) { if (R.fade > 0) { R.fade -= dt * 2.5; drawTank(g, R.rx, R.ry, r * (1 + (1 - R.fade) * .4), R.ra, R.cls, COL.foe, COL.foeO, [], 0, Math.max(0, R.fade)); } return; }
+    if (!inView(R.rx, R.ry, r * 3)) return;
+    (R.dronesNet || []).forEach(function (d) { if (Array.isArray(d)) drawDrone(g, d[0], d[1], d[3] || 10, d[2], COL.foe, COL.foeO); });
+    drawTank(g, R.rx, R.ry, r, R.ra, R.cls, COL.foe, COL.foeO, R.recoil, R.flash, R.sh ? .55 + .25 * Math.sin(now / 80) : 1);
+    hpBar(g, R.rx, R.ry + r + 10, r, R.hp);
+    tag(g, R.rx, R.ry - r - 12, R.name, 16);
+  };
+  for (var u in remotes) drawRemote(remotes[u]);
+  if (!isHost) for (var q in rbots) drawRemote(rbots[q]);
+  // local tanks
+  var drawLocal = function (t, own) {
+    var r = t.rad(), fill = own ? COL.me : COL.foe, str = own ? COL.meO : COL.foeO;
+    if (t.dead) { if (t.fade > 0) drawTank(g, t.x, t.y, r * (1 + (1 - t.fade) * .4), t.a, t.cls, fill, str, [], 0, Math.max(0, t.fade)); return; }
+    t.drones.forEach(function (d) { drawDrone(g, d.x, d.y, d.r, d.a, fill, str); });
+    drawTank(g, t.x, t.y, r, t.a, t.cls, fill, str, t.recoil, t.flash, t.shield > 0 ? .55 + .25 * Math.sin(now / 80) : 1);
+    hpBar(g, t.x, t.y + r + 10, r, t.hp / t.maxHp());
+    if (!own) tag(g, t.x, t.y - r - 12, t.name, 16);
+  };
+  if (isHost) for (var b2 in bots) drawLocal(bots[b2], false);
+  if (started) drawLocal(my, true);
+  // minimap
+  if (Math.floor(now / 100) !== drawMini.t) { drawMini.t = Math.floor(now / 100); drawMini(); }
+}
+function drawMini() {
+  var g = mctx, k = 150 / MAP; g.clearRect(0, 0, 150, 150); g.fillStyle = "rgba(21,24,28,.85)"; g.fillRect(0, 0, 150, 150);
+  g.fillStyle = "rgba(118,141,252,.5)"; g.beginPath(); g.arc(75, 75, 6, 0, 6.28); g.fill();
+  var dot = function (x, y, c, r) { g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r, 0, 6.28); g.fill(); };
+  for (var u in remotes) if (remotes[u].alive && !remotes[u].dead) dot(remotes[u].rx, remotes[u].ry, COL.foe, 2.5);
+  var B = isHost ? bots : rbots; for (var b in B) { var t = B[b]; if (!t.dead) dot(t.rx !== undefined ? t.rx : t.x, t.ry !== undefined ? t.ry : t.y, "#b86b6e", 2); }
+  if (started && !my.dead) { g.save(); g.translate(my.x * k, my.y * k); g.rotate(my.a); g.fillStyle = "#fff"; g.beginPath(); g.moveTo(5, 0); g.lineTo(-4, 3.5); g.lineTo(-4, -3.5); g.closePath(); g.fill(); g.restore(); }
+  g.strokeStyle = "rgba(255,255,255,.35)"; g.lineWidth = 1; g.strokeRect(cam.x * k - W / 2 / cam.z * k, cam.y * k - H / 2 / cam.z * k, W / cam.z * k, H / cam.z * k);
+}
+/* ---------- start / respawn ---------- */
+function spawn() {
+  my.reset(); my.name = myName; awardedLife = false;
+  // pick a spot away from others
+  for (var tries = 0; tries < 20; tries++) {
+    var ok = true; for (var u in remotes) if (Math.hypot(remotes[u].rx - my.x, remotes[u].ry - my.y) < 700) ok = false;
+    for (var b in bots) if (Math.hypot(bots[b].x - my.x, bots[b].y - my.y) < 700) ok = false;
+    if (ok) break; my.x = 300 + Math.random() * (MAP - 600); my.y = 300 + Math.random() * (MAP - 600);
+  }
+  cam.x = my.x; cam.y = my.y;
+  started = true; $("start").style.display = "none"; $("death").style.display = "none"; shownClasses = "x"; renderStats(); sendNow();
+}
+$("play").addEventListener("click", spawn);
+$("respawn").addEventListener("click", spawn);
+window.__tankio = { my: my, remotes: remotes, bots: bots, rbots: rbots, spawn: spawn, fps: function () { var s = 0; fpsA.forEach(function (d) { s += d; }); return fpsA.length / s; }, state: function () { return { isHost: isHost, humans: humansLive, nb: Object.keys(bots).length, nrb: Object.keys(rbots).length, bullets: bullets.length, rb: rbullets.length }; } };
+$("start").style.display = "flex"; renderStats();
+requestAnimationFrame(frame);
+GrokAuth.whenReady().then(function () {
+  myName = String((GrokAuth.currentUser && GrokAuth.currentUser()) || "Player").slice(0, 24);
+  var uid = GrokAuth.currentUid && GrokAuth.currentUid();
+  ONLINE = !!(GrokAuth.usesOnlineAccounts && GrokAuth.usesOnlineAccounts() && uid && window.firebase && firebase.database);
+  if (ONLINE) { me = uid; my.id = me; startNet(); }
+  else { setNet("Offline · bots only"); isHost = true; syncBots(1); setInterval(function () { isHost = true; syncBots(1); }, 1000); }
+});
+})();
+</script>
+</body>
+</html>
