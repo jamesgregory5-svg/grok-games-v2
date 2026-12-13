@@ -79,26 +79,26 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     var p = pass || { xp: 0, top: 0, n: 0, best: 0, days: 0, dayXp: 0, season: GrokAuth.etSeason() };
     var season = GrokAuth.etSeason();
     var xp = p.season === season ? p.xp : 0;
-    var tier = Math.min(20, Math.floor(xp / S.TIER_XP));
-    var into = tier >= 20 ? S.TIER_XP : xp - tier * S.TIER_XP;
+    var tier = Math.min(60, Math.floor(xp / S.TIER_XP));
+    var into = tier >= 60 ? S.TIER_XP : xp - tier * S.TIER_XP;
     var parts = season.split("-"), y = +parts[0], m = +parts[1];
     var last = new Date(Date.UTC(y, m, 0)).getUTCDate();
     var todayD = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", day: "numeric" }).format(new Date());
     var daysLeft = Math.max(0, last - todayD);
     var prof = S.cachedProfile(S.me()) || {};
     var have = S.unlocked(p.top || 0);
-    var h = '<div class="hero"><div class="k">Season · ' + esc(MONTHS[m - 1] + " " + y) + '</div><div class="t">Tier ' + tier + ' <span style="font-size:16px;opacity:.75">of 20</span></div>' +
-      '<div class="s">' + xp.toLocaleString() + ' XP this season · ' + (tier >= 20 ? "Pass complete!" : (S.TIER_XP - into) + " XP to tier " + (tier + 1)) + '</div>' +
+    var h = '<div class="hero"><div class="k">Season · ' + esc(MONTHS[m - 1] + " " + y) + '</div><div class="t">Tier ' + tier + ' <span style="font-size:16px;opacity:.75">of 60</span></div>' +
+      '<div class="s">' + xp.toLocaleString() + ' XP this season · ' + (tier >= 60 ? "Pass complete!" : (S.TIER_XP - into) + " XP to tier " + (tier + 1)) + '</div>' +
       '<div class="xpbar"><i style="width:' + Math.round(100 * into / S.TIER_XP) + '%"></i></div>' +
       '<div class="s">Season ends ' + esc(MONTHS[m - 1]) + ' ' + last + ' (' + daysLeft + ' day' + (daysLeft === 1 ? "" : "s") + ' left). Free for everyone. Rewards are cosmetic and stay yours.</div></div>';
     h += '<div class="stats"><div class="stat"><b>' + (p.n || 0) + '</b><span>Day login streak</span></div><div class="stat"><b>' + (p.best || 0) +
-      '</b><span>Best streak</span></div><div class="stat"><b>' + (p.season === season ? (p.dayXp || 0) : 0) + ' / 400</b><span>XP today</span></div></div>';
+      '</b><span>Best streak</span></div><div class="stat"><b>' + (p.season === season ? (p.dayXp || 0) : 0) + '</b><span>XP today · no daily limit</span></div></div>';
     h += '<h2>How to earn XP</h2><div class="earn">' +
       '<div><span>Log in each day</span><b>+100</b></div>' +
       '<div><span>Play a game for 2 minutes (each game, once a day)</span><b>+25</b></div>' +
       '<div><span>Win an online City Sim duel</span><b>+50</b></div>' +
       '<div><span>Finish an online Tour Sim round</span><b>+50</b></div>' +
-      '<div><span>Daily limit</span><b>400 XP</b></div></div>';
+      '<div><span>Daily limit</span><b>None</b></div></div>';
     h += '<h2>Rewards</h2><div class="track">' + S.REWARDS.map(function (r) {
       var need = r.tier * S.TIER_XP, got = (p.top || 0) >= need;
       return '<div class="tier' + (got ? " got" : "") + (r.tier === tier + 1 ? " next" : "") + '"><span class="n">TIER ' + r.tier + '</span><span class="r">' + rewardHtml(r) + '</span>' +

@@ -1,0 +1,682 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Owner account created for James. Admin is this UID only — never a username.
+    function adminUid() {
+      return "Mv5DlgpDkKdNcAo2ET19icf67ho1";
+    }
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return signedIn() && request.auth.uid == adminUid();
+    }
+
+    function noPasswordFields(data) {
+      return !data.keys().hasAny([
+        "password", "pass", "passwd", "sitePassword", "sitePass",
+        "hash", "passwordHash", "newPassword", "confirmPassword"
+      ]);
+    }
+
+    function userDocKeys() {
+      return request.resource.data.keys().hasOnly([
+        "username", "usernameLower", "createdAt", "lastSeen", "lastPath", "deviceId", "blocked",
+        "firstName", "lastInitial", "birthday", "displayName"
+      ]);
+    }
+
+    function validProfile(data) {
+      return data.firstName is string
+        && data.firstName.size() > 0 && data.firstName.size() <= 24
+        && data.lastInitial is string
+        && data.lastInitial.matches('^[A-Z]$')
+        && data.birthday is string
+        && data.birthday.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.displayName is string
+        && data.displayName.size() > 0 && data.displayName.size() <= 32;
+    }
+
+    // Once set, name and birthday cannot be changed. They may be added
+    // when an older account finishes the new sign-up form.
+    function profileLockedOrNew() {
+      return (!("firstName" in resource.data) || request.resource.data.firstName == resource.data.firstName)
+        && (!("lastInitial" in resource.data) || request.resource.data.lastInitial == resource.data.lastInitial)
+        && (!("birthday" in resource.data) || request.resource.data.birthday == resource.data.birthday)
+        && (!("displayName" in resource.data) || request.resource.data.displayName == resource.data.displayName);
+    }
+
+    match /users/{uid} {
+      // The user document includes birthday. Only the owner and the admin
+      // UID can read it (or any other field on this document).
+      allow read: if isSelf(uid) || isAdmin();
+
+      allow create: if isSelf(uid)
+        && noPasswordFields(request.resource.data)
+        && userDocKeys()
+        && request.resource.data.username is string
+        && request.resource.data.usernameLower is string
+        && request.resource.data.usernameLower == request.resource.data.usernameLower.lower()
+        && request.resource.data.deviceId is string
+        && validProfile(request.resource.data)
+        && !("blocked" in request.resource.data)
+        && (request.resource.data.usernameLower != "james" || request.auth.uid == adminUid());
+
+      allow update: if isSelf(uid)
+        && !isAdmin()
+        && noPasswordFields(request.resource.data)
+        && userDocKeys()
+        && request.resource.data.username == resource.data.username
+        && request.resource.data.usernameLower == resource.data.usernameLower
+        && request.resource.data.createdAt == resource.data.createdAt
+        && profileLockedOrNew()
+        && (!("firstName" in request.resource.data) || validProfile(request.resource.data))
+        && !("blocked" in request.resource.data.diff(resource.data).affectedKeys())
+        // signing in on a new device takes the account over (the owner may set a new deviceId)
+        && (!("deviceId" in request.resource.data) || request.resource.data.deviceId is string);
+
+      // Admin may only change the blocked flag. Non-admins cannot set blocked.
+      allow update: if isAdmin()
+        && noPasswordFields(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["blocked"])
+        && request.resource.data.blocked is bool;
+
+      // The owner account can update its own lastSeen / lastPath (no device lock).
+      allow update: if isAdmin() && isSelf(uid)
+        && noPasswordFields(request.resource.data)
+        && userDocKeys()
+        && request.resource.data.username == resource.data.username
+        && request.resource.data.usernameLower == resource.data.usernameLower
+        && request.resource.data.createdAt == resource.data.createdAt
+        && profileLockedOrNew()
+        && (!("firstName" in request.resource.data) || validProfile(request.resource.data))
+        && !("blocked" in request.resource.data.diff(resource.data).affectedKeys());
+
+      allow delete: if false;
+
+      match /activity/{item} {
+        allow read: if isSelf(uid) || isAdmin();
+        allow create: if isSelf(uid)
+          && noPasswordFields(request.resource.data)
+          && request.resource.data.keys().hasOnly([
+            "type", "at", "game", "title", "query", "url", "path"
+          ])
+          && request.resource.data.type in ["game", "search", "paste", "page"]
+          && request.resource.data.at is int;
+        allow update, delete: if false;
+      }
+    }
+
+    match /usernames/{name} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["uid"])
+        && request.resource.data.uid == request.auth.uid
+        && name == name.lower()
+        && (name != "james" || request.auth.uid == adminUid());
+      allow update, delete: if false;
+    }
+
+    match /admins/{uid} {
+      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow write: if false;
+    }
+
+    // Tour Sim online multiplayer rooms. The join code is the document ID.
+    // Get (not list) so you can open a room only if you already know the code.
+    match /mpRooms/{code} {
+      function validCode() {
+        return code.matches("^[ABCDEFGHJKLMNPQRSTUVWXYZ23456789]{5}$");
+      }
+      function roomKeys() {
+        return [
+          "v", "code", "hostUid", "hostName", "cid", "tee", "holes", "start", "n",
+          "diff", "tod", "status", "createdAt", "startedAt", "expiresAt",
+          "updatedAt", "maxPlayers", "playerCount", "players"
+        ];
+      }
+      function validStatus(st) {
+        return st in ["lobby", "playing", "done", "closed"];
+      }
+      function playerShape(p, uid) {
+        return p is map
+          && p.keys().hasOnly(["uid", "name", "host", "joinedAt"])
+          && p.uid == uid
+          && p.name is string
+          && p.name.size() >= 1
+          && p.name.size() <= 20
+          && p.host is bool
+          && p.joinedAt is int;
+      }
+      function isPlayer() {
+        return signedIn() && request.auth.uid in resource.data.players;
+      }
+      function notExpired() {
+        return resource.data.expiresAt is int
+          && request.time.toMillis() < resource.data.expiresAt;
+      }
+      function incomingNotExpired() {
+        return request.resource.data.expiresAt is int
+          && request.time.toMillis() < request.resource.data.expiresAt;
+      }
+
+      // resource == null lets a host's create-transaction and a typo join
+      // see that the code is unused (signed-in users can probe a 5-char code).
+      allow get: if signedIn() && validCode() && (
+        resource == null
+        || isAdmin()
+        || (resource.data.status == "lobby" && notExpired())
+        || isPlayer()
+        // Spectators (who know the code, e.g. from a friend's Watch button).
+        || resource.data.status in ["playing", "done"]
+      );
+      allow list: if false;
+
+      allow create: if signedIn()
+        && validCode()
+        && noPasswordFields(request.resource.data)
+        && request.resource.data.keys().hasOnly(roomKeys())
+        && request.resource.data.v == 1
+        && request.resource.data.code == code
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.hostName is string
+        && request.resource.data.hostName.size() >= 1
+        && request.resource.data.hostName.size() <= 20
+        && request.resource.data.cid is string
+        && request.resource.data.tee is int
+        && request.resource.data.holes in [9, 18]
+        && request.resource.data.start is int
+        && request.resource.data.n is int
+        && request.resource.data.n <= 18
+        && request.resource.data.diff is int
+        && request.resource.data.tod is string
+        && request.resource.data.status == "lobby"
+        && request.resource.data.createdAt is int
+        && request.resource.data.startedAt == null
+        && request.resource.data.expiresAt is int
+        && request.resource.data.updatedAt is int
+        && request.resource.data.maxPlayers == 8
+        && request.resource.data.playerCount == 1
+        && request.resource.data.players is map
+        && request.resource.data.players.keys().hasOnly([request.auth.uid])
+        && playerShape(request.resource.data.players[request.auth.uid], request.auth.uid)
+        && request.resource.data.players[request.auth.uid].host == true
+        && incomingNotExpired();
+
+      // Join a lobby: add only yourself and bump playerCount (cap 8).
+      allow update: if signedIn()
+        && validCode()
+        && notExpired()
+        && incomingNotExpired()
+        && noPasswordFields(request.resource.data)
+        && request.resource.data.keys().hasOnly(roomKeys())
+        && resource.data.status == "lobby"
+        && request.resource.data.status == "lobby"
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["players", "playerCount", "updatedAt"])
+        && request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.code == resource.data.code
+        && request.resource.data.maxPlayers == 8
+        && request.resource.data.playerCount == resource.data.playerCount + 1
+        && request.resource.data.playerCount <= resource.data.maxPlayers
+        && request.resource.data.players.keys().hasAll(resource.data.players.keys())
+        && request.resource.data.players.keys().size() == request.resource.data.playerCount
+        && request.resource.data.players.diff(resource.data.players).affectedKeys().hasOnly([request.auth.uid])
+        && request.auth.uid in request.resource.data.players
+        && !(request.auth.uid in resource.data.players)
+        && playerShape(request.resource.data.players[request.auth.uid], request.auth.uid)
+        && request.resource.data.players[request.auth.uid].host == false;
+
+      // Host starts the round, closes a lobby, or marks the room done / extends expiry.
+      allow update: if signedIn()
+        && validCode()
+        && request.auth.uid == resource.data.hostUid
+        && noPasswordFields(request.resource.data)
+        && request.resource.data.keys().hasOnly(roomKeys())
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(["status", "startedAt", "updatedAt", "expiresAt"])
+        && request.resource.data.hostUid == resource.data.hostUid
+        && request.resource.data.players == resource.data.players
+        && request.resource.data.playerCount == resource.data.playerCount
+        && validStatus(request.resource.data.status)
+        && (
+          (resource.data.status == "lobby"
+            && request.resource.data.status in ["playing", "closed"]
+            && incomingNotExpired())
+          || (resource.data.status == "playing"
+            && request.resource.data.status in ["playing", "done", "closed"])
+          || (resource.data.status == "done"
+            && request.resource.data.status in ["done", "closed"])
+        );
+
+      // Any player may mark the room done after play, without changing the field.
+      allow update: if signedIn()
+        && validCode()
+        && isPlayer()
+        && resource.data.status == "playing"
+        && request.resource.data.status == "done"
+        && noPasswordFields(request.resource.data)
+        && request.resource.data.keys().hasOnly(roomKeys())
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(["status", "updatedAt", "expiresAt"])
+        && request.resource.data.players == resource.data.players
+        && request.resource.data.hostUid == resource.data.hostUid;
+
+      allow delete: if signedIn() && validCode() && (
+        request.auth.uid == resource.data.hostUid
+        || isAdmin()
+        || (resource.data.expiresAt is int && request.time.toMillis() >= resource.data.expiresAt)
+      );
+
+      match /scores/{uid} {
+        function scoreKeys() {
+          return [
+            "uid", "name", "i", "hole", "strokes", "total", "toPar", "sc",
+            "finished", "ballX", "ballY", "ballSurf", "putts", "pen",
+            "connected", "lastSeen", "lastKind", "lastHole", "lastAt", "updatedAt"
+          ];
+        }
+        function roomDoc() {
+          return get(/databases/$(database)/documents/mpRooms/$(code)).data;
+        }
+        function inThisRoom() {
+          return signedIn() && request.auth.uid in roomDoc().players;
+        }
+        allow read: if signedIn() && validCode() && (inThisRoom() || isAdmin()
+          || roomDoc().status in ["playing", "done"]);
+        allow create, update: if signedIn()
+          && validCode()
+          && isSelf(uid)
+          && inThisRoom()
+          && noPasswordFields(request.resource.data)
+          && request.resource.data.keys().hasOnly(scoreKeys())
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 20
+          && request.resource.data.i is int
+          && request.resource.data.hole is int
+          && request.resource.data.strokes is int
+          && request.resource.data.total is int
+          && request.resource.data.toPar is int
+          && request.resource.data.sc is list
+          && request.resource.data.finished is bool
+          && request.resource.data.connected is bool
+          && request.resource.data.lastSeen is int
+          && request.resource.data.updatedAt is int;
+        allow delete: if false;
+      }
+    }
+
+    // ---- Social: profiles, friends, blocks ----
+    function userName(uid) {
+      return get(/databases/$(database)/documents/users/$(uid)).data.username;
+    }
+    function blockedBy(blocker, uid) {
+      return exists(/databases/$(database)/documents/blocks/$(blocker)/list/$(uid));
+    }
+    function pairId(a, b) {
+      return a < b ? a + "_" + b : b + "_" + a;
+    }
+
+    // ---- Season pass + daily streak (one doc per player) ----
+    // ET day number (fixed UTC-5); clients may be one day off either way (DST).
+    function srvDay() {
+      return int((request.time.toMillis() - 18000000) / 86400000);
+    }
+    function okDay(d) {
+      return d is int && d >= srvDay() - 1 && d <= srvDay() + 1;
+    }
+    function passKeys() {
+      return ["name", "season", "day", "days", "dayXp", "xp", "top", "n", "best", "updatedAt"];
+    }
+    function passTop(uid) {
+      return exists(/databases/$(database)/documents/pass/$(uid))
+        ? get(/databases/$(database)/documents/pass/$(uid)).data.top : 0;
+    }
+    // Cosmetic rewards and the season XP they need (tier k = k * 250 XP).
+    function titleReq() {
+      return { "Rookie": 250, "Regular": 1000, "Grinder": 1750, "Sharpshooter": 2250,
+               "Duel King": 3000, "Ace": 3750, "Hustler": 4250, "Legend": 5000,
+               "Contender": 5750, "Veteran": 6500, "Hotshot": 7250, "Pro": 8000, "All-Star": 8750, "MVP": 9500, "Champion": 10250, "Master": 11000, "Elite": 11750, "Icon": 12500, "Titan": 13250, "Mythic": 14000, "Immortal": 14750, "GOAT": 15000};
+    }
+    function frameReq() {
+      return { "silver": 750, "neon": 1500, "gold": 2500, "fire": 3500, "rainbow": 4500, "legend": 5000,
+               "ice": 5500, "sunset": 6250, "toxic": 7000, "royal": 7750, "ocean": 8500, "plasma": 9250, "shadow": 10000, "candy": 10750, "solar": 11500, "aurora": 12250, "diamond": 13000, "galaxy": 13750, "champion": 14500, "goat": 15000};
+    }
+    function colorReq() {
+      return { "#22d3ee": 500, "#84cc16": 1250, "#fb7185": 2000, "#f59e0b": 2750,
+               "#34d399": 3250, "#4f46e5": 4000, "#1e293b": 4750,
+               "#ff3fb4": 5250, "#00f0ff": 6000, "#a855f7": 6750, "#fde047": 7500, "#fb923c": 8250, "#2dd4bf": 9000, "#f472b6": 9750, "#bef264": 10500, "#60a5fa": 11250, "#c084fc": 12000, "#facc15": 12750, "#4ade80": 13500, "#f87171": 14250};
+    }
+    function baseColors() {
+      return ["#111111", "#e11d48", "#f97316", "#eab308", "#16a34a", "#0d9488",
+              "#0284c7", "#2563eb", "#7c3aed", "#c026d3", "#db2777", "#78716c"];
+    }
+
+    match /pass/{uid} {
+      allow read: if signedIn();
+      allow create: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(passKeys())
+        && request.resource.data.keys().hasAll(passKeys())
+        && request.resource.data.name == userName(uid)
+        && request.resource.data.season is string
+        && request.resource.data.season.matches("^[0-9]{4}-[0-9]{2}$")
+        && okDay(request.resource.data.day)
+        && request.resource.data.days == 1
+        && request.resource.data.n == 1
+        && request.resource.data.best == 1
+        && request.resource.data.dayXp is int
+        && request.resource.data.dayXp >= 0
+        && request.resource.data.xp == request.resource.data.dayXp
+        && request.resource.data.top == request.resource.data.xp
+        && request.resource.data.updatedAt is int;
+      allow update: if isSelf(uid)
+        && request.resource.data.keys().hasOnly(passKeys())
+        && request.resource.data.keys().hasAll(passKeys())
+        && request.resource.data.name == userName(uid)
+        && request.resource.data.season is string
+        && request.resource.data.season.matches("^[0-9]{4}-[0-9]{2}$")
+        && request.resource.data.season >= resource.data.season
+        && okDay(request.resource.data.day)
+        && request.resource.data.dayXp is int
+        && request.resource.data.dayXp >= 0
+        && request.resource.data.updatedAt is int
+        && ((request.resource.data.xp > resource.data.top && request.resource.data.top == request.resource.data.xp)
+            || (request.resource.data.xp <= resource.data.top && request.resource.data.top == resource.data.top))
+        && (
+          // Same day: only XP goes up (within the daily cap).
+          (request.resource.data.day == resource.data.day
+            && request.resource.data.season == resource.data.season
+            && request.resource.data.n == resource.data.n
+            && request.resource.data.best == resource.data.best
+            && request.resource.data.days == resource.data.days
+            && request.resource.data.dayXp >= resource.data.dayXp
+            && request.resource.data.xp == resource.data.xp + (request.resource.data.dayXp - resource.data.dayXp))
+          // New day: streak continues or restarts; season XP carries over or resets.
+          || (request.resource.data.day > resource.data.day
+            && ((request.resource.data.day == resource.data.day + 1 && request.resource.data.n == resource.data.n + 1)
+                || (request.resource.data.day > resource.data.day + 1 && request.resource.data.n == 1))
+            && ((request.resource.data.n > resource.data.best && request.resource.data.best == request.resource.data.n)
+                || (request.resource.data.n <= resource.data.best && request.resource.data.best == resource.data.best))
+            && ((request.resource.data.season == resource.data.season
+                  && request.resource.data.days == resource.data.days + 1
+                  && request.resource.data.xp == resource.data.xp + request.resource.data.dayXp)
+                || (request.resource.data.season > resource.data.season
+                  && request.resource.data.days == 1
+                  && request.resource.data.xp == request.resource.data.dayXp)))
+        );
+      allow delete: if false;
+    }
+
+    // Report a player to the site owner. One report per pair per day.
+    match /reports/{rid} {
+      allow read, list: if isAdmin();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["from", "fromName", "target", "targetName", "reason", "details", "context", "at", "day", "status"])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.fromName == userName(request.auth.uid)
+        && request.resource.data.target is string
+        && request.resource.data.target != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.target))
+        && request.resource.data.targetName is string
+        && request.resource.data.targetName.size() <= 24
+        && request.resource.data.reason in ["spam", "mean", "cheating", "inappropriate", "other"]
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 300
+        && (!("context" in request.resource.data) || (request.resource.data.context is string && request.resource.data.context.size() <= 80))
+        && okDay(request.resource.data.day)
+        && rid == request.auth.uid + "_" + request.resource.data.target + "_" + string(request.resource.data.day)
+        && request.resource.data.at is int
+        && request.resource.data.status == "open";
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
+        && request.resource.data.status in ["open", "resolved", "dismissed"];
+      allow delete: if isAdmin();
+    }
+
+    // Public profile card. Name must match the account; colors from the palette.
+    match /profiles/{uid} {
+      allow read: if signedIn();
+      allow create, update: if isSelf(uid)
+        && noPasswordFields(request.resource.data)
+        && request.resource.data.keys().hasOnly(["name", "color", "bio", "title", "frame", "updatedAt"])
+        && request.resource.data.name == userName(uid)
+        && request.resource.data.color is string
+        && (request.resource.data.color in baseColors()
+            || (request.resource.data.color in colorReq() && colorReq()[request.resource.data.color] <= passTop(uid)))
+        && (!("bio" in request.resource.data) || (request.resource.data.bio is string && request.resource.data.bio.size() <= 80))
+        && (!("title" in request.resource.data) || request.resource.data.title == ""
+            || (request.resource.data.title in titleReq() && titleReq()[request.resource.data.title] <= passTop(uid)))
+        && (!("frame" in request.resource.data) || request.resource.data.frame == ""
+            || (request.resource.data.frame in frameReq() && frameReq()[request.resource.data.frame] <= passTop(uid)))
+        && request.resource.data.updatedAt is int;
+      allow delete: if false;
+    }
+
+    // Friend request: ID is "<from>_<to>". Sender creates; either side may delete.
+    match /friendReqs/{rid} {
+      allow read: if isAdmin() || (signedIn() && (resource == null
+        || resource.data.from == request.auth.uid || resource.data.to == request.auth.uid));
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["from", "to", "fromName", "toName", "at"])
+        && request.resource.data.from == request.auth.uid
+        && request.resource.data.to is string
+        && request.resource.data.to != request.auth.uid
+        && rid == request.auth.uid + "_" + request.resource.data.to
+        && request.resource.data.fromName == userName(request.auth.uid)
+        && request.resource.data.toName is string
+        && request.resource.data.toName.size() <= 24
+        && request.resource.data.at is int
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.to))
+        && !blockedBy(request.resource.data.to, request.auth.uid)
+        && !blockedBy(request.auth.uid, request.resource.data.to)
+        && !exists(/databases/$(database)/documents/friendships/$(pairId(request.auth.uid, request.resource.data.to)));
+      allow update: if false;
+      allow delete: if signedIn()
+        && (resource.data.from == request.auth.uid || resource.data.to == request.auth.uid);
+    }
+
+    // Friendship: ID is the two UIDs sorted with "_". Created only by the
+    // player who received a request from the other one. Either may remove it.
+    match /friendships/{fid} {
+      function fMembers() {
+        return fid.split("_");
+      }
+      function fOther() {
+        return fMembers()[0] == request.auth.uid ? fMembers()[1] : fMembers()[0];
+      }
+      allow read: if isAdmin() || (signedIn() && (resource == null || request.auth.uid in resource.data.members));
+      allow create: if signedIn()
+        && fMembers().size() == 2
+        && fMembers()[0] < fMembers()[1]
+        && request.auth.uid in fMembers()
+        && request.resource.data.keys().hasOnly(["members", "names", "since"])
+        && request.resource.data.members == fMembers()
+        && request.resource.data.names is map
+        && request.resource.data.names.keys().hasOnly(fMembers())
+        && request.resource.data.since is int
+        && exists(/databases/$(database)/documents/friendReqs/$(fOther() + "_" + request.auth.uid))
+        && !blockedBy(fOther(), request.auth.uid)
+        && !blockedBy(request.auth.uid, fOther());
+      allow update: if false;
+      allow delete: if signedIn() && request.auth.uid in resource.data.members;
+    }
+
+    // Your block list. Only you can see or change it (rules check it with exists()).
+    match /blocks/{uid}/list/{other} {
+      allow read: if isSelf(uid) || isAdmin();
+      allow create, update: if isSelf(uid)
+        && other != uid
+        && request.resource.data.keys().hasOnly(["name", "at"])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 24
+        && request.resource.data.at is int;
+      allow delete: if isSelf(uid);
+    }
+
+    // Messages: 1:1 conversations. The ID is the two UIDs sorted and joined
+    // with "_", so only those two accounts can write to it. The owner account
+    // (admin UID) may read and list all conversations, but never write as others.
+    match /conversations/{cid} {
+      function cidMembers() {
+        return cid.split("_");
+      }
+      function validCid() {
+        return cidMembers().size() == 2 && cidMembers()[0] < cidMembers()[1];
+      }
+      function inCid() {
+        return signedIn() && validCid() && request.auth.uid in cidMembers();
+      }
+      function notBlocked() {
+        return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get("blocked", false) != true;
+      }
+      // Group chats use IDs like "g-<random>" (no "_"), members listed in the doc.
+      function isGroup() {
+        return cid.matches("^g-[A-Za-z0-9]{12,28}$");
+      }
+      function otherUid() {
+        return cidMembers()[0] == request.auth.uid ? cidMembers()[1] : cidMembers()[0];
+      }
+      // 1:1 only: neither player has blocked the other.
+      function noBlockBetween() {
+        return !exists(/databases/$(database)/documents/blocks/$(otherUid())/list/$(request.auth.uid))
+          && !exists(/databases/$(database)/documents/blocks/$(request.auth.uid)/list/$(otherUid()));
+      }
+      function groupNames(n, members) {
+        return n is map && n.keys().hasOnly(members) && n.size() <= 12;
+      }
+      function convMember() {
+        return inCid() || (signedIn() && isGroup()
+          && request.auth.uid in get(/databases/$(database)/documents/conversations/$(cid)).data.members);
+      }
+      function validNames(n) {
+        return n is map && n.keys().hasOnly(cidMembers())
+          && (!(cidMembers()[0] in n) || (n[cidMembers()[0]] is string && n[cidMembers()[0]].size() <= 20))
+          && (!(cidMembers()[1] in n) || (n[cidMembers()[1]] is string && n[cidMembers()[1]].size() <= 20));
+      }
+
+      // The owner (admin UID) can read every conversation, read-only.
+      allow get: if inCid() || isAdmin()
+        || (signedIn() && isGroup() && resource != null && request.auth.uid in resource.data.members);
+      allow list: if isAdmin() || (signedIn() && request.auth.uid in resource.data.members);
+
+      allow create: if inCid()
+        && notBlocked()
+        && noBlockBetween()
+        && request.resource.data.keys().hasOnly(["members", "names", "createdAt"])
+        && request.resource.data.members == cidMembers()
+        && validNames(request.resource.data.names)
+        && request.resource.data.createdAt is int
+        && exists(/databases/$(database)/documents/users/$(cidMembers()[0]))
+        && exists(/databases/$(database)/documents/users/$(cidMembers()[1]));
+
+      // Members may update the preview, their own read time, and their own name.
+      allow update: if inCid()
+        && notBlocked()
+        && request.resource.data.keys().hasOnly(["members", "names", "createdAt", "lastText", "lastAt", "lastFrom", "readAt"])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["names", "lastText", "lastAt", "lastFrom", "readAt"])
+        && request.resource.data.members == resource.data.members
+        && validNames(request.resource.data.names)
+        && (!("names" in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]))
+        && (!("readAt" in request.resource.data.diff(resource.data).affectedKeys())
+            || (request.resource.data.readAt is map
+                && request.resource.data.readAt.diff(resource.data.get("readAt", {})).affectedKeys().hasOnly([request.auth.uid])
+                && request.resource.data.readAt[request.auth.uid] is int))
+        && (!("lastAt" in request.resource.data.diff(resource.data).affectedKeys())
+            || (request.resource.data.lastFrom == request.auth.uid
+                && request.resource.data.lastAt is int
+                && request.resource.data.lastText is string
+                && request.resource.data.lastText.size() <= 120))
+        && (!("lastFrom" in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.lastFrom == request.auth.uid)
+        && (!("lastText" in request.resource.data.diff(resource.data).affectedKeys())
+            || "lastAt" in request.resource.data.diff(resource.data).affectedKeys());
+
+      // ---- Group chats ----
+      allow create: if signedIn() && isGroup()
+        && notBlocked()
+        && request.resource.data.keys().hasOnly(["members", "names", "createdAt", "group", "title", "owner"])
+        && request.resource.data.group == true
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.members is list
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.members.size() >= 2
+        && request.resource.data.members.size() <= 12
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 30
+        && groupNames(request.resource.data.names, request.resource.data.members)
+        && request.resource.data.createdAt is int;
+
+      // Members: preview, own read time, own name (same shape as 1:1).
+      allow update: if signedIn() && isGroup()
+        && notBlocked()
+        && request.auth.uid in resource.data.members
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["names", "lastText", "lastAt", "lastFrom", "readAt"])
+        && groupNames(request.resource.data.names, resource.data.members)
+        && (!("names" in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([request.auth.uid]))
+        && (!("readAt" in request.resource.data.diff(resource.data).affectedKeys())
+            || (request.resource.data.readAt is map
+                && request.resource.data.readAt.diff(resource.data.get("readAt", {})).affectedKeys().hasOnly([request.auth.uid])
+                && request.resource.data.readAt[request.auth.uid] is int))
+        && (!("lastAt" in request.resource.data.diff(resource.data).affectedKeys())
+            || (request.resource.data.lastFrom == request.auth.uid
+                && request.resource.data.lastAt is int
+                && request.resource.data.lastText is string
+                && request.resource.data.lastText.size() <= 120))
+        && (!("lastFrom" in request.resource.data.diff(resource.data).affectedKeys())
+            || request.resource.data.lastFrom == request.auth.uid)
+        && (!("lastText" in request.resource.data.diff(resource.data).affectedKeys())
+            || "lastAt" in request.resource.data.diff(resource.data).affectedKeys());
+
+      // Owner: rename, add or remove members (owner stays in).
+      allow update: if signedIn() && isGroup()
+        && notBlocked()
+        && request.auth.uid == resource.data.owner
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["members", "names", "title"])
+        && request.resource.data.owner == resource.data.owner
+        && request.resource.data.members is list
+        && request.auth.uid in request.resource.data.members
+        && request.resource.data.members.size() >= 2
+        && request.resource.data.members.size() <= 12
+        && request.resource.data.title is string
+        && request.resource.data.title.size() >= 1
+        && request.resource.data.title.size() <= 30
+        && groupNames(request.resource.data.names, request.resource.data.members);
+
+      // Any non-owner member may leave (remove only themselves).
+      allow update: if signedIn() && isGroup()
+        && request.auth.uid in resource.data.members
+        && request.auth.uid != resource.data.owner
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["members", "names"])
+        && request.resource.data.members == resource.data.members.removeAll([request.auth.uid])
+        && groupNames(request.resource.data.names, request.resource.data.members);
+
+      allow delete: if false;
+
+      match /messages/{mid} {
+        allow read: if convMember() || isAdmin();
+        allow create: if convMember()
+          && notBlocked()
+          && (isGroup() || noBlockBetween())
+          && exists(/databases/$(database)/documents/conversations/$(cid))
+          && request.resource.data.keys().hasOnly(["from", "text", "at"])
+          && request.resource.data.from == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() >= 1
+          && request.resource.data.text.size() <= 1000
+          && request.resource.data.at is int
+          && request.resource.data.at > request.time.toMillis() - 300000
+          && request.resource.data.at < request.time.toMillis() + 300000;
+        allow update, delete: if false;
+      }
+    }
+  }
+}

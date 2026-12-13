@@ -1267,7 +1267,7 @@
   }
 
   // ---- Season pass XP + daily streak (Firestore pass/{uid}) ----
-  var XP_CAP = 400, LOGIN_XP = 100;
+  var LOGIN_XP = 100; // no daily XP limit
   var passQueue = Promise.resolve();
   function awardXp(gain) {
     gain = Math.max(0, Math.floor(gain || 0));
@@ -1282,17 +1282,17 @@
           var name = u.username || presenceName();
           var d = etDay(), season = etSeason(), o = snap.exists ? snap.data() : null, n;
           if (!o) {
-            var dx = Math.min(XP_CAP, LOGIN_XP + gain);
+            var dx = (LOGIN_XP + gain);
             n = { name: name, season: season, day: d, days: 1, n: 1, best: 1, dayXp: dx, xp: dx, top: dx, updatedAt: Date.now() };
           } else if (d > o.day) {
             var same = season <= o.season;
             var streak = d === o.day + 1 ? o.n + 1 : 1;
-            var dx2 = Math.min(XP_CAP, LOGIN_XP + gain);
+            var dx2 = (LOGIN_XP + gain);
             var xp = same ? o.xp + dx2 : dx2;
             n = { name: name, season: same ? o.season : season, day: d, days: same ? o.days + 1 : 1, n: streak,
                   best: Math.max(o.best, streak), dayXp: dx2, xp: xp, top: Math.max(o.top, xp), updatedAt: Date.now() };
           } else {
-            var dx3 = Math.min(XP_CAP, o.dayXp + gain);
+            var dx3 = (o.dayXp + gain);
             if (dx3 === o.dayXp && o.name === name) return o;
             var xp3 = o.xp + (dx3 - o.dayXp);
             n = { name: name, season: o.season, day: o.day, days: o.days, n: o.n, best: o.best, dayXp: dx3, xp: xp3, top: Math.max(o.top, xp3), updatedAt: Date.now() };
@@ -1471,7 +1471,7 @@
       return fbUser ? fbUser.uid : null;
     },
 
-    // Season pass XP (capped per day by the rules). Returns the pass doc.
+    // Season pass XP (no daily limit). Returns the pass doc.
     awardXp: function (n) { return awardXp(n); },
     passInfo: function () { return presenceState.pass || null; },
     onPass: function (cb) {

@@ -6,7 +6,7 @@
     "#111111", "#e11d48", "#f97316", "#eab308", "#16a34a", "#0d9488",
     "#0284c7", "#2563eb", "#7c3aed", "#c026d3", "#db2777", "#78716c"
   ];
-  // Season pass track: 20 tiers, 250 XP each. Cosmetic only.
+  // Season pass track: 60 tiers, 250 XP each. Cosmetic only.
   var TIER_XP = 250;
   var REWARDS = [
     { tier: 1, type: "title", v: "Rookie" }, { tier: 2, type: "color", v: "#22d3ee", label: "Cyan avatar" },
@@ -18,7 +18,47 @@
     { tier: 13, type: "color", v: "#34d399", label: "Mint avatar" }, { tier: 14, type: "frame", v: "fire", label: "Fire frame" },
     { tier: 15, type: "title", v: "Ace" }, { tier: 16, type: "color", v: "#4f46e5", label: "Indigo avatar" },
     { tier: 17, type: "title", v: "Hustler" }, { tier: 18, type: "frame", v: "rainbow", label: "Rainbow frame" },
-    { tier: 19, type: "color", v: "#1e293b", label: "Midnight avatar" }, { tier: 20, type: "title", v: "Legend", frame: "legend", label: "Legend title + frame" }
+    { tier: 19, type: "color", v: "#1e293b", label: "Midnight avatar" }, { tier: 20, type: "title", v: "Legend", frame: "legend", label: "Legend title + frame" },
+    { tier: 21, type: "color", v: "#ff3fb4", label: "Hot pink avatar" },
+    { tier: 22, type: "frame", v: "ice", label: "Ice frame" },
+    { tier: 23, type: "title", v: "Contender" },
+    { tier: 24, type: "color", v: "#00f0ff", label: "Electric cyan avatar" },
+    { tier: 25, type: "frame", v: "sunset", label: "Sunset frame" },
+    { tier: 26, type: "title", v: "Veteran" },
+    { tier: 27, type: "color", v: "#a855f7", label: "Violet avatar" },
+    { tier: 28, type: "frame", v: "toxic", label: "Toxic frame" },
+    { tier: 29, type: "title", v: "Hotshot" },
+    { tier: 30, type: "color", v: "#fde047", label: "Sunburst avatar" },
+    { tier: 31, type: "frame", v: "royal", label: "Royal frame" },
+    { tier: 32, type: "title", v: "Pro" },
+    { tier: 33, type: "color", v: "#fb923c", label: "Tangerine avatar" },
+    { tier: 34, type: "frame", v: "ocean", label: "Ocean frame" },
+    { tier: 35, type: "title", v: "All-Star" },
+    { tier: 36, type: "color", v: "#2dd4bf", label: "Teal avatar" },
+    { tier: 37, type: "frame", v: "plasma", label: "Plasma frame" },
+    { tier: 38, type: "title", v: "MVP" },
+    { tier: 39, type: "color", v: "#f472b6", label: "Rose avatar" },
+    { tier: 40, type: "frame", v: "shadow", label: "Shadow frame" },
+    { tier: 41, type: "title", v: "Champion" },
+    { tier: 42, type: "color", v: "#bef264", label: "Chartreuse avatar" },
+    { tier: 43, type: "frame", v: "candy", label: "Candy frame" },
+    { tier: 44, type: "title", v: "Master" },
+    { tier: 45, type: "color", v: "#60a5fa", label: "Sky avatar" },
+    { tier: 46, type: "frame", v: "solar", label: "Solar frame" },
+    { tier: 47, type: "title", v: "Elite" },
+    { tier: 48, type: "color", v: "#c084fc", label: "Orchid avatar" },
+    { tier: 49, type: "frame", v: "aurora", label: "Aurora frame" },
+    { tier: 50, type: "title", v: "Icon" },
+    { tier: 51, type: "color", v: "#facc15", label: "Gold avatar" },
+    { tier: 52, type: "frame", v: "diamond", label: "Diamond frame" },
+    { tier: 53, type: "title", v: "Titan" },
+    { tier: 54, type: "color", v: "#4ade80", label: "Emerald avatar" },
+    { tier: 55, type: "frame", v: "galaxy", label: "Galaxy frame" },
+    { tier: 56, type: "title", v: "Mythic" },
+    { tier: 57, type: "color", v: "#f87171", label: "Crimson avatar" },
+    { tier: 58, type: "frame", v: "champion", label: "Champion frame" },
+    { tier: 59, type: "title", v: "Immortal" },
+    { tier: 60, type: "title", v: "GOAT", frame: "goat", label: "GOAT title + frame" }
   ];
   var db = null, me = null, myName = "";
   var profCache = {}, profWaiters = {};
@@ -76,6 +116,20 @@
       ".gg-av[data-frame=fire]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #f97316,0 0 10px 3px rgba(249,115,22,.55);}" +
       ".gg-av[data-frame=rainbow]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #e11d48,0 0 0 6px #f59e0b,0 0 0 8px #2563eb;}" +
       ".gg-av[data-frame=legend]{box-shadow:0 0 0 2px #111,0 0 0 4px #d4a017,0 0 14px 4px rgba(212,160,23,.6);}" +
+      ".gg-av[data-frame=ice]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #a5f3fc,0 0 10px 3px rgba(165,243,252,.6);}" +
+      ".gg-av[data-frame=sunset]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fb7185,0 0 0 6px #fb923c;}" +
+      ".gg-av[data-frame=toxic]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #a3e635,0 0 10px 3px rgba(163,230,53,.6);}" +
+      ".gg-av[data-frame=royal]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #7c3aed,0 0 0 6px #d4a017;}" +
+      ".gg-av[data-frame=ocean]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #0284c7,0 0 10px 3px rgba(2,132,199,.6);}" +
+      ".gg-av[data-frame=plasma]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #e879f9,0 0 12px 4px rgba(232,121,249,.7);}" +
+      ".gg-av[data-frame=shadow]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #0f0f14,0 0 0 6px #6b7280;}" +
+      ".gg-av[data-frame=candy]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #f9a8d4,0 0 0 6px #67e8f9;}" +
+      ".gg-av[data-frame=solar]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #facc15,0 0 14px 4px rgba(250,204,21,.7);}" +
+      ".gg-av[data-frame=aurora]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #34d399,0 0 0 6px #818cf8,0 0 0 8px #f472b6;}" +
+      ".gg-av[data-frame=diamond]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #e0f2fe,0 0 0 6px #7dd3fc,0 0 12px 4px rgba(224,242,254,.7);}" +
+      ".gg-av[data-frame=galaxy]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #312e81,0 0 0 6px #c026d3,0 0 12px 4px rgba(192,38,211,.6);}" +
+      ".gg-av[data-frame=champion]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #d4a017,0 0 0 6px #fef3c7,0 0 14px 4px rgba(212,160,23,.7);}" +
+      ".gg-av[data-frame=goat]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #ff3fb4,0 0 0 6px #27e6ff,0 0 16px 5px rgba(255,63,180,.75);}" +
       ".gg-av[data-frame=neon]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #22d3ee,0 0 10px 3px rgba(34,211,238,.6);}";
     document.head.appendChild(css);
   }

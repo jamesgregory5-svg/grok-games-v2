@@ -116,6 +116,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     <div class="top">
       <a class="iconbtn" href="../../index.html" aria-label="Back to Grok Games">&larr;</a>
       <h1>Messages</h1>
+      <button class="iconbtn" id="newgroup-list-btn" type="button">New group</button>
       <button class="iconbtn primary" id="new-btn" type="button">New message</button>
     </div>
     <div class="scroll" id="list"><div class="empty">Loading…</div></div>
@@ -142,6 +143,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     </div>
     <div class="ginput" id="group-title-wrap"><input id="group-title" type="text" maxlength="30" placeholder="Group name" autocomplete="off"></div>
     <div class="chips" id="group-chips"></div>
+    <div class="fine" id="group-hint" style="padding:6px 16px;font-size:12px;opacity:.8"></div>
     <div class="search"><input id="gq" type="search" placeholder="Add people by name" autocomplete="off" spellcheck="false" maxlength="20"></div>
     <div class="scroll" id="group-people"><div class="empty">Loading…</div></div>
   </section>
@@ -516,6 +518,8 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     $("group-chips").innerHTML = ids.map(function (u) { return '<span class="chip">' + esc(gSel[u]) + '</span>'; }).join("");
     var cap = gMode === "add" ? 12 - ((cur && cur.data.members) || []).length : 11;
     $("group-create").disabled = !ids.length || ids.length > cap || (gMode === "new" && !$("group-title").value.trim());
+    var hint = $("group-hint");
+    if (hint) hint.textContent = gMode !== "new" ? "" : !$("group-title").value.trim() ? "Type a group name to enable Create." : !ids.length ? "Pick at least one person to add." : "";
   }
   var gReq = 0;
   function loadGroupPeople(term) {
@@ -664,6 +668,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   $("new-btn").addEventListener("click", openNew);
   $("new-back").addEventListener("click", function () { show("v-list"); });
   $("newgroup-btn").addEventListener("click", function () { openGroup("new"); });
+  $("newgroup-list-btn").addEventListener("click", function () { openGroup("new"); });
   $("group-back").addEventListener("click", function () { if (gMode === "add") openInfo(); else show("v-new"); });
   $("group-create").addEventListener("click", submitGroup);
   $("group-title").addEventListener("input", paintChips);
