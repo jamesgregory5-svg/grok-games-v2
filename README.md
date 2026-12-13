@@ -8,6 +8,10 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.1.4 (City Sim v3.20.7)
+
+- City Sim: fixed 2v2 and free-for-all. Other players could not join a lobby because the database rules blocked reading the room's mode (2v2 or free-for-all) before joining. 2v2 now has no friendly fire between teammates, and a failed match start no longer leaves the loading screen stuck.
+
 ## V2.1.3 (City Sim v3.20.6)
 
 - City Sim: the CPU and online opponents now spawn as the current Mixamo characters (the picked character, or a current CPU pick). They no longer stay on the old blocky stand-in model.

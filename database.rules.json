@@ -248,7 +248,8 @@
             }
           },
           "kind": {
-            ".validate": "!newData.exists() || newData.val() === 'ffa' || newData.val() === 'tvt'"
+            ".validate": "!newData.exists() || newData.val() === 'ffa' || newData.val() === 'tvt'",
+            ".read": "auth != null"
           },
           "zone": {
             ".read": "auth != null",
