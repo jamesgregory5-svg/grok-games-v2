@@ -1760,6 +1760,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#FF9000;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.2</b> Tank.io points-to-spend badge, Casino XP-to-spend display, Copilot tile</li>' +
       '<li><b style="color:#f4f6f8">2.4.1</b> Tank.io lobby, party codes, new visuals and easier controls</li>' +
       '<li><b style="color:#f4f6f8">2.4.0</b> New game: Tank.io, a multiplayer tank arena</li>' +
       '<li><b style="color:#f4f6f8">2.3.3</b> Casino is XP only, with a fake money toggle only in multiplayer poker</li>' +

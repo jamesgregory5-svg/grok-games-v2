@@ -764,7 +764,23 @@ function casinoChrome(extra) {
     + '<span>Best <strong id="bank-best">' + Casino.money(Casino.best()) + "</strong></span>"
     + "</div></header>" + (extra || "");
 }
+function paintXpSpend() {
+  let el = document.getElementById("xp-spend");
+  if (!el) {
+    el = document.createElement("div"); el.id = "xp-spend";
+    el.style.cssText = "position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:baseline;gap:10px;padding:6px 18px;border-radius:6px;background:rgba(10,12,14,.92);border:2px solid #FF9000;box-shadow:0 0 18px rgba(255,144,0,.45);font:700 15px Arial,Helvetica,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;pointer-events:none;white-space:nowrap";
+    el.innerHTML = '<span id="xp-spend-l">XP to spend:</span><b id="xp-spend-n" style="font-size:26px;color:#FF9000;line-height:1">0</b>';
+    document.body.appendChild(el);
+  }
+  const app = document.getElementById("app");
+  el.hidden = !(app && app.querySelector("header.casino-bar"));
+  const cash = !!(Casino.currency && Casino.currency() === "cash");
+  const n = cash ? Casino.cashBalance() : (Casino.get ? Casino.get() : 0);
+  document.getElementById("xp-spend-l").textContent = cash ? "Fake money to spend:" : "XP to spend:";
+  document.getElementById("xp-spend-n").textContent = cash ? Casino.money(n) : Number(n).toLocaleString() + " XP";
+}
 function refreshChrome() {
+  paintXpSpend();
   const a = document.getElementById("bank-now");
   const b = document.getElementById("bank-best");
   const xp = Casino.currency && Casino.currency() === "xp";

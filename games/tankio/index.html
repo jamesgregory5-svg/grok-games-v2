@@ -55,6 +55,11 @@
   .st button { min-width: 30px; height: 21px; border-radius: 11px; border: 0; background: #3a3f45; color: #888; font: 900 11px Arial, sans-serif; padding: 0 4px; cursor: default; }
   .st button.on { background: #FF9000; color: #0a0c0e; cursor: pointer; }
   .st button.on:hover { filter: brightness(1.15); }
+  #ptbadge { left: 10px; bottom: 300px; display: flex; align-items: center; gap: 10px; padding: 6px 16px 6px 12px; border-radius: 6px; background: rgba(10,12,14,.85); border: 2px solid #3a3f45; color: #8a9199; font: 700 13px/1.05 Arial, sans-serif; letter-spacing: .06em; text-transform: uppercase; }
+  #ptbadge b { font-size: 38px; line-height: 1; color: #8a9199; }
+  #ptbadge.has { border-color: #FF9000; color: #fff; box-shadow: 0 0 18px rgba(255,144,0,.55); animation: ptpulse 1s ease-in-out infinite; }
+  #ptbadge.has b { color: #FF9000; }
+  @keyframes ptpulse { 0%,100% { transform: scale(1); box-shadow: 0 0 12px rgba(255,144,0,.4); } 50% { transform: scale(1.07); box-shadow: 0 0 26px rgba(255,144,0,.9); } }
   .au { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: #c9ced4; cursor: pointer; }
   .au input { accent-color: #FF9000; width: 15px; height: 15px; }
   #classes { top: 88px; left: 50%; transform: translateX(-50%); padding: 12px 14px 10px; pointer-events: auto; display: none; text-align: center; background: rgba(10,12,14,.9); border: 2px solid #FF9000; box-shadow: 0 0 30px rgba(255,144,0,.35); }
@@ -133,6 +138,7 @@
 <canvas class="ui panel hud" id="mini" width="150" height="150"></canvas>
 <div class="ui hud" id="xpbar"><div class="nm" id="nm"></div><div class="bar sc"><i id="scf"></i><b id="sct">Score 0</b></div><div class="bar"><i id="lvf"></i><b id="lvt">Lvl 1 Tank</b></div></div>
 <div class="ui hud" id="afi">AUTO-FIRE ON · E</div>
+<div class="ui hud" id="ptbadge"><b id="ptn">0</b><span>points<br>to spend</span></div>
 <div class="ui panel hud" id="stats"></div>
 <div class="ui panel hud" id="classes"><h4 id="clh">Choose a class</h4><div class="grid" id="clg"></div><div id="clt"></div></div>
 <div class="ui hud" id="tips"></div>
@@ -461,6 +467,7 @@ function toast(t) { var el = $("toast"); el.textContent = t; el.style.opacity = 
 var ICON = ["\u271A", "\u2665", "\u2716", "\u27A4", "\u21F6", "\u2739", "\u27F2", "\u26A1"];
 var BUILD_T = [3, 6, 2, 5, 4, 7, 7, 5], BUILD_W = [1, 1.1, .6, .9, .9, 1.2, 1.3, 1];
 function recommended(t) { var best = -1, bs = -1; for (var k = 0; k < 8; k++) { if (t.st[k] >= 7) continue; var sc = t.st[k] < BUILD_T[k] ? (BUILD_T[k] - t.st[k]) / BUILD_T[k] * BUILD_W[k] : .01; if (sc > bs) { bs = sc; best = k; } } return best; }
+var ptsSeen = 0, ptsHoldUntil = 0, ptsShown = 0;
 function autoSpend() { var n = 0; while (my.pts() > 0 && n < 60) { var k = recommended(my); if (k < 0 || !my.upgrade(k)) break; n++; } if (n) renderStats(); }
 function renderStats() {
   var p = my.pts(), rec = p > 0 ? recommended(my) : -1;
@@ -501,8 +508,13 @@ function fmt(n) { return n >= 1e6 ? (n / 1e6).toFixed(1) + "m" : n >= 1e3 ? (n /
 var TIPS = ["WASD to move, mouse to aim", "Auto-fire is ON. Press E to toggle it", "Shoot squares, triangles and pentagons to earn XP", "Spend upgrade points with 1\u20138 or the +1 buttons (\u2605 = recommended)", "Pick a class at level 15 and again at 30", "Big pentagons in the middle are worth thousands of XP"];
 var tipsUntil = 0, tipsShown = false;
 function hudRender() {
+  var pts = started && !my.dead ? my.pts() : 0, tnow = performance.now();
+  if (pts > ptsSeen) ptsHoldUntil = tnow + 1500;
+  ptsSeen = pts;
+  if (pts > 0) ptsShown = pts; else if (tnow >= ptsHoldUntil) ptsShown = 0;
+  var pb = $("ptbadge"); $("ptn").textContent = ptsShown; pb.className = "ui hud" + (ptsShown > 0 ? " has" : ""); pb.style.display = started && !my.dead ? "flex" : "none";
   var now = performance.now();
-  if (SET.autoUp && started && !my.dead && my.pts() > 0) autoSpend();
+  if (SET.autoUp && started && !my.dead && my.pts() > 0 && tnow >= ptsHoldUntil) autoSpend();
   var sk = my.pts() + my.cls + my.st.join() + my.dead + my.lvl; if (sk !== hudRender.k) { hudRender.k = sk; renderStats(); }
   $("nm").textContent = myName;
   var lv = my.lvl, a = lvlScore(lv), b = lvlScore(lv + 1), f = lv >= MAXLVL ? 1 : (my.score - a) / (b - a);
