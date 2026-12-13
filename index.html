@@ -297,7 +297,7 @@
 
     <div class="hub hidden" id="games">
       <aside class="panel members online-panel" id="online-panel" aria-live="polite">
-        <h2>Live on the Hub <small id="online-count"></small></h2>
+        <h2><small id="online-count">0 live on the hub</small></h2>
         <div class="diamond"></div>
         <ul id="online-list"></ul>
         <a class="invite" id="invite-btn" href="games/friends/index.html">＋ Invite a Member</a>
@@ -325,7 +325,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.2.4";
+    const HUB_BUILD = "2.2.5";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -591,8 +591,8 @@
       if (list === null) { onlineListEl.innerHTML = '<li class="empty">Could not load who\'s online.</li>'; return; }
       onlineCount = list.length;
       var oc = document.getElementById("online-count");
-      if (oc) oc.textContent = "· " + onlineCount + " live on the hub";
-      var ST = { game: ["#a855f7", "in a game"], online: ["#22e06b", "live on the hub"], away: ["#eab308", "away"] };
+      if (oc) oc.textContent = onlineCount + " live on the hub";
+      var ST = { game: ["#a855f7", "in a game"], online: ["#22e06b", "online"], away: ["#eab308", "away"] };
       onlineListEl.innerHTML = list.length ? list.map(function (u) {
         var st = ST[u.st] || ST.online;
         var where = u.st === "away" ? "away" : (u.pages.length ? "on " + u.pages.join(", ") : st[1]);
