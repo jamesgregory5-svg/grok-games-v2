@@ -1736,3 +1736,41 @@
   global.GrokAuth = GrokAuth;
   startFirebase();
 })(typeof window !== "undefined" ? window : this);
+
+/* v2 -> v3 notice (v2.3.4): on every grok-games-v2 page load, hub and games; never on v3. No stored dismissal. */
+(function () {
+  try {
+    if (location.hostname.indexOf("grok-games-v2") !== 0) return;
+    if (window.top !== window.self) return;
+  } catch (e) { return; }
+  function show() {
+    if (document.getElementById("v3-pop") || !document.body) return;
+    var st = document.createElement("style");
+    st.textContent = "#v3-pop[hidden]{display:none!important}";
+    document.head.appendChild(st);
+    var pop = document.createElement("div");
+    pop.id = "v3-pop";
+    pop.setAttribute("style", "position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px");
+    pop.innerHTML =
+      '<div role="dialog" aria-modal="true" aria-labelledby="v3-pop-t" style="position:relative;width:min(440px,100%);max-height:92vh;overflow:auto;background:#0f1215;color:#f4f6f8;border:2px solid #FF9000;border-radius:4px;padding:28px 24px 20px;text-align:center;box-shadow:0 0 30px rgba(255,144,0,.35);font-family:Arial,\'Helvetica Neue\',Helvetica,sans-serif">' +
+      '<span style="position:absolute;top:-2px;left:-2px;width:18px;height:18px;border:3px solid #FF9000;border-right:0;border-bottom:0"></span>' +
+      '<span style="position:absolute;bottom:-2px;right:-2px;width:18px;height:18px;border:3px solid #FF9000;border-left:0;border-top:0"></span>' +
+      '<h2 id="v3-pop-t" style="margin:0 0 8px;font-size:28px;font-weight:700;letter-spacing:-0.02em;color:#f4f6f8">Grok Games <span style="color:#FF9000">v3</span> is here</h2>' +
+      '<p style="margin:0 0 14px;color:#c9ced4;font-size:15px">The newest version of Grok Games is live on the v3 site.</p>' +
+      '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
+      '<div style="color:#FF9000;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
+      '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.3.3</b> Casino is XP only, with a fake money toggle only in multiplayer poker</li>' +
+      '<li><b style="color:#f4f6f8">2.3.2</b> Player prop bets in Live Sports Betting</li>' +
+      '<li><b style="color:#f4f6f8">2.3.0</b> Live Sports Betting in the Casino</li>' +
+      '<li><b style="color:#f4f6f8">2.2.x</b> New black and orange hub look</li>' +
+      '</ul></div>' +
+      '<a id="v3-go" href="https://grok-games-v3.web.app/" style="display:block;background:#FF9000;color:#0a0c0e;text-decoration:none;font-size:22px;font-weight:700;padding:16px 20px;border-radius:4px;letter-spacing:.02em">Go to v3</a>' +
+      '<button id="v3-stay" type="button" style="margin-top:14px;background:none;border:0;color:#a4abb3;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer">Stay on v2</button>' +
+      '</div>';
+    document.body.appendChild(pop);
+    document.getElementById("v3-stay").addEventListener("click", function () { pop.hidden = true; });
+  }
+  if (document.body) show();
+  else document.addEventListener("DOMContentLoaded", show);
+})();
