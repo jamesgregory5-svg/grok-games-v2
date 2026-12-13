@@ -680,8 +680,9 @@ window.Casino = Casino;
 /* Currency toggle: fake money (local bankroll) or Season XP (RTDB casinoplay/<uid>/adj offset). */
 const CasinoWallet = (function () {
   const KEY = "gg-casino-currency";
-  let cur = "cash";
-  try { cur = localStorage.getItem(KEY) === "xp" ? "xp" : "cash"; } catch (e) {}
+  // v2.3.3: everything is XP except multiplayer poker, which may toggle to fake money.
+  let cur = "xp";
+  try { cur = localStorage.getItem(KEY) === "cash" ? "cash" : "xp"; } catch (e) {}
   let db = null, uid = null, adj = 0, seasonXp = 0, readyP = null, listening = false;
   const listeners = [];
   function emit() { listeners.forEach((f) => { try { f(); } catch (e) {} }); }
@@ -733,7 +734,8 @@ window.CasinoWallet = CasinoWallet;
 (function () {
   const W = CasinoWallet, cashGet = Casino.get.bind(Casino), cashSet = Casino.set.bind(Casino);
   const xpPending = { n: 0 };
-  Casino.currency = () => W.currency();
+  const inMpPoker = () => Casino.room === "holdem" && !!window.__pkOnline;
+  Casino.currency = () => (inMpPoker() && W.currency() === "cash" ? "cash" : "xp");
   Casino.cashBalance = cashGet;
   Casino.cashAdd = (n) => cashSet(cashGet() + (n || 0));
   Casino.xpBalance = () => W.xpBalance();
@@ -757,7 +759,7 @@ function casinoChrome(extra) {
     + '<a class="back" href="#lobby" id="to-lobby">Casino lobby</a>'
     + '<div class="word">GROK CASINO</div>'
     + '<div class="stats">'
-    + '<span class="cur-toggle" id="cur-toggle" role="group" aria-label="Currency"><button type="button" data-cur="cash">Fake money</button><button type="button" data-cur="xp">XP</button></span>'
+    + (Casino.room === "holdem" && window.__pkOnline ? '<span class="cur-toggle" id="cur-toggle" role="group" aria-label="Currency"><button type="button" data-cur="cash">Fake money</button><button type="button" data-cur="xp">XP</button></span>' : "")
     + '<span class="you-stack"><span id="bank-label">Bankroll</span> <strong id="bank-now">' + Casino.money(Casino.get()) + "</strong></span>"
     + '<span>Best <strong id="bank-best">' + Casino.money(Casino.best()) + "</strong></span>"
     + "</div></header>" + (extra || "");
@@ -784,11 +786,10 @@ document.addEventListener("click", (e) => {
   if (!b) return;
   const c = b.getAttribute("data-cur");
   if (c === Casino.currency()) return;
-  if (Casino.room !== "lobby" && Casino.room !== "sports") { alert("Go back to the Casino lobby to switch between fake money and XP."); return; }
+  if (!(Casino.room === "holdem" && window.__pkOnline)) return;
   if (c === "xp" && !(window.CasinoWallet && CasinoWallet.online())) { CasinoWallet.ready().then((d) => { if (!d) alert("XP play needs the live site and a signed-in account."); }); }
   CasinoWallet.setCurrency(c);
   refreshChrome();
-  if (Casino.room === "lobby") renderLobby();
 });
 
 function showRebuy(onYes) {
@@ -1922,6 +1923,7 @@ function selfTest() {
     }
     if (!rid) throw new Error("Couldn't open a table. Try again.");
     online = { db, uid, name, rid, host: true, base: PK_ROOT + rid, members: {}, offs: [], cpus: true };
+    window.__pkOnline = true;
     db.ref(online.base + "/status").onDisconnect().set("closed");
     onlineLobby();
   }
@@ -1936,6 +1938,7 @@ function selfTest() {
     if (!mem[uid] && Object.keys(mem).length >= 6) throw new Error("That table is full (6 players).");
     await db.ref(PK_ROOT + code + "/members/" + uid).set({ name, at: Date.now() });
     online = { db, uid, name, rid: code, host: false, base: PK_ROOT + code, members: {}, offs: [] };
+    window.__pkOnline = true;
     db.ref(online.base + "/members/" + uid).onDisconnect().remove();
     onlineLobby();
   }
@@ -2043,6 +2046,7 @@ function selfTest() {
       else { o.db.ref(o.base + "/members/" + o.uid).onDisconnect().cancel(); o.db.ref(o.base + "/members/" + o.uid).remove().catch(() => {}); }
     } catch (e) {}
     online = null;
+    window.__pkOnline = false;
     sessionLive = false;
     players = []; human = null; bubbles = {};
     Casino.leaveCheck = null;
