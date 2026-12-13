@@ -981,7 +981,7 @@
               ".validate": "newData.isString() && newData.val().length <= 20"
             },
             "pick": {
-              ".validate": "newData.val() === 'home' || newData.val() === 'away'"
+              ".validate": "newData.val() === 'home' || newData.val() === 'away' || newData.val() === 'over' || newData.val() === 'under' || newData.val() === 'yes' || newData.val() === 'no'"
             },
             "at": {
               ".validate": "newData.isNumber()"
