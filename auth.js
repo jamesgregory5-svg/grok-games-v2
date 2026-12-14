@@ -1772,7 +1772,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#FF9000;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
-      '<li><b style="color:#f4f6f8">2.4.11</b> Hill.io: removed Chef Chop's moustache and seated his chef hat on his head</li>' +
+      '<li><b style="color:#f4f6f8">2.4.11</b> Hill.io: removed Chef Chop moustache and seated his chef hat on his head</li>' +
       '<li><b style="color:#f4f6f8">2.4.10</b> Hill.io: new rigged characters with weapons, 3D select screen, capture bar win, smoother attacks and traps</li>' +
       '<li><b style="color:#f4f6f8">2.4.7</b> Hill.io: removed flowers and pointy grass tufts</li>' +
       '<li><b style="color:#f4f6f8">2.4.6</b> Hill.io: better-looking arena with a grass hill, castle wall and cobblestones</li>' +
