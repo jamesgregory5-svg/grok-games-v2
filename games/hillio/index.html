@@ -12,14 +12,14 @@
   canvas#c { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
   .ui { position: fixed; pointer-events: none; }
   #hud { inset: 0; display: none; }
-  .panel { background: rgba(10,12,14,.78); border: 1px solid rgba(255,144,0,.45); border-radius: 10px; }
+  .panel { background: rgba(10,12,14,.78); border: 1px solid rgba(79,195,247,.45); border-radius: 10px; }
   #plist { top: 40px; left: 14px; padding: 8px 12px; width: 290px; }
   #plist .row { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 13px; font-weight: 700; }
   #plist .nm { width: 112px; white-space: nowrap; overflow: hidden; }
   #plist .bar { flex: 1; height: 10px; background: rgba(255,255,255,.1); border-radius: 5px; overflow: hidden; }
   #plist .fill { height: 100%; width: 0; transition: width .2s; }
   #plist .pt { width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
-  #plist .ttl { text-align: center; color: #FF9000; font-weight: 800; letter-spacing: .08em; font-size: 12px; margin-bottom: 4px; }
+  #plist .ttl { text-align: center; color: #4FC3F7; font-weight: 800; letter-spacing: .08em; font-size: 12px; margin-bottom: 4px; }
   #hp { left: 18px; bottom: 18px; padding: 10px 14px; width: 260px; }
   #hp .n { font-weight: 800; font-size: 15px; margin-bottom: 6px; }
   #hp .bar { height: 14px; background: rgba(255,255,255,.12); border-radius: 7px; overflow: hidden; }
@@ -28,76 +28,76 @@
   #feed { right: 18px; top: 16px; width: 330px; text-align: right; font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px #000; }
   #feed div { margin: 3px 0; }
   #banner { left: 50%; top: 36%; transform: translate(-50%,-50%); text-align: center; font-size: 34px; font-weight: 900; color: #fff; text-shadow: 0 2px 6px #000, 0 0 18px #a00; display: none; }
-  #banner small { display: block; font-size: 16px; color: #ffb35c; margin-top: 6px; }
+  #banner small { display: block; font-size: 16px; color: #B3E5FC; margin-top: 6px; }
   #cross { left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border: 2px solid rgba(255,255,255,.8); border-radius: 50%; }
-  #zone { left: 50%; top: 24%; transform: translateX(-50%); color: #FF9000; font-weight: 800; font-size: 15px; text-shadow: 0 1px 3px #000; display: none; }
+  #zone { left: 50%; top: 24%; transform: translateX(-50%); color: #4FC3F7; font-weight: 800; font-size: 15px; text-shadow: 0 1px 3px #000; display: none; }
   #menu h1 { font-size: 64px; margin: 0; letter-spacing: -0.03em; color: #fff; text-shadow: 0 0 24px rgba(255,60,30,.7); }
-  #menu h1 span { color: #FF9000; }
+  #menu h1 span { color: #4FC3F7; }
   #menu h1 small { font-size: 22px; color: #ff5a3c; vertical-align: super; margin-left: 8px; letter-spacing: .1em; }
   #menu p { margin: 6px 0 0; color: #ccd; }
-  #play { margin-top: 22px; padding: 12px 44px; font-size: 20px; font-weight: 800; color: #0a0c0e; background: #FF9000; border: 0; border-radius: 10px; cursor: pointer; }
-  #play:hover { background: #ffae40; }
+  #play { margin-top: 22px; padding: 12px 44px; font-size: 20px; font-weight: 800; color: #0a0c0e; background: #4FC3F7; border: 0; border-radius: 10px; cursor: pointer; }
+  #play:hover { background: #81D4FA; }
   #win { inset: 0; display: none; align-items: center; justify-content: center; flex-direction: column; background: rgba(0,0,0,.6); pointer-events: auto; }
   #win h2 { font-size: 52px; margin: 0 0 18px; text-shadow: 0 2px 8px #000; }
 
-  #cap { left: 50%; transform: translateX(-50%); bottom: 22px; width: 600px; padding: 8px 18px 12px; display: none; text-align: center; border-color: rgba(255,144,0,.8); }
-  #cap .t { font-weight: 900; letter-spacing: .12em; font-size: 13px; color: #FF9000; margin-bottom: 6px; }
-  #cap .big { position: relative; height: 34px; border-radius: 17px; background: rgba(255,255,255,.1); border: 2px solid rgba(255,144,0,.7); overflow: hidden; }
-  #cap .fill { height: 100%; width: 0; background: linear-gradient(90deg,#c24a00,#FF9000,#ffd24a); transition: width .12s linear; }
-  #cap.on .big { box-shadow: 0 0 22px rgba(255,144,0,.75); }
+  #cap { left: 50%; transform: translateX(-50%); bottom: 22px; width: 600px; padding: 8px 18px 12px; display: none; text-align: center; border-color: rgba(79,195,247,.8); }
+  #cap .t { font-weight: 900; letter-spacing: .12em; font-size: 13px; color: #4FC3F7; margin-bottom: 6px; }
+  #cap .big { position: relative; height: 34px; border-radius: 17px; background: rgba(255,255,255,.1); border: 2px solid rgba(79,195,247,.7); overflow: hidden; }
+  #cap .fill { height: 100%; width: 0; background: linear-gradient(90deg,#0288D1,#4FC3F7,#B3E5FC); transition: width .12s linear; }
+  #cap.on .big { box-shadow: 0 0 22px rgba(79,195,247,.75); }
   #cap span { position: absolute; inset: 0; line-height: 30px; font-weight: 900; font-size: 18px; color: #fff; text-shadow: 0 1px 4px #000; }
   #menu { inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; background: linear-gradient(rgba(5,5,8,.82) 0, rgba(5,5,8,0) 24%, rgba(5,5,8,0) 58%, rgba(5,5,8,.9) 78%); pointer-events: auto; padding: 16px 0 22px; }
   #mtop { text-align: center; }
   #mtop p { max-width: 820px; margin: 4px auto 0; }
   #cards { position: absolute; left: 0; right: 0; top: 73%; height: 150px; pointer-events: none; }
   .card { position: absolute; top: 0; transform: translateX(-50%); width: 190px; padding: 9px 10px 10px; text-align: center; cursor: pointer; pointer-events: auto; transition: transform .14s, border-color .14s, box-shadow .14s; }
-  .card:hover { border-color: #FF9000; }
-  .card.sel { transform: translateX(-50%) translateY(-6px); border-color: #FF9000; box-shadow: 0 0 26px rgba(255,144,0,.55); background: rgba(40,20,6,.88); }
+  .card:hover { border-color: #4FC3F7; }
+  .card.sel { transform: translateX(-50%) translateY(-6px); border-color: #4FC3F7; box-shadow: 0 0 26px rgba(79,195,247,.55); background: rgba(40,20,6,.88); }
   .card b { display: block; font-size: 19px; letter-spacing: .02em; }
-  .card i.w, .card > i { display: block; font-style: normal; color: #FF9000; font-size: 12.5px; margin: 1px 0 6px; font-weight: 700; }
+  .card i.w, .card > i { display: block; font-style: normal; color: #4FC3F7; font-size: 12.5px; margin: 1px 0 6px; font-weight: 700; }
   .card .pr { display: flex; align-items: center; gap: 4px; margin: 2px 0; font-size: 10.5px; font-weight: 800; color: #b9bfc9; }
   .card .pr span { width: 30px; text-align: left; }
   .card .pr i { flex: 1; height: 8px; border-radius: 3px; background: rgba(255,255,255,.14); display: block; margin: 0; }
-  .card .pr i.on { background: linear-gradient(#ffb84a,#ff8000); box-shadow: 0 0 6px rgba(255,144,0,.7); }
+  .card .pr i.on { background: linear-gradient(#81D4FA,#29B6F6); box-shadow: 0 0 6px rgba(79,195,247,.7); }
   #mbot { text-align: center; position: relative; z-index: 2; }
   #win.victory { background: radial-gradient(circle, rgba(255,160,20,.35), rgba(0,0,0,.78)); }
   #win.defeat { background: radial-gradient(circle, rgba(120,0,0,.35), rgba(0,0,0,.8)); }
   #win h2 { font-size: 84px; letter-spacing: .06em; }
   #winsub { font-size: 20px; color: #ffd9a0; margin: -8px 0 22px; font-weight: 700; text-shadow: 0 2px 6px #000; }
-  #loading { inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #FF9000; }
+  #loading { inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #4FC3F7; }
   #back { position: fixed; left: 14px; top: 12px; color: #ccc; text-decoration: none; font-size: 13px; z-index: 5; }
   #win, #pause { position: fixed; inset: 0; z-index: 30; }
   #pause { display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72); pointer-events: auto; }
-  .wbox { min-width: 460px; padding: 34px 54px 30px; text-align: center; background: linear-gradient(180deg, #15181c, #0a0c0e); border: 2px solid #FF9000; border-radius: 18px; box-shadow: 0 0 0 6px rgba(0,0,0,.55), 0 0 50px rgba(255,144,0,.35); }
-  .wkick { color: #FF9000; font-weight: 900; letter-spacing: .3em; font-size: 14px; margin-bottom: 6px; }
-  #win h2 { color: #FF9000; text-shadow: 0 0 24px rgba(255,144,0,.55), 0 3px 8px #000; }
+  .wbox { min-width: 460px; padding: 34px 54px 30px; text-align: center; background: linear-gradient(180deg, #15181c, #0a0c0e); border: 2px solid #4FC3F7; border-radius: 18px; box-shadow: 0 0 0 6px rgba(0,0,0,.55), 0 0 50px rgba(79,195,247,.35); }
+  .wkick { color: #4FC3F7; font-weight: 900; letter-spacing: .3em; font-size: 14px; margin-bottom: 6px; }
+  #win h2 { color: #4FC3F7; text-shadow: 0 0 24px rgba(79,195,247,.55), 0 3px 8px #000; }
   #win.defeat h2 { color: #ff6a4a; }
   #wstats { display: flex; gap: 14px; justify-content: center; margin: 0 0 24px; }
-  #wstats div { min-width: 110px; padding: 8px 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,144,0,.45); border-radius: 10px; }
-  #wstats b { display: block; font-size: 26px; color: #fff; } #wstats small { color: #FFB040; font-weight: 800; letter-spacing: .1em; font-size: 11px; }
+  #wstats div { min-width: 110px; padding: 8px 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(79,195,247,.45); border-radius: 10px; }
+  #wstats b { display: block; font-size: 26px; color: #fff; } #wstats small { color: #81D4FA; font-weight: 800; letter-spacing: .1em; font-size: 11px; }
   .wbtns { display: flex; gap: 14px; justify-content: center; }
-  .wbtns button { padding: 12px 30px; font-size: 17px; font-weight: 900; background: #FF9000; color: #111; border: 0; border-radius: 10px; cursor: pointer; }
-  .wbtns button.alt { background: transparent; color: #FF9000; border: 2px solid #FF9000; }
+  .wbtns button { padding: 12px 30px; font-size: 17px; font-weight: 900; background: #4FC3F7; color: #111; border: 0; border-radius: 10px; cursor: pointer; }
+  .wbtns button.alt { background: transparent; color: #4FC3F7; border: 2px solid #4FC3F7; }
   .sens { display: block; margin: 6px 0 24px; color: #ffd9a0; font-weight: 800; font-size: 14px; letter-spacing: .08em; }
-  .sens input { display: block; width: 100%; margin-top: 10px; accent-color: #FF9000; cursor: pointer; }
+  .sens input { display: block; width: 100%; margin-top: 10px; accent-color: #4FC3F7; cursor: pointer; }
   .phint { margin-top: 16px; color: #9aa; font-size: 12px; }
-  #online { margin-left: 10px; background: transparent !important; color: #FF9000 !important; border: 2px solid #FF9000 !important; }
-  #onl { position: fixed; right: 16px; top: 70px; width: 330px; max-height: calc(100vh - 100px); overflow: auto; z-index: 25; display: none; padding: 14px 16px; background: rgba(10,12,14,.94); border: 2px solid #FF9000; border-radius: 14px; box-shadow: 0 0 30px rgba(255,144,0,.25); font-size: 14px; }
+  #online { margin-left: 10px; background: transparent !important; color: #4FC3F7 !important; border: 2px solid #4FC3F7 !important; }
+  #onl { position: fixed; right: 16px; top: 70px; width: 330px; max-height: calc(100vh - 100px); overflow: auto; z-index: 25; display: none; padding: 14px 16px; background: rgba(10,12,14,.94); border: 2px solid #4FC3F7; border-radius: 14px; box-shadow: 0 0 30px rgba(79,195,247,.25); font-size: 14px; }
   #onl.open { display: block; }
-  #onl .ohead { display: flex; justify-content: space-between; align-items: center; color: #FF9000; letter-spacing: .12em; font-size: 15px; }
+  #onl .ohead { display: flex; justify-content: space-between; align-items: center; color: #4FC3F7; letter-spacing: .12em; font-size: 15px; }
   #onl .x { background: none; border: 0; color: #aaa; font-size: 16px; cursor: pointer; }
   #onl-st { color: #9aa; font-size: 12px; margin: 4px 0 10px; min-height: 14px; }
-  #onl button { padding: 7px 14px; font-weight: 900; font-size: 13px; background: #FF9000; color: #111; border: 0; border-radius: 8px; cursor: pointer; }
-  #onl button.alt { background: transparent; color: #FF9000; border: 2px solid #FF9000; }
+  #onl button { padding: 7px 14px; font-weight: 900; font-size: 13px; background: #4FC3F7; color: #111; border: 0; border-radius: 8px; cursor: pointer; }
+  #onl button.alt { background: transparent; color: #4FC3F7; border: 2px solid #4FC3F7; }
   #onl button.big { width: 100%; padding: 12px; font-size: 16px; margin: 10px 0 8px; }
   #onl button:disabled { opacity: .45; cursor: default; }
   #onl #o-leave { width: 100%; }
   #onl .orow { display: flex; gap: 8px; } #onl .orow button { flex: 1; padding: 10px; }
-  #onl .osub { color: #FFB040; font-weight: 900; font-size: 11px; letter-spacing: .14em; margin: 14px 0 6px; }
+  #onl .osub { color: #81D4FA; font-weight: 900; font-size: 11px; letter-spacing: .14em; margin: 14px 0 6px; }
   #onl .oitem { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; margin: 3px 0; background: rgba(255,255,255,.05); border-radius: 8px; }
-  #onl .oitem i { color: #FFB040; font-style: normal; font-weight: 700; font-size: 12px; } #onl small { color: #8a9; }
+  #onl .oitem i { color: #81D4FA; font-style: normal; font-weight: 700; font-size: 12px; } #onl small { color: #8a9; }
   #onl .onone { color: #9aa; font-size: 12px; margin: 6px 0; }
-  #onl .ocpu { display: block; margin: 10px 0 0; color: #ddd; cursor: pointer; } #onl .ocpu input { accent-color: #FF9000; }
+  #onl .ocpu { display: block; margin: 10px 0 0; color: #ddd; cursor: pointer; } #onl .ocpu input { accent-color: #4FC3F7; }
 </style>
 </head>
 <body>
@@ -121,7 +121,7 @@
     <div id="cross" class="ui"></div>
 </div>
 <div id="win" class="ui"><div class="wbox"><div class="wkick" id="wkick">HILL.IO</div><h2 id="wintxt"></h2><div id="winsub"></div><div id="wstats"></div><div class="wbtns"><button id="again">PLAY AGAIN</button><button id="tomenu" class="alt">CHARACTER SELECT</button></div></div></div>
-<div id="pause" class="ui"><div class="wbox"><h2 style="font-size:48px;color:#FF9000">PAUSED</h2><label class="sens">MOUSE SENSITIVITY <span id="sensv"></span><input id="sens" type="range" min="0.4" max="2.5" step="0.1"></label><div class="wbtns"><button id="resume">RESUME</button><button id="pmenu" class="alt">CHARACTER SELECT</button></div><div class="phint">Press Esc to resume · Click the game to lock the mouse</div></div></div>
+<div id="pause" class="ui"><div class="wbox"><h2 style="font-size:48px;color:#4FC3F7">PAUSED</h2><label class="sens">MOUSE SENSITIVITY <span id="sensv"></span><input id="sens" type="range" min="0.4" max="2.5" step="0.1"></label><div class="wbtns"><button id="resume">RESUME</button><button id="pmenu" class="alt">CHARACTER SELECT</button></div><div class="phint">Press Esc to resume · Click the game to lock the mouse</div></div></div>
 
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
@@ -962,11 +962,11 @@ function updateLabel(f) {
   const g = f.labelCv.getContext("2d"); g.clearRect(0, 0, 256, 84);
   g.font = "bold 26px Arial"; g.textAlign = "center";
   g.lineWidth = 5; g.strokeStyle = "#000"; g.strokeText(f.name, 128, 26);
-  g.fillStyle = f.isPlayer ? "#FFB040" : "#ffffff"; g.fillText(f.name, 128, 26);
+  g.fillStyle = f.isPlayer ? "#81D4FA" : "#ffffff"; g.fillText(f.name, 128, 26);
   g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(44, 34, 168, 12);
   g.fillStyle = f.hp > 35 ? "#3fd06a" : "#ff3b3b"; g.fillRect(46, 36, 164 * Math.max(0, f.hp / f.maxHp), 8);
   g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(44, 52, 168, 16);
-  g.fillStyle = "#FF9000"; g.fillRect(46, 54, 164 * Math.min(1, f.prog / 100), 12);
+  g.fillStyle = "#4FC3F7"; g.fillRect(46, 54, 164 * Math.min(1, f.prog / 100), 12);
   g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.5; g.strokeRect(44.5, 52.5, 167, 15);
   f.labelTex.needsUpdate = true;
 }
@@ -1047,7 +1047,7 @@ function kill(victim, killer, cause) {
   const vn = victim.isPlayer ? "YOU" : victim.name;
   const verb = { grinder: "was ground into paste by the GRINDER", barrel: "was blown to bits by a barrel", spikes: "was impaled on spikes" }[cause];
   if (verb) feed("<span style='color:#ff6b6b'>" + vn + "</span> " + verb + " 💀");
-  else feed("<span style='color:#ffb040'>" + (killer && killer.isPlayer ? "YOU" : kn) + "</span> slaughtered <span style='color:#ff6b6b'>" + vn + "</span> 🩸");
+  else feed("<span style='color:#81D4FA'>" + (killer && killer.isPlayer ? "YOU" : kn) + "</span> slaughtered <span style='color:#ff6b6b'>" + vn + "</span> 🩸");
   if (victim.isPlayer) banner("YOU GOT SLAUGHTERED", "Capture progress lost · respawning at the hill base in 3…");
   else if (killer && killer.isPlayer) banner("KILL!", victim.name + " is in pieces", 1200);
 }
@@ -1131,7 +1131,7 @@ window.camera = camera; window.__st = () => ({ camYaw, player }); window.__fight
 function updateHUD() {
   const sorted = [...fighters].sort((a, b) => b.prog - a.prog);
   document.getElementById("plist").innerHTML = "<div class='ttl'>CAPTURE PROGRESS</div>" + sorted.map(f =>
-    "<div class='row'><div class='nm' style='color:" + (f.isPlayer ? "#FFB040" : "#fff") + "'>" + (f.isPlayer ? "▶ " : "") + f.name + (f.dead ? " 💀" : "") + "</div><div class='bar'><div class='fill' style='width:" + Math.min(100, f.prog) + "%;background:" + (f.onZone ? "linear-gradient(90deg,#FF9000,#ffd24a)" : "#a85f10") + "'></div></div><div class='pt'>" + Math.floor(f.prog) + "%</div></div>").join("");
+    "<div class='row'><div class='nm' style='color:" + (f.isPlayer ? "#81D4FA" : "#fff") + "'>" + (f.isPlayer ? "▶ " : "") + f.name + (f.dead ? " 💀" : "") + "</div><div class='bar'><div class='fill' style='width:" + Math.min(100, f.prog) + "%;background:" + (f.onZone ? "linear-gradient(90deg,#4FC3F7,#B3E5FC)" : "#1d6f99") + "'></div></div><div class='pt'>" + Math.floor(f.prog) + "%</div></div>").join("");
   if (player) {
     document.querySelector("#hp .n").textContent = player.def.name + " · " + player.def.weapon + "  —  HP " + Math.max(0, Math.ceil(player.hp));
     document.querySelector("#hp .fill").style.width = Math.max(0, player.hp / player.maxHp * 100) + "%";
@@ -1464,7 +1464,7 @@ async function buildMenu() {
     const b = buildCharacter(c, menuScene);
     const x0 = (i - 2) * COLX;
     const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.14, 48), new THREE.MeshStandardMaterial({ color: 0x2a2024, roughness: 0.5, metalness: 0.4 })); ped.position.set(x0, 0.07, 0); menuScene.add(ped);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.035, 10, 64).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff9000, transparent: true, opacity: 0.25 })); ring.position.set(x0, 0.15, 0); menuScene.add(ring);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.035, 10, 64).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x4fc3f7, transparent: true, opacity: 0.25 })); ring.position.set(x0, 0.15, 0); menuScene.add(ring);
     b.root.position.set(x0, 0.14, 0); b.root.rotation.y = -x0 * 0.06; menuScene.add(b.root);
     const m = Object.assign(b, { def: c, isMenu: true, pos: new THREE.Vector3(x0, 0.14, 0), yaw: -x0 * 0.06, ring, ped, attackT: 0, attackCd: 0, hitT: 0, flinchT: 0, wantMove: false, dead: false, anim: "", curAct: null, cycle: 0, sx: 0, light: null });
     const sl = new THREE.SpotLight(0xffb060, 0, 14, 0.5, 0.6, 1); sl.position.set(x0, 6, 3.5); sl.target.position.set(x0, 1, 0); menuScene.add(sl, sl.target); m.light = sl;
@@ -1681,7 +1681,7 @@ function onRoom(R) {
   NET.isHost = R.host === NET.me;
   // host left: lowest remaining uid takes over
   if (!R.pl[R.host]) { const cand = Object.keys(R.pl).sort()[0]; if (cand === NET.me) NET.db.ref("hillio/rooms/" + NET.rid + "/host").set(NET.me).catch(() => {}); }
-  if (NET.isHost && !wasHost && NET.mt) { feed("<span style='color:#ffb040'>You are now the host</span>"); }
+  if (NET.isHost && !wasHost && NET.mt) { feed("<span style='color:#81D4FA'>You are now the host</span>"); }
   if (running && NET.mt) { // players who left the match
     for (const f of fighters.slice()) if (f.human && f !== player && !R.pl[f.id]) { feed("<span style='color:#ff6b6b'>" + esc(f.name) + "</span> left the match"); removeFighter(f); }
   }
@@ -1818,10 +1818,10 @@ function stageShot(kind) {
       d.style.cssText = "position:absolute;transform:translate(-50%,0);text-align:center;font-family:Arial;font-weight:800;color:#fff;text-shadow:0 2px 4px #000,0 0 12px #000";
       d.style.left = ((p.x + 1) / 2 * innerWidth) + "px";
       d.style.top = (innerHeight * 0.84) + "px";
-      d.innerHTML = "<div style='font-size:30px;color:#FFB040'>" + f.def.name + "</div><div style='font-size:18px;color:#eee;font-weight:600'>" + f.def.weapon + "</div>";
+      d.innerHTML = "<div style='font-size:30px;color:#81D4FA'>" + f.def.name + "</div><div style='font-size:18px;color:#eee;font-weight:600'>" + f.def.weapon + "</div>";
       lab.appendChild(d);
     });
-    const ttl = document.createElement("div"); ttl.style.cssText = "position:absolute;top:26px;left:0;right:0;text-align:center;font:800 44px Arial;color:#fff;text-shadow:0 2px 6px #000"; ttl.innerHTML = "HILL<span style='color:#FF9000'>.IO</span> <span style='font-size:22px;color:#ff6a4a'>(TEST)</span> &middot; FIGHTERS"; lab.appendChild(ttl);
+    const ttl = document.createElement("div"); ttl.style.cssText = "position:absolute;top:26px;left:0;right:0;text-align:center;font:800 44px Arial;color:#fff;text-shadow:0 2px 6px #000"; ttl.innerHTML = "HILL<span style='color:#4FC3F7'>.IO</span> <span style='font-size:22px;color:#ff6a4a'>(TEST)</span> &middot; FIGHTERS"; lab.appendChild(ttl);
   } else if (kind === "gore") {
     document.getElementById("hud").style.display = "none"; document.getElementById("back").style.display = "none";
     place(me, 3.5, 6.5, Math.PI, "Idle_Sword");

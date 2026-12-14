@@ -544,8 +544,8 @@ header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .seat .bubble.you:after { border-top-color:#3ee07a; }
 .seat .bubble .pk-t { font-weight:700; opacity:.75; margin-left:6px; }
 /* v2.4.12: multiplayer poker text chat bubbles */
-.seat .chatbub { position:absolute; left:50%; top:calc(100% + 4px); transform:translateX(-50%); max-width:190px; width:max-content; white-space:normal; overflow-wrap:anywhere; background:#FF9000; color:#0a0c0e; font-weight:700; font-size:13px; line-height:1.25; padding:5px 10px; border-radius:12px; box-shadow:0 3px 10px rgba(0,0,0,.4); z-index:7; pointer-events:none; }
-.seat .chatbub:after { content:""; position:absolute; left:50%; bottom:100%; transform:translateX(-50%); border:6px solid transparent; border-bottom-color:#FF9000; }
+.seat .chatbub { position:absolute; left:50%; top:calc(100% + 4px); transform:translateX(-50%); max-width:190px; width:max-content; white-space:normal; overflow-wrap:anywhere; background:#4FC3F7; color:#0a0c0e; font-weight:700; font-size:13px; line-height:1.25; padding:5px 10px; border-radius:12px; box-shadow:0 3px 10px rgba(0,0,0,.4); z-index:7; pointer-events:none; }
+.seat .chatbub:after { content:""; position:absolute; left:50%; bottom:100%; transform:translateX(-50%); border:6px solid transparent; border-bottom-color:#4FC3F7; }
 .pk-chat { display:flex; gap:6px; justify-content:center; margin:6px auto 0; max-width:420px; }
 .pk-chat input { flex:1; min-width:0; height:34px; padding:0 10px; border-radius:8px; }
 .pk-chat button { height:34px; padding:0 14px; }
@@ -571,38 +571,38 @@ header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .pk-err { color:#c0392b; font-weight:700; min-height:1.2em; }
 </style>
 <style>
-  .cur-toggle { display:inline-flex; border:1.5px solid #FF9000; border-radius:3px; overflow:hidden; }
+  .cur-toggle { display:inline-flex; border:1.5px solid #4FC3F7; border-radius:3px; overflow:hidden; }
   .cur-toggle button { border:0; background:#14181c; color:#f4f6f8; padding:5px 10px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
-  .cur-toggle button.on { background:#FF9000; color:#0a0c0e; }
+  .cur-toggle button.on { background:#4FC3F7; color:#0a0c0e; }
   .sb-screen { background:#0f1215; color:#f4f6f8; padding:14px 16px 30px; min-height:70vh; }
-  .sb-head { display:flex; align-items:center; gap:14px; flex-wrap:wrap; } .sb-head h1 { margin:0; font-size:24px; letter-spacing:.06em; color:#FF9000; flex:1; }
-  .sb-bal b { color:#FF9000; }
+  .sb-head { display:flex; align-items:center; gap:14px; flex-wrap:wrap; } .sb-head h1 { margin:0; font-size:24px; letter-spacing:.06em; color:#4FC3F7; flex:1; }
+  .sb-bal b { color:#4FC3F7; }
   .sb-tabs { display:flex; flex-wrap:wrap; gap:6px; margin:12px 0 8px; }
-  .sb-tabs button { background:#14181c; color:#f4f6f8; border:1px solid rgba(255,144,0,.45); border-radius:3px; padding:6px 12px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
-  .sb-tabs button.on { background:#FF9000; color:#0a0c0e; border-color:#FF9000; } .sb-tabs .sb-my { margin-left:auto; }
-  .sb-h { margin:16px 0 8px; font-size:14px; letter-spacing:.16em; text-transform:uppercase; color:#FF9000; }
-  .sb-game { background:#14181c; border:1px solid rgba(255,144,0,.3); border-radius:3px; padding:10px 12px; margin-bottom:8px; }
-  .sb-when { font-size:12px; color:#a4abb3; margin-bottom:4px; } .sb-live { color:#FF9000; font-weight:800; }
+  .sb-tabs button { background:#14181c; color:#f4f6f8; border:1px solid rgba(79,195,247,.45); border-radius:3px; padding:6px 12px; font:inherit; font-size:13px; font-weight:700; cursor:pointer; }
+  .sb-tabs button.on { background:#4FC3F7; color:#0a0c0e; border-color:#4FC3F7; } .sb-tabs .sb-my { margin-left:auto; }
+  .sb-h { margin:16px 0 8px; font-size:14px; letter-spacing:.16em; text-transform:uppercase; color:#4FC3F7; }
+  .sb-game { background:#14181c; border:1px solid rgba(79,195,247,.3); border-radius:3px; padding:10px 12px; margin-bottom:8px; }
+  .sb-when { font-size:12px; color:#a4abb3; margin-bottom:4px; } .sb-live { color:#4FC3F7; font-weight:800; }
   .sb-team { display:flex; align-items:center; gap:10px; padding:4px 0; } .sb-nm { flex:1; font-weight:700; } .sb-sc { min-width:28px; text-align:right; font-size:18px; }
-  .sb-team.won .sb-nm { color:#FF9000; }
-  .sb-pick { min-width:92px; background:#0a0c0e; color:#f4f6f8; border:1.5px solid #FF9000; border-radius:3px; padding:5px 8px; font:inherit; font-weight:700; cursor:pointer; }
-  .sb-pick small { color:#a4abb3; font-weight:500; } .sb-pick.on, .sb-pick:hover { background:#FF9000; color:#0a0c0e; } .sb-pick.on small, .sb-pick:hover small { color:#0a0c0e; }
+  .sb-team.won .sb-nm { color:#4FC3F7; }
+  .sb-pick { min-width:92px; background:#0a0c0e; color:#f4f6f8; border:1.5px solid #4FC3F7; border-radius:3px; padding:5px 8px; font:inherit; font-weight:700; cursor:pointer; }
+  .sb-pick small { color:#a4abb3; font-weight:500; } .sb-pick.on, .sb-pick:hover { background:#4FC3F7; color:#0a0c0e; } .sb-pick.on small, .sb-pick:hover small { color:#0a0c0e; }
   .sb-odds { font-size:12px; color:#a4abb3; margin-top:4px; }
-  .sb-form { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid rgba(255,144,0,.25); }
-  .sb-form input { width:110px; height:34px; background:#0a0c0e; color:#fff; border:1.5px solid #FF9000; border-radius:3px; padding:0 8px; font:inherit; }
-  .sb-msg { background:rgba(255,144,0,.12); border:1px solid #FF9000; border-radius:3px; padding:8px 10px; }
+  .sb-form { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-top:8px; padding-top:8px; border-top:1px solid rgba(79,195,247,.25); }
+  .sb-form input { width:110px; height:34px; background:#0a0c0e; color:#fff; border:1.5px solid #4FC3F7; border-radius:3px; padding:0 8px; font:inherit; }
+  .sb-msg { background:rgba(79,195,247,.12); border:1px solid #4FC3F7; border-radius:3px; padding:8px 10px; }
   .sb-note, .sb-empty { color:#a4abb3; font-size:13px; }
-  .sb-bet { display:flex; justify-content:space-between; gap:10px; background:#14181c; border:1px solid rgba(255,144,0,.3); border-left:4px solid #a4abb3; border-radius:3px; padding:8px 12px; margin-bottom:6px; }
-  .sb-bet.won { border-left-color:#22c55e; } .sb-bet.lost { border-left-color:#ef4444; } .sb-bet.open { border-left-color:#FF9000; }
+  .sb-bet { display:flex; justify-content:space-between; gap:10px; background:#14181c; border:1px solid rgba(79,195,247,.3); border-left:4px solid #a4abb3; border-radius:3px; padding:8px 12px; margin-bottom:6px; }
+  .sb-bet.won { border-left-color:#22c55e; } .sb-bet.lost { border-left-color:#ef4444; } .sb-bet.open { border-left-color:#4FC3F7; }
   .sb-bet small { display:block; color:#a4abb3; font-size:12px; } .sb-bet > div:last-child { text-align:right; }
-  .sb-props-toggle { margin-top:8px; background:transparent; color:#FF9000; border:1px solid rgba(255,144,0,.45); border-radius:3px; padding:4px 10px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
-  .sb-props { margin-top:8px; border-top:1px solid rgba(255,144,0,.25); padding-top:6px; }
+  .sb-props-toggle { margin-top:8px; background:transparent; color:#4FC3F7; border:1px solid rgba(79,195,247,.45); border-radius:3px; padding:4px 10px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+  .sb-props { margin-top:8px; border-top:1px solid rgba(79,195,247,.25); padding-top:6px; }
   .sb-prop { display:flex; align-items:center; gap:8px; flex-wrap:wrap; padding:5px 0; border-bottom:1px solid rgba(255,255,255,.06); }
   .sb-prop-n { flex:1; min-width:150px; } .sb-prop small { color:#a4abb3; font-size:11px; }
   .sb-prop-s { display:inline-flex; align-items:center; gap:4px; }
-  .sb-pp { background:#0a0c0e; color:#f4f6f8; border:1px solid #FF9000; border-radius:3px; padding:3px 7px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
-  .sb-pp.on, .sb-pp:hover { background:#FF9000; color:#0a0c0e; }
-  .sb-tag { font-size:10px; font-weight:800; color:#0a0c0e; background:#FF9000; border-radius:2px; padding:1px 4px; }
+  .sb-pp { background:#0a0c0e; color:#f4f6f8; border:1px solid #4FC3F7; border-radius:3px; padding:3px 7px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+  .sb-pp.on, .sb-pp:hover { background:#4FC3F7; color:#0a0c0e; }
+  .sb-tag { font-size:10px; font-weight:800; color:#0a0c0e; background:#4FC3F7; border-radius:2px; padding:1px 4px; }
 </style>
 </head>
 <body>
@@ -774,8 +774,8 @@ function paintXpSpend() {
   let el = document.getElementById("xp-spend");
   if (!el) {
     el = document.createElement("div"); el.id = "xp-spend";
-    el.style.cssText = "position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:baseline;gap:10px;padding:6px 18px;border-radius:6px;background:rgba(10,12,14,.92);border:2px solid #FF9000;box-shadow:0 0 18px rgba(255,144,0,.45);font:700 15px Arial,Helvetica,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;pointer-events:none;white-space:nowrap";
-    el.innerHTML = '<span id="xp-spend-l">XP to spend:</span><b id="xp-spend-n" style="font-size:26px;color:#FF9000;line-height:1">0</b>';
+    el.style.cssText = "position:fixed;left:50%;top:66px;transform:translateX(-50%);z-index:2147483000;display:flex;align-items:baseline;gap:10px;padding:6px 18px;border-radius:6px;background:rgba(10,12,14,.92);border:2px solid #4FC3F7;box-shadow:0 0 18px rgba(79,195,247,.45);font:700 15px Arial,Helvetica,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#fff;pointer-events:none;white-space:nowrap";
+    el.innerHTML = '<span id="xp-spend-l">XP to spend:</span><b id="xp-spend-n" style="font-size:26px;color:#4FC3F7;line-height:1">0</b>';
     document.body.appendChild(el);
   }
   const app = document.getElementById("app");
