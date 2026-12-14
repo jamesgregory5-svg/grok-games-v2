@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#FF9000;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.16</b> City Sim: less lag, city buildings and props now draw in fewer batches</li>' +
       '<li><b style="color:#f4f6f8">2.4.15</b> Hill.io: online multiplayer with invites, quick match, host start and CPU fill</li>' +
       '<li><b style="color:#f4f6f8">2.4.14</b> Hill.io: win screen with Play again and Character select, smarter CPUs, easier mouse look with sensitivity slider</li>' +
       '<li><b style="color:#f4f6f8">2.4.13</b> Casino poker chat: regular swears are no longer starred out</li>' +
