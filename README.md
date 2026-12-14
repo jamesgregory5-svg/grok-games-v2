@@ -8,6 +8,10 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.4.17 (City Sim v3.20.11)
+
+- City Sim: traffic signal lamps, heads, poles and caps are removed to cut about 300k triangles. Traffic cars drive through intersections and no longer stop for lights.
+
 ## V2.4.16 (City Sim v3.20.10)
 
 - City Sim: less lag. Buildings and static props with the same look now merge into shared draw batches, so fewer draw calls and shadow casters. Look, collisions and gameplay are unchanged.
