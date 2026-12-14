@@ -66,6 +66,21 @@
   #winsub { font-size: 20px; color: #ffd9a0; margin: -8px 0 22px; font-weight: 700; text-shadow: 0 2px 6px #000; }
   #loading { inset: 0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 800; color: #FF9000; }
   #back { position: fixed; left: 14px; top: 12px; color: #ccc; text-decoration: none; font-size: 13px; z-index: 5; }
+  #win, #pause { position: fixed; inset: 0; z-index: 30; }
+  #pause { display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.72); pointer-events: auto; }
+  .wbox { min-width: 460px; padding: 34px 54px 30px; text-align: center; background: linear-gradient(180deg, #15181c, #0a0c0e); border: 2px solid #FF9000; border-radius: 18px; box-shadow: 0 0 0 6px rgba(0,0,0,.55), 0 0 50px rgba(255,144,0,.35); }
+  .wkick { color: #FF9000; font-weight: 900; letter-spacing: .3em; font-size: 14px; margin-bottom: 6px; }
+  #win h2 { color: #FF9000; text-shadow: 0 0 24px rgba(255,144,0,.55), 0 3px 8px #000; }
+  #win.defeat h2 { color: #ff6a4a; }
+  #wstats { display: flex; gap: 14px; justify-content: center; margin: 0 0 24px; }
+  #wstats div { min-width: 110px; padding: 8px 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,144,0,.45); border-radius: 10px; }
+  #wstats b { display: block; font-size: 26px; color: #fff; } #wstats small { color: #FFB040; font-weight: 800; letter-spacing: .1em; font-size: 11px; }
+  .wbtns { display: flex; gap: 14px; justify-content: center; }
+  .wbtns button { padding: 12px 30px; font-size: 17px; font-weight: 900; background: #FF9000; color: #111; border: 0; border-radius: 10px; cursor: pointer; }
+  .wbtns button.alt { background: transparent; color: #FF9000; border: 2px solid #FF9000; }
+  .sens { display: block; margin: 6px 0 24px; color: #ffd9a0; font-weight: 800; font-size: 14px; letter-spacing: .08em; }
+  .sens input { display: block; width: 100%; margin-top: 10px; accent-color: #FF9000; cursor: pointer; }
+  .phint { margin-top: 16px; color: #9aa; font-size: 12px; }
 </style>
 </head>
 <body>
@@ -87,7 +102,8 @@
   <div id="banner" class="ui"></div>
     <div id="cross" class="ui"></div>
 </div>
-<div id="win" class="ui"><h2 id="wintxt"></h2><div id="winsub"></div><button id="again" style="padding:12px 36px;font-size:18px;font-weight:800;background:#FF9000;border:0;border-radius:10px;cursor:pointer">PLAY AGAIN</button></div>
+<div id="win" class="ui"><div class="wbox"><div class="wkick" id="wkick">HILL.IO</div><h2 id="wintxt"></h2><div id="winsub"></div><div id="wstats"></div><div class="wbtns"><button id="again">PLAY AGAIN</button><button id="tomenu" class="alt">CHARACTER SELECT</button></div></div></div>
+<div id="pause" class="ui"><div class="wbox"><h2 style="font-size:48px;color:#FF9000">PAUSED</h2><label class="sens">MOUSE SENSITIVITY <span id="sensv"></span><input id="sens" type="range" min="0.4" max="2.5" step="0.1"></label><div class="wbtns"><button id="resume">RESUME</button><button id="pmenu" class="alt">CHARACTER SELECT</button></div><div class="phint">Press Esc to resume · Click the game to lock the mouse</div></div></div>
 
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three/addons/" } }
@@ -1075,13 +1091,16 @@ addEventListener("keydown", e => {
 addEventListener("keyup", e => { keys[e.code] = false; });
 canvas.addEventListener("click", () => { if (running && !SHOT) canvas.requestPointerLock(); });
 document.addEventListener("pointerlockchange", () => { locked = document.pointerLockElement === canvas; });
+let lookYaw = 0, lookPitch = 0.28; // target angles; the camera eases toward them (light smoothing, no lag)
 addEventListener("mousemove", e => {
-  if (!locked && !(SHOT)) return;
-  camYaw -= e.movementX * 0.0026; camPitch = THREE.MathUtils.clamp(camPitch + e.movementY * 0.0022, -0.25, 1.1);
+  if (!locked || paused || gameOver) return;
+  const mx = THREE.MathUtils.clamp(e.movementX, -150, 150), my = THREE.MathUtils.clamp(e.movementY, -150, 150); // ignore pointer-lock spikes
+  lookYaw -= mx * 0.0042 * sensMul; lookPitch = THREE.MathUtils.clamp(lookPitch + my * 0.0036 * sensMul, -0.12, 0.95);
 });
+function smoothLook(dt) { const k = 1 - Math.exp(-dt * 30); camYaw += (lookYaw - camYaw) * k; camPitch += (lookPitch - camPitch) * k; }
 
 // ---------------- game state ----------------
-let running = false, gameOver = false, chosen = CHARS[0];
+let running = false, gameOver = false, chosen = CHARS[0], paused = false, matchT = 0, matchStart = 0;
 window.__api = { explodeBarrel, barrels, scene, renderer, groundH, spikes, get gameOver() { return gameOver; }, THREE, startGame: c => startGame(CHARS[c]), kill: (f, k, c) => kill(f, k, c), spawn, CHARS, fighters, keys, get player() { return player; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, startAttack };
 window.camera = camera; window.__st = () => ({ camYaw, player }); window.__fighters = () => fighters; window.__dbgGame = () => ({ running, gameOver, fighters: fighters.map(f => [f.name, f.def.id, Math.round(f.hp), +f.prog.toFixed(1), f.dead, f.pos.toArray().map(v=>+v.toFixed(1))]) });
 function updateHUD() {
@@ -1102,7 +1121,7 @@ function updateHUD() {
 function startGame(charDef) {
   for (const f of fighters) { scene.remove(f.root); scene.remove(f.label); f.trails.forEach(t => scene.remove(t.m)); }
   fighters.length = 0;
-  gameOver = false; running = true;
+  gameOver = false; running = true; paused = false; matchT = 0; matchStart = performance.now();
   player = makeFighter(charDef, true, "YOU");
   const others = CHARS.filter(c => c !== charDef);
   for (let i = 0; i < 4; i++) makeFighter(others[i], false, BOT_NAMES[i]);
@@ -1110,6 +1129,9 @@ function startGame(charDef) {
   document.getElementById("menu").style.display = "none";
   document.getElementById("win").style.display = "none";
   document.getElementById("hud").style.display = "block";
+  document.getElementById("pause").style.display = "none";
+  camYaw = lookYaw = Math.atan2(player.pos.x, player.pos.z); camPitch = lookPitch = 0.28; // look from behind the player toward the hill
+  camera.position.set(player.pos.x + Math.sin(camYaw) * 4.6, player.pos.y + 3.2, player.pos.z + Math.cos(camYaw) * 4.6);
   updateHUD();
 }
 
@@ -1128,7 +1150,7 @@ function separate() {
   for (let i = 0; i < fighters.length; i++) for (let j = i + 1; j < fighters.length; j++) {
     const a = fighters[i], b = fighters[j]; if (a.dead || b.dead) continue;
     const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz);
-    if (d < 0.9 && d > 0.001) { const push = (0.9 - d) / 2; a.pos.x -= dx / d * push; a.pos.z -= dz / d * push; b.pos.x += dx / d * push; b.pos.z += dz / d * push; }
+    if (d < 0.9 && d > 0.001) { const push = (0.9 - d) / 2 * Math.min(1, dt * 10); a.pos.x -= dx / d * push; a.pos.z -= dz / d * push; b.pos.x += dx / d * push; b.pos.z += dz / d * push; }
   }
 }
 
@@ -1157,33 +1179,77 @@ function updateBot(f, dt) {
   f.wantMove = false;
   if (f.dead) return;
   const ai = f.ai; ai.t -= dt;
-  let target = null, bd = 1e9;
-  for (const o of fighters) { if (o === f || o.dead) continue; const d = o.pos.distanceTo(f.pos); if (d < bd) { bd = d; target = o; } }
-  let gx, gz, wantAttack = false;
-  const lowHp = f.hp < 30;
-  if (target && bd < 7 && !lowHp) {
-    gx = target.pos.x; gz = target.pos.z;
-    if (bd < f.def.range + 0.1) wantAttack = true;
-  } else if (lowHp && target && bd < 6) {
-    gx = f.pos.x - (target.pos.x - f.pos.x); gz = f.pos.z - (target.pos.z - f.pos.z);
-  } else {
-    if (ai.t <= 0) { ai.t = 2 + Math.random() * 2; ai.off = new THREE.Vector3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6); }
-    gx = ai.off ? ai.off.x : 0; gz = ai.off ? ai.off.z : 0;
-    if (target && bd < 3.2) { gx = target.pos.x; gz = target.pos.z; }
+  if (ai.slot === undefined) { ai.slot = null; ai.mode = "hill"; ai.modeT = 0; ai.react = 0; ai.stuckT = 0; ai.side = Math.random() < 0.5 ? 1 : -1; ai.detour = 0; ai.last = f.pos.clone(); ai.orbit = Math.random() * 6.28; }
+  ai.modeT -= dt;
+  const myR = Math.hypot(f.pos.x, f.pos.z);
+  const inZone = myR < ZONE_R - 0.3 && f.pos.y > HILL_H - 0.6;
+  // pick a personal spot inside the circle so bots spread out
+  if (!ai.slot || ai.t <= 0) { ai.t = 3.5 + Math.random() * 3; const ang = Math.random() * Math.PI * 2, rr = 0.8 + Math.random() * (ZONE_R - 2.2); ai.slot = new THREE.Vector3(Math.sin(ang) * rr, 0, Math.cos(ang) * rr); }
+  // nearest enemy, preferring one standing in the circle
+  let target = null, bd = 1e9, threat = null, td = 1e9;
+  for (const o of fighters) {
+    if (o === f || o.dead) continue;
+    const d = Math.hypot(o.pos.x - f.pos.x, o.pos.z - f.pos.z);
+    if (d < bd) { bd = d; target = o; }
+    if (o.onZone && d < td) { td = d; threat = o; }
   }
+  // decide mode with some commitment so bots don't flip-flop every frame
+  let want = "hill";
+  if (f.hp < 20 && target && bd < 4) want = "flee";
+  else if (inZone && threat && td < 6.5) want = "fight";
+  else if (inZone && target && bd < 4.5) want = "fight";
+  else if (!inZone && target && bd < 2.6) want = "fight";
+  else if (inZone) want = "hold";
+  if (ai.mode === "flee" && f.hp < 35 && target && bd < 6) want = "flee";
+  if (want !== ai.mode && (ai.modeT <= 0 || want === "flee")) { ai.mode = want; ai.modeT = want === "flee" ? 1.5 : 0.9; }
+  if (ai.mode === "fight" && (!target || bd > 8)) ai.mode = inZone ? "hold" : "hill";
+  let gx, gz, faceT = null;
+  if (ai.mode === "fight" && target) {
+    // close in to striking distance, slightly off-centre
+    const stop = f.def.range * 0.7;
+    if (bd > stop) { gx = target.pos.x; gz = target.pos.z; } else { gx = f.pos.x; gz = f.pos.z; }
+    faceT = target;
+  } else if (ai.mode === "flee" && target) {
+    gx = f.pos.x + (f.pos.x - target.pos.x); gz = f.pos.z + (f.pos.z - target.pos.z);
+    const r = Math.hypot(gx, gz); if (r > ARENA_R - 3) { gx *= (ARENA_R - 3) / r; gz *= (ARENA_R - 3) / r; }
+  } else if (ai.mode === "hold") {
+    gx = ai.slot.x; gz = ai.slot.z;
+    if (Math.hypot(gx - f.pos.x, gz - f.pos.z) < 0.6) { ai.orbit += dt * 0.8; gx = ai.slot.x; gz = ai.slot.z; }
+    if (target && bd < 7) faceT = target;
+  } else { gx = ai.slot.x; gz = ai.slot.z; }
   let dx = gx - f.pos.x, dz = gz - f.pos.z; const dl = Math.hypot(dx, dz);
-  if (dl > 0.3) {
-    dx /= dl; dz /= dl;
-    const dgx = f.pos.x - GRINDER.x, dgz = f.pos.z - GRINDER.z, dg = Math.hypot(dgx, dgz);
-    if (dg < GRINDER.r + 2.2) { dx += dgx / dg * 1.6; dz += dgz / dg * 1.6; const l = Math.hypot(dx, dz); dx /= l; dz /= l; }
-    for (const s of spikes) { const sx = f.pos.x - s.x, sz = f.pos.z - s.z, sd = Math.hypot(sx, sz); if (sd < s.r + 1.4) { dx += sx / sd * 1.2; dz += sz / sd * 1.2; } }
+  let mx = 0, mz = 0;
+  if (dl > 0.35) { mx = dx / dl; mz = dz / dl; }
+  // spread out: steer away from nearby fighters
+  for (const o of fighters) { if (o === f || o.dead) continue; const sx = f.pos.x - o.pos.x, sz = f.pos.z - o.pos.z, sd = Math.hypot(sx, sz); if (sd < 2.0 && sd > 0.01) { const k = (2.0 - sd) * (ai.mode === "fight" ? 0.35 : 0.8); mx += sx / sd * k; mz += sz / sd * k; } }
+  // traps: grinder always, spikes when they are up or about to pop
+  { const dgx = f.pos.x - GRINDER.x, dgz = f.pos.z - GRINDER.z, dg = Math.hypot(dgx, dgz); if (dg < GRINDER.r + 2.6 && dg > 0.01) { const k = 2.2 * (1 - (dg - GRINDER.r) / 2.6 + 0.3); mx += dgx / dg * k; mz += dgz / dg * k; } }
+  for (const s of spikes) { const sx = f.pos.x - s.x, sz = f.pos.z - s.z, sd = Math.hypot(sx, sz); const danger = s.ext > 0.15 || (s.warn && s.warn.material.opacity > 0.15); if (sd < s.r + 1.8 && sd > 0.01) { const k = danger ? 2.0 : 0.7; mx += sx / sd * k; mz += sz / sd * k; } }
+  // stuck detection: sidestep for a moment
+  const moved = Math.hypot(f.pos.x - ai.last.x, f.pos.z - ai.last.z); ai.last.copy(f.pos);
+  if (ai.detour > 0) ai.detour -= dt;
+  else if ((mx || mz) && moved < f.def.speed * dt * 0.2) { ai.stuckT += dt; if (ai.stuckT > 0.45) { ai.detour = 0.7; ai.stuckT = 0; ai.side = -ai.side; } } else ai.stuckT = 0;
+  if (ai.detour > 0) { const px = -mz, pz = mx; mx = mx * 0.3 + px * ai.side; mz = mz * 0.3 + pz * ai.side; }
+  const ml = Math.hypot(mx, mz);
+  if (ml > 0.15) {
+    mx /= ml; mz /= ml;
+    // smooth steering direction to avoid jitter
+    if (ai.sx === undefined) { ai.sx = mx; ai.sz = mz; }
+    const k = 1 - Math.exp(-dt * 9); ai.sx += (mx - ai.sx) * k; ai.sz += (mz - ai.sz) * k;
+    const sl = Math.hypot(ai.sx, ai.sz) || 1;
     const spd = f.def.speed * 0.92 * (f.attackT ? 0.45 : 1);
-    moveFighter(f, dx, dz, dt, spd);
+    moveFighter(f, ai.sx / sl, ai.sz / sl, dt, spd);
     f.wantMove = true; f.runTs = Math.min(2.3, spd / 3.4) * (f.def.robot ? 0.75 : 1);
-    if (!f.attackT) turnTo(f, Math.atan2(dx, dz), dt, 12);
+    if (!f.attackT && !faceT) turnTo(f, Math.atan2(ai.sx, ai.sz), dt, 10);
   }
-  if (target && bd < f.def.range + 0.2) turnTo(f, Math.atan2(target.pos.x - f.pos.x, target.pos.z - f.pos.z), dt, 18);
-  if (wantAttack || (target && bd < f.def.range)) startAttack(f);
+  if (faceT && !f.attackT) turnTo(f, Math.atan2(faceT.pos.x - f.pos.x, faceT.pos.z - f.pos.z), dt, 12);
+  if (f.attackT && faceT) turnTo(f, Math.atan2(faceT.pos.x - f.pos.x, faceT.pos.z - f.pos.z), dt, 8);
+  // attack only when in range, facing the enemy, after a short reaction delay; cooldown handled by startAttack
+  if (target && bd < f.def.range + 0.1 && ai.mode !== "flee") {
+    let e = ((Math.atan2(target.pos.x - f.pos.x, target.pos.z - f.pos.z) - f.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    if (Math.abs(e) < 0.7) { ai.react += dt; if (ai.react > 0.18 && f.attackCd <= 0 && !f.attackT) { turnTo(f, f.yaw + e, dt, 30); startAttack(f); ai.react = 0; } }
+    else { ai.react = 0; if (!f.attackT) turnTo(f, f.yaw + e, dt, 12); }
+  } else ai.react = 0;
 }
 
 const _qa = new THREE.Quaternion(), _qx = new THREE.Vector3(1, 0, 0), _qt = new THREE.Quaternion();
@@ -1252,14 +1318,23 @@ function updateHill(dt) {
 }
 function endGame(f) {
   gameOver = true;
-  const me = f.isPlayer;
-  document.getElementById("wintxt").textContent = me ? "VICTORY!" : "DEFEAT";
-  document.getElementById("wintxt").style.color = me ? "#FFB040" : "#ff5a4a";
-  document.getElementById("winsub").textContent = me ? "You captured the hill as " + f.def.name + " 👑" : f.name + " (" + f.def.name + ") captured the hill";
-  document.getElementById("win").className = me ? "victory" : "defeat";
-  document.getElementById("win").style.display = "flex";
-  if (me && f.acts.cheer) { f.anim = ""; playAnim(f, "cheer", 0.2, true); }
+  const me = f.isPlayer, w = document.getElementById("win");
+  w.className = "ui " + (me ? "victory" : "defeat"); // keep .ui so the overlay stays fixed and full-screen above the canvas
+  document.getElementById("wkick").textContent = me ? "HILL.IO · VICTORY" : "HILL.IO · " + f.def.name.toUpperCase();
+  document.getElementById("wintxt").textContent = me ? "KING OF THE HILL" : f.name + " WINS";
+  document.getElementById("winsub").textContent = me ? "You captured the hill as " + f.def.name : f.name + " captured the hill as " + f.def.name;
+  const secs = Math.max(0, Math.round((performance.now() - matchStart) / 1000)), mm = Math.floor(secs / 60), ss = String(secs % 60).padStart(2, "0");
+  document.getElementById("wstats").innerHTML = "<div><small>FIGHTER</small><b style='font-size:18px'>" + f.def.name + "</b></div><div><small>KILLS</small><b>" + f.kills + "</b></div><div><small>TIME</small><b>" + mm + ":" + ss + "</b></div>";
+  w.style.display = "flex";
+  paused = false; document.getElementById("pause").style.display = "none";
+  if (f.acts.cheer) { f.anim = ""; playAnim(f, "cheer", 0.2, true); }
   if (document.pointerLockElement) document.exitPointerLock();
+}
+function toMenu() {
+  document.getElementById("menu").style.display = "flex"; document.getElementById("win").style.display = "none"; document.getElementById("pause").style.display = "none"; document.getElementById("hud").style.display = "none";
+  running = false; gameOver = false; paused = false;
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (typeof buildMenu === "function") { try { fighters.forEach(updateLabel); } catch (e) {} }
 }
 
 // ---------------- camera ----------------
@@ -1386,13 +1461,23 @@ function updateMenu(dt, t) {
 }
 
 document.getElementById("play").onclick = () => startGame(chosen);
-document.getElementById("again").onclick = () => { document.getElementById("menu").style.display = "flex"; document.getElementById("win").style.display = "none"; document.getElementById("hud").style.display = "none"; running = false; };
+document.getElementById("again").onclick = () => startGame(chosen);
+document.getElementById("tomenu").onclick = toMenu;
+document.getElementById("pmenu").onclick = toMenu;
+document.getElementById("resume").onclick = () => setPaused(false);
+function setPaused(p) { if (!running || gameOver) return; paused = p; document.getElementById("pause").style.display = p ? "flex" : "none"; if (p && document.pointerLockElement) document.exitPointerLock(); }
+addEventListener("keydown", e => { if (e.code === "Escape" && running && !gameOver) setPaused(!paused); });
+// sensitivity (saved)
+let sensMul = 1; try { const v = parseFloat(localStorage.getItem("hillio_sens")); if (v >= 0.4 && v <= 2.5) sensMul = v; } catch (e) {}
+{ const sl = document.getElementById("sens"); sl.value = sensMul; const show = () => document.getElementById("sensv").textContent = Math.round(sensMul * 100) + "%"; show();
+  sl.oninput = () => { sensMul = parseFloat(sl.value); show(); try { localStorage.setItem("hillio_sens", sensMul); } catch (e) {} }; }
 
 // ---------------- main loop ----------------
 const clock = new THREE.Clock();
 let hudT = 0;
 function simulate(dt, t) {
-  if (running && !gameOver) {
+  if (running && !gameOver && !paused) {
+    matchT += dt;
     updatePlayer(dt);
     for (const f of fighters) if (!f.isPlayer) updateBot(f, dt);
     for (const f of fighters) updateFighterCommon(f, dt, t);
@@ -1411,6 +1496,7 @@ function frame() {
   if (window.__freeze) return;
   const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime;
   if (!running) { updateMenu(dt, t); renderer.render(menuScene, menuCam); return; }
+  smoothLook(dt);
   simulate(dt, t);
   renderer.render(scene, camera);
 }
@@ -1487,7 +1573,7 @@ function stageShot(kind) {
     for (let i = 0; i < 9; i++) addDecal(-5 + Math.random() * 9, 0.5 + Math.random() * 6, 2.2 + Math.random() * 2.2);
     addDecal(-3.2, 3.4, 3.0, true);
     addDecal(3, 3, 2.5, true);
-    console.log("PRECAM"); camYaw = Math.atan2(-(0 - me.pos.x), -(0 - me.pos.z)); camPitch = 0.36; camera.fov = 58; camera.updateProjectionMatrix();
+    console.log("PRECAM"); camYaw = Math.atan2(-(0 - me.pos.x), -(0 - me.pos.z)); camPitch = 0.36; lookYaw = camYaw; lookPitch = camPitch; camera.fov = 58; camera.updateProjectionMatrix();
     updateCamera(1); console.log("CAM1"); updateCamera(1); console.log("CAM2");
     updateHUD();
   }
