@@ -8,6 +8,10 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.4.21 (City Sim v3.20.12)
+
+- City Sim: one special gold Hellcat is parked on each map or match. It is a shiny gold muscle car, and only one spawns. If it is taken or destroyed, no new one appears that match. Jamal gets 2.5x top speed and acceleration in it, and other characters drive it at normal speed.
+
 ## V2.4.17 (City Sim v3.20.11)
 
 - City Sim: traffic signal lamps, heads, poles and caps are removed to cut about 300k triangles. Traffic cars drive through intersections and no longer stop for lights.
