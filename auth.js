@@ -741,18 +741,18 @@
     css.textContent =
       "#gg-owner-alert{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;" +
       "background:rgba(8,2,18,.72);font-family:'Avenir Next','Century Gothic','Segoe UI',Montserrat,system-ui,sans-serif;padding:16px;backdrop-filter:blur(3px);}" +
-      "#gg-owner-alert .gg-box{width:min(420px,100%);background:rgba(15,18,21,.97);color:#f4f6f8;border:2px solid #FF9000;border-radius:3px;padding:22px 20px 18px;" +
-      "box-shadow:0 0 18px #FF9000,0 0 48px rgba(255,144,0,.4),inset 0 0 18px rgba(255,144,0,.18);}" +
-      "#gg-owner-alert h2{margin:0 0 6px;font-size:18px;letter-spacing:.08em;text-transform:uppercase;color:#f4f6f8;text-shadow:0 0 10px #FF9000;}" +
+      "#gg-owner-alert .gg-box{width:min(420px,100%);background:rgba(15,18,21,.97);color:#f4f6f8;border:2px solid #4FC3F7;border-radius:3px;padding:22px 20px 18px;" +
+      "box-shadow:0 0 18px #4FC3F7,0 0 48px rgba(79,195,247,.4),inset 0 0 18px rgba(79,195,247,.18);}" +
+      "#gg-owner-alert h2{margin:0 0 6px;font-size:18px;letter-spacing:.08em;text-transform:uppercase;color:#f4f6f8;text-shadow:0 0 10px #4FC3F7;}" +
       "#gg-owner-alert p{margin:0 0 16px;font-size:15px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;}" +
       "#gg-owner-alert .gg-sub{margin:0 0 10px;color:#c9a4dc;font-size:12px;font-weight:600;}" +
-      "#gg-owner-alert button{height:42px;padding:0 16px;border:2px solid #FF9000;border-radius:3px;background:rgba(255,144,0,.2);color:#fff1e6;" +
-      "font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;width:100%;box-shadow:0 0 10px rgba(255,144,0,.55),inset 0 0 8px rgba(255,144,0,.25);}" +
-      "#gg-owner-alert button:hover{background:rgba(255,144,0,.38);}" +
+      "#gg-owner-alert button{height:42px;padding:0 16px;border:2px solid #4FC3F7;border-radius:3px;background:rgba(79,195,247,.2);color:#E1F5FE;" +
+      "font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;width:100%;box-shadow:0 0 10px rgba(79,195,247,.55),inset 0 0 8px rgba(79,195,247,.25);}" +
+      "#gg-owner-alert button:hover{background:rgba(79,195,247,.38);}" +
       "#gg-owner-alert .gg-actions{display:flex;gap:8px;}" +
       "#gg-owner-alert .gg-actions button{width:auto;flex:1;}" +
-      "#gg-owner-alert .gg-actions button.gg-alt{background:rgba(255,144,0,.08);color:#ffe0c7;border-color:rgba(255,144,0,.6);box-shadow:none;}" +
-      "#gg-owner-alert .gg-actions button.gg-alt:hover{background:rgba(255,144,0,.22);box-shadow:0 0 10px rgba(255,144,0,.55);}";
+      "#gg-owner-alert .gg-actions button.gg-alt{background:rgba(79,195,247,.08);color:#B3E5FC;border-color:rgba(79,195,247,.6);box-shadow:none;}" +
+      "#gg-owner-alert .gg-actions button.gg-alt:hover{background:rgba(79,195,247,.22);box-shadow:0 0 10px rgba(79,195,247,.55);}";
     document.head.appendChild(css);
   }
 
@@ -1392,17 +1392,17 @@
     var mount = function () {
       if (!document.body) return setTimeout(mount, 50);
       if (document.getElementById("gg-announce")) return;
-      var bc = a.tone === "warn" ? "#ff5a7a" : a.tone === "event" ? "#FF9000" : "#FF9000";
+      var bc = a.tone === "warn" ? "#ff5a7a" : a.tone === "event" ? "#4FC3F7" : "#4FC3F7";
       var bg = "rgba(15,18,21,.97)";
       var el = document.createElement("div");
       el.id = "gg-announce";
       el.setAttribute("role", "status");
       el.style.cssText = "position:fixed;left:50%;bottom:14px;transform:translateX(-50%);z-index:2147483645;max-width:min(720px,calc(100% - 20px));" +
         "background:" + bg + ";color:#f4f6f8;border:1.5px solid " + bc + ";border-radius:3px;padding:10px 12px 10px 16px;display:flex;align-items:center;gap:12px;" +
-        "font:600 14px/1.35 'Avenir Next','Century Gothic','Segoe UI',Montserrat,system-ui,sans-serif;box-shadow:0 0 14px " + bc + ",inset 0 0 12px rgba(255,144,0,.15);";
+        "font:600 14px/1.35 'Avenir Next','Century Gothic','Segoe UI',Montserrat,system-ui,sans-serif;box-shadow:0 0 14px " + bc + ",inset 0 0 12px rgba(79,195,247,.15);";
       el.innerHTML = '<span style="flex:1;min-width:0;overflow-wrap:anywhere"><b style="opacity:.75;font-size:11px;letter-spacing:.06em;text-transform:uppercase;display:block">Announcement' +
         (a.from ? " · " + escapeAlertHtml(a.from) : "") + "</b>" + escapeAlertHtml(a.text) + "</span>" +
-        '<button type="button" aria-label="Dismiss" style="border:1px solid rgba(255,144,0,.6);background:rgba(255,144,0,.12);color:#ffe0c7;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;flex:none">×</button>';
+        '<button type="button" aria-label="Dismiss" style="border:1px solid rgba(79,195,247,.6);background:rgba(79,195,247,.12);color:#B3E5FC;border-radius:8px;width:30px;height:30px;font-size:16px;cursor:pointer;flex:none">×</button>';
       el.querySelector("button").addEventListener("click", function () {
         try { localStorage.setItem("gg-ann-dismissed", a.id); } catch (e) {}
         if (el.parentNode) el.parentNode.removeChild(el);
@@ -1775,14 +1775,15 @@
     pop.id = "v3-pop";
     pop.setAttribute("style", "position:fixed;inset:0;z-index:2147483646;background:rgba(0,0,0,.72);display:flex;align-items:center;justify-content:center;padding:16px");
     pop.innerHTML =
-      '<div role="dialog" aria-modal="true" aria-labelledby="v3-pop-t" style="position:relative;width:min(440px,100%);max-height:92vh;overflow:auto;background:#0f1215;color:#f4f6f8;border:2px solid #FF9000;border-radius:4px;padding:28px 24px 20px;text-align:center;box-shadow:0 0 30px rgba(255,144,0,.35);font-family:Arial,\'Helvetica Neue\',Helvetica,sans-serif">' +
-      '<span style="position:absolute;top:-2px;left:-2px;width:18px;height:18px;border:3px solid #FF9000;border-right:0;border-bottom:0"></span>' +
-      '<span style="position:absolute;bottom:-2px;right:-2px;width:18px;height:18px;border:3px solid #FF9000;border-left:0;border-top:0"></span>' +
-      '<h2 id="v3-pop-t" style="margin:0 0 8px;font-size:28px;font-weight:700;letter-spacing:-0.02em;color:#f4f6f8">Grok Games <span style="color:#FF9000">v3</span> is here</h2>' +
+      '<div role="dialog" aria-modal="true" aria-labelledby="v3-pop-t" style="position:relative;width:min(440px,100%);max-height:92vh;overflow:auto;background:#0f1215;color:#f4f6f8;border:2px solid #4FC3F7;border-radius:4px;padding:28px 24px 20px;text-align:center;box-shadow:0 0 30px rgba(79,195,247,.35);font-family:Arial,\'Helvetica Neue\',Helvetica,sans-serif">' +
+      '<span style="position:absolute;top:-2px;left:-2px;width:18px;height:18px;border:3px solid #4FC3F7;border-right:0;border-bottom:0"></span>' +
+      '<span style="position:absolute;bottom:-2px;right:-2px;width:18px;height:18px;border:3px solid #4FC3F7;border-left:0;border-top:0"></span>' +
+      '<h2 id="v3-pop-t" style="margin:0 0 8px;font-size:28px;font-weight:700;letter-spacing:-0.02em;color:#f4f6f8">Grok Games <span style="color:#4FC3F7">v3</span> is here</h2>' +
       '<p style="margin:0 0 14px;color:#c9ced4;font-size:15px">The newest version of Grok Games is live on the v3 site.</p>' +
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
-      '<div style="color:#FF9000;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
+      '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.18</b> New look: the orange theme accents are now light blue</li>' +
       '<li><b style="color:#f4f6f8">2.4.17</b> City Sim: traffic signal lights and poles removed for less lag, cars now drive through intersections</li>' +
       '<li><b style="color:#f4f6f8">2.4.16</b> City Sim: less lag, city buildings and props now draw in fewer batches</li>' +
       '<li><b style="color:#f4f6f8">2.4.15</b> Hill.io: online multiplayer with invites, quick match, host start and CPU fill</li>' +
@@ -1803,7 +1804,7 @@
       '<li><b style="color:#f4f6f8">2.3.0</b> Live Sports Betting in the Casino</li>' +
       '<li><b style="color:#f4f6f8">2.2.x</b> New black and orange hub look</li>' +
       '</ul></div>' +
-      '<a id="v3-go" href="https://grok-games-v3.web.app/" style="display:block;background:#FF9000;color:#0a0c0e;text-decoration:none;font-size:22px;font-weight:700;padding:16px 20px;border-radius:4px;letter-spacing:.02em">Go to v3</a>' +
+      '<a id="v3-go" href="https://grok-games-v3.web.app/" style="display:block;background:#4FC3F7;color:#0a0c0e;text-decoration:none;font-size:22px;font-weight:700;padding:16px 20px;border-radius:4px;letter-spacing:.02em">Go to v3</a>' +
       '<button id="v3-stay" type="button" style="margin-top:14px;background:none;border:0;color:#a4abb3;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer">Stay on v2</button>' +
       '</div>';
     document.body.appendChild(pop);
