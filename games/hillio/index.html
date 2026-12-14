@@ -831,8 +831,7 @@ function buildCharacter(def, scn) {
     if (def.id === "neko") { const h = catHead(); mountAt(root, "head", h, hc.clone().add(new THREE.Vector3(0, 0.08, 0.02))); }
     if (def.id === "clown") { const h = clownHead(); mountAt(root, "head", h, hc.clone().add(new THREE.Vector3(0, 0.06, 0.02))); }
     if (def.id === "chef") {
-      const h = chefAddons(new THREE.Group()); mountAt(root, "head", h, hc.clone().add(new THREE.Vector3(0, 0.62, -0.03)));
-      const mu = new THREE.Group(); const dk = std(0x3a2418); for (const sx of [-1, 1]) { const m = sph(0.11, dk, sx * 0.09, 0, 0, 1.5, 0.7, 0.8); m.rotation.z = sx * -0.25; mu.add(m); } mountAt(root, "head", mu, hc.clone().add(new THREE.Vector3(0, -0.19, 0.5)));
+      const h = chefAddons(new THREE.Group()); mountAt(root, "head", h, hc.clone().add(new THREE.Vector3(0, 0.24, -0.03)));
       const ap = new THREE.Group(); const wh = std(0xfbfaf7, { roughness: 0.8 }); ap.add(box(0.66, 0.78, 0.05, wh, 0, 0, 0));
       for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.CircleGeometry(0.05 + Math.random() * 0.07, 12), new THREE.MeshBasicMaterial({ color: 0xb30d14 })); b.position.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.5, 0.027); ap.add(b); }
       mountAt(root, "spine", ap, new THREE.Vector3(0, 0.82, 0.37));
