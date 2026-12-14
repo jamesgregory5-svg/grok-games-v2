@@ -81,6 +81,23 @@
   .sens { display: block; margin: 6px 0 24px; color: #ffd9a0; font-weight: 800; font-size: 14px; letter-spacing: .08em; }
   .sens input { display: block; width: 100%; margin-top: 10px; accent-color: #FF9000; cursor: pointer; }
   .phint { margin-top: 16px; color: #9aa; font-size: 12px; }
+  #online { margin-left: 10px; background: transparent !important; color: #FF9000 !important; border: 2px solid #FF9000 !important; }
+  #onl { position: fixed; right: 16px; top: 70px; width: 330px; max-height: calc(100vh - 100px); overflow: auto; z-index: 25; display: none; padding: 14px 16px; background: rgba(10,12,14,.94); border: 2px solid #FF9000; border-radius: 14px; box-shadow: 0 0 30px rgba(255,144,0,.25); font-size: 14px; }
+  #onl.open { display: block; }
+  #onl .ohead { display: flex; justify-content: space-between; align-items: center; color: #FF9000; letter-spacing: .12em; font-size: 15px; }
+  #onl .x { background: none; border: 0; color: #aaa; font-size: 16px; cursor: pointer; }
+  #onl-st { color: #9aa; font-size: 12px; margin: 4px 0 10px; min-height: 14px; }
+  #onl button { padding: 7px 14px; font-weight: 900; font-size: 13px; background: #FF9000; color: #111; border: 0; border-radius: 8px; cursor: pointer; }
+  #onl button.alt { background: transparent; color: #FF9000; border: 2px solid #FF9000; }
+  #onl button.big { width: 100%; padding: 12px; font-size: 16px; margin: 10px 0 8px; }
+  #onl button:disabled { opacity: .45; cursor: default; }
+  #onl #o-leave { width: 100%; }
+  #onl .orow { display: flex; gap: 8px; } #onl .orow button { flex: 1; padding: 10px; }
+  #onl .osub { color: #FFB040; font-weight: 900; font-size: 11px; letter-spacing: .14em; margin: 14px 0 6px; }
+  #onl .oitem { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; margin: 3px 0; background: rgba(255,255,255,.05); border-radius: 8px; }
+  #onl .oitem i { color: #FFB040; font-style: normal; font-weight: 700; font-size: 12px; } #onl small { color: #8a9; }
+  #onl .onone { color: #9aa; font-size: 12px; margin: 6px 0; }
+  #onl .ocpu { display: block; margin: 10px 0 0; color: #ddd; cursor: pointer; } #onl .ocpu input { accent-color: #FF9000; }
 </style>
 </head>
 <body>
@@ -91,9 +108,10 @@
   <div id="mtop"><h1>HILL<span>.IO</span> <small>(TEST)</small></h1>
   <p>Free-for-all king of the hill. Stand in the glowing circle on top of the hill: your capture bar fills while you stay. Fill it to 100% to win. Die and it resets. Choose your fighter:</p></div>
   <div id="cards"></div>
-  <div id="mbot"><button id="play">PLAY AS <span id="pname"></span></button>
+  <div id="mbot"><button id="play">PLAY AS <span id="pname"></span></button> <button id="online">PLAY ONLINE</button>
   <p style="font-size:13px;margin-top:10px">WASD move · Mouse look (click to lock) · Shift sprint · Space attack</p></div>
 </div>
+<div id="onl"><div class="ohead"><b>HILL.IO ONLINE</b><button id="o-close" class="x">✕</button></div><div id="onl-st"></div><div id="onl-body"></div></div>
 <div id="hud" class="ui">
   <div id="plist" class="panel ui"></div>
   <div id="cap" class="panel ui"><div class="t">CAPTURING THE HILL</div><div class="big"><div class="fill"></div><span>0%</span></div></div>
@@ -988,8 +1006,8 @@ function pickBaseSpawn(f) {
   }
   const a = Math.random() * Math.PI * 2; return [Math.sin(a) * (HILL_R + 5), Math.cos(a) * (HILL_R + 5)];
 }
-function spawn(f) {
-  const [x, z] = pickBaseSpawn(f);
+function spawn(f, at) {
+  const [x, z] = at || pickBaseSpawn(f);
   f.pos.set(x, groundH(x, z), z);
   f.hp = f.maxHp; f.dead = false; f.invuln = 1.5; f.root.visible = true; f.label.visible = true; f.deadT = 0;
   resetPose(f);
@@ -1009,6 +1027,7 @@ function banner(text, sub, ms = 1800) {
 
 function kill(victim, killer, cause) {
   if (victim.dead) return;
+  netEv({ t: "k", v: victim.id, k: killer ? killer.id : null, c: cause || null });
   victim.dead = true; victim.deadT = 0; victim.respawnT = 3; victim.hp = 0; victim.prog = 0; victim.onZone = false; victim.attackT = 0; victim.hitT = 0; updateLabel(victim);
   victim.label.visible = false;
   for (const t of victim.trails) t.active = false;
@@ -1032,8 +1051,10 @@ function kill(victim, killer, cause) {
   if (victim.isPlayer) banner("YOU GOT SLAUGHTERED", "Capture progress lost · respawning at the hill base in 3…");
   else if (killer && killer.isPlayer) banner("KILL!", victim.name + " is in pieces", 1200);
 }
-function damage(victim, amount, killer, cause) {
+function damage(victim, amount, killer, cause, kx = 0, kz = 0) {
+  if (NET && NET.mt && !NET.isHost && !netApply) return;
   if (victim.dead || victim.invuln > 0 || gameOver) return;
+  netEv({ t: "h", v: victim.id, d: Math.round(amount), k: killer ? killer.id : null, c: cause || null, kx: Math.round(kx * 100) / 100, kz: Math.round(kz * 100) / 100 });
   victim.hp -= amount; updateLabel(victim);
   burst(victim.pos.x, victim.pos.y + 1.1, victim.pos.z, 6, 0.6);
   if (victim.hp <= 0) kill(victim, killer, cause);
@@ -1050,8 +1071,10 @@ function startAttack(f) {
   f.atk = { dur, hitAt: A.hit * dur, total: dur * 0.9 };
   f.attackT = 0.0001; f.attackCd = A.cd; f.hitDone = !!f.isMenu;
   f.anim = ""; playAnim(f, "attack", 0.1, true, A.ts);
+  f.atkN = (f.atkN || 0) + 1;
 }
 function resolveAttack(f) {
+  if (!auth()) return;
   const fwd = new THREE.Vector3(Math.sin(f.yaw), 0, Math.cos(f.yaw));
   for (const o of fighters) {
     if (o === f || o.dead) continue;
@@ -1059,8 +1082,8 @@ function resolveAttack(f) {
     if (dist < f.def.range + 0.3 && Math.abs(o.pos.y - f.pos.y) < 2.2) {
       d.y = 0; d.normalize();
       if (d.dot(fwd) > 0.25 || dist < 1.0) {
-        damage(o, f.def.dmg, f, "melee");
         o.pos.addScaledVector(d, 0.6);
+        damage(o, f.def.dmg, f, "melee", d.x * 0.6, d.z * 0.6);
         addDecal(o.pos.x + d.x * 0.5, o.pos.z + d.z * 0.5, 1.2);
       }
     }
@@ -1072,12 +1095,14 @@ function resolveAttack(f) {
   }
 }
 function explodeBarrel(b, by) {
+  if (!b.alive && netApply) return;
+  netEv({ t: "b", i: barrels.indexOf(b) });
   b.alive = false; b.g.visible = false; b.respawn = 14;
   explodeFX(b.x, groundH(b.x, b.z), b.z);
   addDecal(b.x, b.z, 4.5);
   for (const o of fighters) {
     const d = Math.hypot(o.pos.x - b.x, o.pos.z - b.z);
-    if (d < 4.2) { const dir = new THREE.Vector3(o.pos.x - b.x, 0, o.pos.z - b.z).normalize(); o.pos.addScaledVector(dir, 1.5); damage(o, 90 * (1 - d / 5.5) + 10, by, "barrel"); }
+    if (d < 4.2 && auth()) { const dir = new THREE.Vector3(o.pos.x - b.x, 0, o.pos.z - b.z).normalize(); o.pos.addScaledVector(dir, 1.5); damage(o, 90 * (1 - d / 5.5) + 10, by, "barrel"); }
   }
 }
 
@@ -1101,7 +1126,7 @@ function smoothLook(dt) { const k = 1 - Math.exp(-dt * 30); camYaw += (lookYaw -
 
 // ---------------- game state ----------------
 let running = false, gameOver = false, chosen = CHARS[0], paused = false, matchT = 0, matchStart = 0;
-window.__api = { explodeBarrel, barrels, scene, renderer, groundH, spikes, get gameOver() { return gameOver; }, THREE, startGame: c => startGame(CHARS[c]), kill: (f, k, c) => kill(f, k, c), spawn, CHARS, fighters, keys, get player() { return player; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; }, startAttack };
+window.__api = { explodeBarrel, barrels, scene, renderer, groundH, spikes, get gameOver() { return gameOver; }, THREE, startGame: c => startGame(CHARS[c]), kill: (f, k, c) => kill(f, k, c), spawn, CHARS, fighters, keys, get player() { return player; }, get camYaw() { return camYaw; }, set camYaw(v) { camYaw = v; lookYaw = v; }, startAttack };
 window.camera = camera; window.__st = () => ({ camYaw, player }); window.__fighters = () => fighters; window.__dbgGame = () => ({ running, gameOver, fighters: fighters.map(f => [f.name, f.def.id, Math.round(f.hp), +f.prog.toFixed(1), f.dead, f.pos.toArray().map(v=>+v.toFixed(1))]) });
 function updateHUD() {
   const sorted = [...fighters].sort((a, b) => b.prog - a.prog);
@@ -1122,9 +1147,10 @@ function startGame(charDef) {
   for (const f of fighters) { scene.remove(f.root); scene.remove(f.label); f.trails.forEach(t => scene.remove(t.m)); }
   fighters.length = 0;
   gameOver = false; running = true; paused = false; matchT = 0; matchStart = performance.now();
-  player = makeFighter(charDef, true, "YOU");
+  if (NET) NET.mt = 0;
+  player = makeFighter(charDef, true, "YOU"); player.id = "me";
   const others = CHARS.filter(c => c !== charDef);
-  for (let i = 0; i < 4; i++) makeFighter(others[i], false, BOT_NAMES[i]);
+  for (let i = 0; i < 4; i++) makeFighter(others[i], false, BOT_NAMES[i]).id = "cpu" + i;
   fighters.forEach(f => spawn(f));
   document.getElementById("menu").style.display = "none";
   document.getElementById("win").style.display = "none";
@@ -1292,11 +1318,11 @@ function updateFighterCommon(f, dt, t) {
     f.deadT += dt; f.respawnT -= dt;
     if (f.deadT > 1.8) f.root.visible = false;
     if (f.isPlayer && f.respawnT > 0) { const b = document.getElementById("banner"); if (b.style.display === "block") b.innerHTML = "YOU GOT SLAUGHTERED<small>Capture progress lost · respawning at the hill base in " + Math.ceil(f.respawnT) + "…</small>"; }
-    if (f.respawnT <= 0) { spawn(f); if (f.isPlayer) document.getElementById("banner").style.display = "none"; }
+    if (f.respawnT <= 0 && auth()) { const at = pickBaseSpawn(f); spawn(f, at); f.spawnSeq = (f.spawnSeq || 0) + 1; if (f === player && NET) NET.sq = f.spawnSeq; netEv({ t: "s", v: f.id, x: Math.round(at[0] * 100) / 100, z: Math.round(at[1] * 100) / 100, q: f.spawnSeq }); if (f.isPlayer) document.getElementById("banner").style.display = "none"; }
     return;
   }
   const dg = Math.hypot(f.pos.x - GRINDER.x, f.pos.z - GRINDER.z);
-  if (dg < GRINDER.r - 0.3) { burst(f.pos.x, f.pos.y + 0.5, f.pos.z, 30, 1.5); kill(f, null, "grinder"); return; }
+  if (dg < GRINDER.r - 0.3 && auth()) { burst(f.pos.x, f.pos.y + 0.5, f.pos.z, 30, 1.5); kill(f, null, "grinder"); return; }
   f.spikeCd -= dt;
   for (const s of spikes) if (s.ext > 0.6 && Math.hypot(f.pos.x - s.x, f.pos.z - s.z) < s.r && f.spikeCd <= 0) { f.spikeCd = 0.8; damage(f, 22, null, "spikes"); addDecal(f.pos.x, f.pos.z, 1.5); }
   f.root.position.copy(f.pos);
@@ -1305,6 +1331,7 @@ function updateFighterCommon(f, dt, t) {
 }
 
 function updateHill(dt) {
+  if (!auth()) return;
   for (const f of fighters) {
     f.onZone = !f.dead && Math.hypot(f.pos.x, f.pos.z) < ZONE_R && f.pos.y > HILL_H - 0.6;
     if (f.onZone && !gameOver) {
@@ -1317,7 +1344,12 @@ function updateHill(dt) {
   zoneRing.material.color.set(0xff9000);
 }
 function endGame(f) {
+  netEv({ t: "w", v: f.id });
   gameOver = true;
+  const onlineM = !!(NET && NET.mt);
+  document.getElementById("again").textContent = onlineM ? "BACK TO LOBBY" : "PLAY AGAIN";
+  document.getElementById("tomenu").textContent = onlineM ? "LEAVE ROOM" : "CHARACTER SELECT";
+  if (onlineM && f === player && !NET.xpGiven) { NET.xpGiven = true; try { GrokAuth.awardXp && GrokAuth.awardXp(50); } catch (e) {} }
   const me = f.isPlayer, w = document.getElementById("win");
   w.className = "ui " + (me ? "victory" : "defeat"); // keep .ui so the overlay stays fixed and full-screen above the canvas
   document.getElementById("wkick").textContent = me ? "HILL.IO · VICTORY" : "HILL.IO · " + f.def.name.toUpperCase();
@@ -1330,7 +1362,8 @@ function endGame(f) {
   if (f.acts.cheer) { f.anim = ""; playAnim(f, "cheer", 0.2, true); }
   if (document.pointerLockElement) document.exitPointerLock();
 }
-function toMenu() {
+function toMenu(keepRoom) {
+  if (NET) { if (NET.rid && !keepRoom) leaveRoom(); NET.mt = 0; if (NET.rid) { ["ev", "gs", "in"].forEach(k => NET.db.ref("hillio/rooms/" + NET.rid + "/" + k).off()); document.getElementById("onl").classList.add("open"); drawOnl(); } }
   document.getElementById("menu").style.display = "flex"; document.getElementById("win").style.display = "none"; document.getElementById("pause").style.display = "none"; document.getElementById("hud").style.display = "none";
   running = false; gameOver = false; paused = false;
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1377,7 +1410,7 @@ function updateFX(dt, t) {
   }
   grinderBlades.children.forEach(r => r.rotation.x += dt * 9 * r.userData.dir);
   for (const sp of spikes) {
-    const tt = (t + sp.ph) % 4.4; let ext, glow = 0;
+    const tt = (spikeClock(t) + sp.ph) % 4.4; let ext, glow = 0;
     const eo = k => 1 - Math.pow(1 - k, 3), eio = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
     if (tt < 2.2) ext = 0.06;
     else if (tt < 2.95) { ext = 0.06; glow = smooth(2.2, 2.55, tt) * (0.65 + 0.35 * Math.sin((tt - 2.2) * 20)); }
@@ -1413,7 +1446,8 @@ function layoutMenu() {
 }
 function pipRow(label, n) { let s = "<div class='pr'><span>" + label + "</span>"; for (let i = 0; i < 5; i++) s += "<i class='" + (i < n ? "on" : "") + "'></i>"; return s + "</div>"; }
 function selectChar(c) {
-  chosen = c; menuChars.forEach(m => { m.card.classList.toggle("sel", m.def === c); });
+  chosen = c;
+  if (typeof NET !== "undefined" && NET && NET.rid) NET.db.ref("hillio/rooms/" + NET.rid + "/pl/" + NET.me + "/c").set(CHARS.indexOf(c)).catch(() => {}); menuChars.forEach(m => { m.card.classList.toggle("sel", m.def === c); });
   document.getElementById("pname").textContent = c.name.toUpperCase();
   const m = menuChars.find(m => m.def === c); if (m) { m.cycle = 99; }
 }
@@ -1461,9 +1495,9 @@ function updateMenu(dt, t) {
 }
 
 document.getElementById("play").onclick = () => startGame(chosen);
-document.getElementById("again").onclick = () => startGame(chosen);
-document.getElementById("tomenu").onclick = toMenu;
-document.getElementById("pmenu").onclick = toMenu;
+document.getElementById("again").onclick = () => { if (NET && NET.rid) { if (NET.isHost) NET.db.ref("hillio/rooms/" + NET.rid + "/st").set("lobby").catch(() => {}); toMenu(true); } else startGame(chosen); };
+document.getElementById("tomenu").onclick = () => toMenu(false);
+document.getElementById("pmenu").onclick = () => toMenu(false);
 document.getElementById("resume").onclick = () => setPaused(false);
 function setPaused(p) { if (!running || gameOver) return; paused = p; document.getElementById("pause").style.display = p ? "flex" : "none"; if (p && document.pointerLockElement) document.exitPointerLock(); }
 addEventListener("keydown", e => { if (e.code === "Escape" && running && !gameOver) setPaused(!paused); });
@@ -1476,14 +1510,15 @@ let sensMul = 1; try { const v = parseFloat(localStorage.getItem("hillio_sens"))
 const clock = new THREE.Clock();
 let hudT = 0;
 function simulate(dt, t) {
-  if (running && !gameOver && !paused) {
+  if (running && !gameOver && (!paused || (NET && NET.mt))) {
     matchT += dt;
     updatePlayer(dt);
-    for (const f of fighters) if (!f.isPlayer) updateBot(f, dt);
+    for (const f of fighters) { if (f.isPlayer) continue; if (f.remote || !auth()) netInterp(f, dt); else updateBot(f, dt); }
     for (const f of fighters) updateFighterCommon(f, dt, t);
     separate();
     updateHill(dt);
     hudT += dt; if (hudT > 0.15) { hudT = 0; updateHUD(); }
+    netSend(dt);
   } else if (running) {
     for (const f of fighters) updateFighterAnim(f, dt, t);
   }
@@ -1500,6 +1535,248 @@ function frame() {
   simulate(dt, t);
   renderer.render(scene, camera);
 }
+
+
+// ---------------- online multiplayer (v2.4.15) ----------------
+// Host-authoritative: the host runs CPUs, hits, deaths, traps, capture bars and the win; everyone sends their own position ~12Hz.
+let NET = null; // { db, me, name, off, rid, isHost, room, mt, refs }
+let netApply = false;
+const auth = () => !NET || !NET.mt || NET.isHost;
+const netNow = () => Date.now() + (NET ? NET.off : 0);
+function spikeClock(t) { return NET && NET.mt ? (netNow() / 1000) % 4400 : t; }
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function fById(id) { return fighters.find(f => f.id === id) || null; }
+function netEv(o) {
+  if (!NET || !NET.mt || !NET.isHost || netApply) return;
+  o.m = NET.mt; o.h = NET.me;
+  NET.db.ref("hillio/rooms/" + NET.rid + "/ev").push(o).catch(() => {});
+}
+function onNetEv(sn) {
+  const e = sn.val(); if (!e || !NET || e.m !== NET.mt || e.h === NET.me) return;
+  if (NET.seen[sn.key]) return; NET.seen[sn.key] = 1;
+  const v = fById(e.v);
+  netApply = true;
+  try {
+    if (e.t === "h" && v) { v.invuln = 0; damage(v, e.d, fById(e.k), e.c || "melee"); if (v === player && (e.kx || e.kz)) { player.pos.x += e.kx; player.pos.z += e.kz; } }
+    else if (e.t === "k" && v) kill(v, fById(e.k), e.c);
+    else if (e.t === "s" && v) { spawn(v, [e.x, e.z]); v.spawnSeq = e.q || 0; if (v === player) { NET.sq = e.q || 0; document.getElementById("banner").style.display = "none"; } }
+    else if (e.t === "b" && barrels[e.i]) explodeBarrel(barrels[e.i], null);
+    else if (e.t === "w" && v && !gameOver) endGame(v);
+  } catch (err) { console.warn(err); }
+  netApply = false;
+}
+function netAttack(f, n) { if (n > (f.atkN || 0)) { if (!f.dead) { f.attackCd = 0; f.attackT = 0; startAttack(f); } f.atkN = n; } }
+function netInterp(f, dt) {
+  const n = f.net; if (!n || !n.has || f.dead) { if (f.dead) f.wantMove = false; return; }
+  const dx = n.x - f.pos.x, dz = n.z - f.pos.z;
+  if (dx * dx + dz * dz > 36) { f.pos.x = n.x; f.pos.z = n.z; }
+  else { const k = 1 - Math.exp(-dt * 14); f.pos.x += dx * k; f.pos.z += dz * k; }
+  f.pos.y = groundH(f.pos.x, f.pos.z);
+  turnTo(f, n.yaw, dt, 14);
+  f.wantMove = n.mv > 0; if (n.mv > 0) f.runTs = n.mv;
+}
+function netSend(dt) {
+  if (!NET || !NET.mt || !player) return;
+  NET.sendT -= dt; if (NET.sendT > 0) return; NET.sendT = 1 / 12;
+  const p = player, rnd = v => Math.round(v * 100) / 100;
+  NET.db.ref("hillio/rooms/" + NET.rid + "/in/" + NET.me).set({ x: rnd(p.pos.x), z: rnd(p.pos.z), y: rnd(p.yaw), m: p.wantMove ? rnd(p.runTs) : 0, a: p.atkN || 0, q: NET.sq || 0, mt: NET.mt }).catch(() => {});
+  if (NET.isHost) {
+    NET.gsT = (NET.gsT || 0) + 1; if (NET.gsT % 1 !== 0) return;
+    const g = {};
+    for (const f of fighters) g[f.id] = [rnd(f.pos.x), rnd(f.pos.z), rnd(f.yaw), f.wantMove && !f.dead ? rnd(f.runTs) : 0, f.atkN || 0, Math.max(0, Math.round(f.hp)), Math.round(f.prog * 10) / 10, f.dead ? 1 : 0, f.kills, f.onZone ? 1 : 0];
+    NET.db.ref("hillio/rooms/" + NET.rid + "/gs").set({ mt: NET.mt, f: g }).catch(() => {});
+  }
+}
+function onGs(sn) {
+  const v = sn.val(); if (!v || !NET || v.mt !== NET.mt || NET.isHost || !running) return;
+  for (const id in v.f || {}) {
+    const f = fById(id); if (!f) continue; const a = v.f[id];
+    if (!f.human) { f.net = f.net || {}; Object.assign(f.net, { has: true, x: a[0], z: a[1], yaw: a[2], mv: a[3] }); netAttack(f, a[4]); }
+    let ch = false;
+    if (!f.dead && Math.abs(f.hp - a[5]) > 0.5) { f.hp = a[5]; ch = true; }
+    if (Math.floor(f.prog) !== Math.floor(a[6])) ch = true;
+    f.prog = a[6]; f.kills = a[8]; f.onZone = !!a[9];
+    if (ch) updateLabel(f);
+  }
+}
+function onIn(sn) {
+  if (!NET || !running) return; const v = sn.val(); const f = fById(sn.key);
+  if (!v || !f || f === player || !f.human || v.mt !== NET.mt) return;
+  if (NET.isHost && (v.q || 0) < (f.spawnSeq || 0)) return; // stale packet from before a respawn
+  f.net = f.net || {}; Object.assign(f.net, { has: true, x: v.x, z: v.z, yaw: v.y, mv: v.m });
+  netAttack(f, v.a || 0);
+}
+function removeFighter(f) {
+  scene.remove(f.root); scene.remove(f.label); f.trails.forEach(t => scene.remove(t.m));
+  const i = fighters.indexOf(f); if (i >= 0) fighters.splice(i, 1);
+}
+
+// ---- lobby / rooms ----
+const onl = () => document.getElementById("onl");
+function netStatus(t) { const s = document.getElementById("onl-st"); if (s) s.textContent = t; }
+async function netInit() {
+  if (NET) return true;
+  try { await GrokAuth.whenReady(); } catch (e) {}
+  const uid = window.GrokAuth && GrokAuth.currentUid && GrokAuth.currentUid();
+  if (!(window.GrokAuth && GrokAuth.usesOnlineAccounts && GrokAuth.usesOnlineAccounts() && uid && window.firebase && firebase.database)) return false;
+  NET = { db: firebase.database(), me: uid, name: String((GrokAuth.currentUser && GrokAuth.currentUser()) || "Player").slice(0, 16), off: 0, rid: null, isHost: false, room: null, mt: 0, seen: {}, sq: 0, sendT: 0, online: [], invited: {}, rooms: [] };
+  NET.db.ref(".info/serverTimeOffset").on("value", s => { NET.off = Number(s.val()) || 0; });
+  try { GrokAuth.watchOnline(rows => { NET.online = rows || []; drawOnl(); }); } catch (e) {}
+  NET.db.ref("hillio/rooms").orderByChild("at").startAt(Date.now() - 3600000).on("value", s => {
+    const v = s.val() || {}, now = netNow(); NET.rooms = [];
+    for (const k in v) { const r = v[k]; if (!r) continue; if (r.at < now - 600000) { NET.db.ref("hillio/rooms/" + k).remove().catch(() => {}); continue; }
+      const n = Object.keys(r.pl || {}).length; if (r.pub && r.st === "lobby" && r.at > now - 30000 && n > 0 && n < 6) NET.rooms.push({ rid: k, hn: r.hn, n }); }
+    drawOnl();
+  });
+  setInterval(() => { if (NET.rid) { NET.db.ref("hillio/rooms/" + NET.rid + "/pl/" + NET.me + "/at").set(firebase.database.ServerValue.TIMESTAMP).catch(() => {}); if (NET.isHost) NET.db.ref("hillio/rooms/" + NET.rid + "/at").set(firebase.database.ServerValue.TIMESTAMP).catch(() => {}); } drawOnl(); }, 5000);
+  addEventListener("pagehide", () => { if (NET.rid) { try { NET.db.ref("hillio/rooms/" + NET.rid + "/pl/" + NET.me).remove(); } catch (e) {} } });
+  return true;
+}
+function newRid() { const A = "abcdefghijkmnopqrstuvwxyz23456789"; let s = ""; for (let i = 0; i < 10; i++) s += A[Math.floor(Math.random() * A.length)]; return s; }
+async function createRoom() {
+  if (!(await netInit())) return netStatus("Online play needs a signed-in account on the live site.");
+  if (NET.rid) return;
+  const rid = newRid(), TS = firebase.database.ServerValue.TIMESTAMP;
+  try {
+    await NET.db.ref("hillio/rooms/" + rid).set({ host: NET.me, hn: NET.name, at: TS, st: "lobby", cpu: true, pub: true });
+    await joinRoom(rid);
+  } catch (e) { netStatus("Could not create a room."); console.warn(e); }
+}
+async function joinRoom(rid) {
+  if (!(await netInit())) return netStatus("Online play needs a signed-in account on the live site.");
+  if (!/^[A-Za-z0-9_-]{4,40}$/.test(rid || "")) return;
+  if (NET.rid === rid) return;
+  if (NET.rid) await leaveRoom();
+  const plRef = NET.db.ref("hillio/rooms/" + rid + "/pl/" + NET.me);
+  try { await plRef.set({ n: NET.name, c: CHARS.indexOf(chosen), at: firebase.database.ServerValue.TIMESTAMP }); }
+  catch (e) { netStatus("That room is gone."); return; }
+  plRef.onDisconnect().remove();
+  NET.db.ref("hillio/rooms/" + rid + "/in/" + NET.me).onDisconnect().remove();
+  NET.rid = rid; NET.mt = 0; NET.room = null;
+  const rr = NET.db.ref("hillio/rooms/" + rid);
+  NET.refs = [rr];
+  rr.on("value", s => onRoom(s.val()));
+  onl().classList.add("open");
+  drawOnl();
+}
+async function leaveRoom() {
+  if (!NET || !NET.rid) return;
+  const rid = NET.rid; for (const r of NET.refs || []) r.off();
+  ["ev", "gs", "in"].forEach(k => NET.db.ref("hillio/rooms/" + rid + "/" + k).off());
+  const R = NET.room; NET.rid = null; NET.room = null; NET.mt = 0; NET.isHost = false;
+  try {
+    await NET.db.ref("hillio/rooms/" + rid + "/in/" + NET.me).remove();
+    await NET.db.ref("hillio/rooms/" + rid + "/pl/" + NET.me).remove();
+    if (R && R.host === NET.me) { const others = Object.keys(R.pl || {}).filter(u => u !== NET.me); if (!others.length) await NET.db.ref("hillio/rooms/" + rid).remove(); else await NET.db.ref("hillio/rooms/" + rid + "/host").set(others.sort()[0]).catch(() => {}); }
+  } catch (e) {}
+  if (running) toMenu(true);
+  drawOnl();
+}
+function onRoom(R) {
+  if (!NET || !NET.rid) return;
+  if (!R || !R.host) { const was = NET.rid; NET.rid = null; NET.room = null; NET.mt = 0; NET.isHost = false; if (running) { toMenu(true); } netStatus("The room closed."); drawOnl(); return; }
+  if (!R.pl || !R.pl[NET.me]) { NET.rid = null; NET.room = null; NET.mt = 0; NET.isHost = false; if (running) toMenu(true); drawOnl(); return; }
+  NET.room = R;
+  const wasHost = NET.isHost;
+  NET.isHost = R.host === NET.me;
+  // host left: lowest remaining uid takes over
+  if (!R.pl[R.host]) { const cand = Object.keys(R.pl).sort()[0]; if (cand === NET.me) NET.db.ref("hillio/rooms/" + NET.rid + "/host").set(NET.me).catch(() => {}); }
+  if (NET.isHost && !wasHost && NET.mt) { feed("<span style='color:#ffb040'>You are now the host</span>"); }
+  if (running && NET.mt) { // players who left the match
+    for (const f of fighters.slice()) if (f.human && f !== player && !R.pl[f.id]) { feed("<span style='color:#ff6b6b'>" + esc(f.name) + "</span> left the match"); removeFighter(f); }
+  }
+  if (R.st === "play" && R.mt && R.mt !== NET.mt && R.ro && R.ro[NET.me]) startOnlineGame(R);
+  else if (R.st === "lobby" && NET.mt) { NET.mt = 0; if (running) toMenu(true); }
+  drawOnl();
+}
+function drawOnl() {
+  const box = document.getElementById("onl-body"); if (!box || !NET) return;
+  const R = NET.room; let h = "";
+  if (!NET.rid) {
+    h += "<div class='orow'><button id='o-create'>CREATE ROOM</button><button id='o-quick' class='alt'>QUICK MATCH</button></div>";
+    h += "<div class='osub'>OPEN ROOMS</div>" + (NET.rooms.length ? NET.rooms.map(r => "<div class='oitem'><span>" + esc(r.hn || "Room") + " <small>" + r.n + "/6</small></span><button data-join='" + esc(r.rid) + "'>JOIN</button></div>").join("") : "<div class='onone'>No open rooms. Create one and invite friends.</div>");
+  } else if (R) {
+    const ids = Object.keys(R.pl || {}).sort();
+    h += "<div class='osub'>" + esc((R.hn || "Host")) + "'s ROOM · " + ids.length + "/6</div>";
+    h += ids.map(u => { const p = R.pl[u]; const c = CHARS[p.c] || CHARS[0]; return "<div class='oitem'><span>" + (u === R.host ? "👑 " : "") + esc(p.n) + (u === NET.me ? " <small>(you)</small>" : "") + "</span><i>" + esc(c.name) + "</i></div>"; }).join("");
+    h += "<label class='ocpu'><input type='checkbox' id='o-cpu' " + (R.cpu !== false ? "checked" : "") + (NET.isHost ? "" : " disabled") + "> Fill empty slots with CPUs</label>";
+    if (R.st === "play" && !NET.mt) h += "<div class='onone'>A match is in progress. You will join the next one.</div>";
+    h += NET.isHost ? "<button id='o-start' class='big'>START MATCH</button>" : "<div class='onone'>Pick your fighter. Waiting for the host to start…</div>";
+    h += "<button id='o-leave' class='alt'>LEAVE ROOM</button>";
+    const now = Date.now();
+    const rows = NET.online.filter(u => !u.me && u.uid !== NET.me && !(R.pl || {})[u.uid]);
+    h += "<div class='osub'>INVITE ONLINE PLAYERS</div>" + (rows.length ? rows.map(u => { const sent = NET.invited[u.uid] && now - NET.invited[u.uid] < 60000; return "<div class='oitem'><span>" + esc(u.name) + " <small>" + esc(u.st === "game" ? "in a game" : u.st) + "</small></span><button data-inv='" + esc(u.uid) + "' data-n='" + esc(u.name) + "'" + (sent ? " disabled" : "") + ">" + (sent ? "SENT" : "INVITE") + "</button></div>"; }).join("") : "<div class='onone'>Nobody else is online right now.</div>");
+  }
+  box.innerHTML = h;
+  document.getElementById("play").style.display = NET.rid ? "none" : "";
+}
+function invite(uid, name) {
+  if (!NET || !NET.rid) return;
+  const ref = NET.db.ref("hillio/inv/" + uid + "/" + NET.me);
+  ref.set({ from: NET.me, fromName: NET.name.slice(0, 24), mid: NET.rid, at: firebase.database.ServerValue.TIMESTAMP, status: "pending" }).then(() => {
+    NET.invited[uid] = Date.now(); netStatus("Invite sent to " + name + "."); drawOnl();
+    try { ref.onDisconnect().remove(); } catch (e) {}
+    setTimeout(() => ref.remove().catch(() => {}), 60000);
+  }).catch(() => netStatus("Could not send the invite."));
+}
+async function quickMatch() {
+  if (!(await netInit())) return netStatus("Online play needs a signed-in account on the live site.");
+  const r = NET.rooms.slice().sort((a, b) => b.n - a.n)[0];
+  if (r) joinRoom(r.rid); else createRoom();
+}
+async function hostStart() {
+  const R = NET && NET.room; if (!R || !NET.isHost) return;
+  const ids = Object.keys(R.pl || {}).sort(), ro = {}, used = [];
+  const tmp = { pos: new THREE.Vector3() };
+  const spot = () => { for (let i = 0; i < 40; i++) { const [x, z] = pickBaseSpawn(tmp); if (used.every(([a, b]) => Math.hypot(a - x, b - z) > 4)) { used.push([x, z]); return [x, z]; } } const [x, z] = pickBaseSpawn(tmp); return [x, z]; };
+  ids.forEach(u => { const [x, z] = spot(); ro[u] = { n: String(R.pl[u].n).slice(0, 16), c: R.pl[u].c | 0, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; });
+  if (R.cpu !== false) { let k = 0; const taken = ids.map(u => R.pl[u].c | 0); while (ids.length + k < 5) { const free = CHARS.map((c, i) => i).filter(i => !taken.includes(i)); const c = free.length ? free[k % free.length] : k % CHARS.length; taken.push(c); const [x, z] = spot(); ro["cpu" + k] = { n: BOT_NAMES[k % BOT_NAMES.length], c, b: 1, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 }; k++; } }
+  const mt = Date.now();
+  await NET.db.ref("hillio/rooms/" + NET.rid).update({ ev: null, gs: null, ro, mt, st: "play", at: firebase.database.ServerValue.TIMESTAMP });
+}
+function startOnlineGame(R) {
+  for (const f of fighters) { scene.remove(f.root); scene.remove(f.label); f.trails.forEach(t => scene.remove(t.m)); }
+  fighters.length = 0; player = null;
+  NET.mt = R.mt; NET.seen = {}; NET.sq = 0; NET.sendT = 0; NET.xpGiven = false;
+  gameOver = false; running = true; paused = false; matchT = 0; matchStart = performance.now();
+  for (const id of Object.keys(R.ro).sort()) {
+    const e = R.ro[id], def = CHARS[e.c] || CHARS[0], me = id === NET.me;
+    const f = makeFighter(def, me, me ? "YOU" : String(e.n || "Player").slice(0, 16));
+    f.id = id; f.human = !e.b; f.remote = !me && !e.b; f.spawnSeq = 0; f.atkN = 0;
+    if (me) player = f;
+    spawn(f, [e.x, e.z]);
+  }
+  const base = "hillio/rooms/" + NET.rid;
+  ["ev", "gs", "in"].forEach(k => NET.db.ref(base + "/" + k).off());
+  NET.db.ref(base + "/ev").on("child_added", onNetEv);
+  NET.db.ref(base + "/gs").on("value", onGs);
+  const inRef = NET.db.ref(base + "/in"); inRef.on("child_added", onIn); inRef.on("child_changed", onIn);
+  document.getElementById("menu").style.display = "none"; document.getElementById("win").style.display = "none"; document.getElementById("pause").style.display = "none";
+  document.getElementById("hud").style.display = "block"; onl().classList.remove("open");
+  camYaw = lookYaw = Math.atan2(player.pos.x, player.pos.z); camPitch = lookPitch = 0.28;
+  camera.position.set(player.pos.x + Math.sin(camYaw) * 4.6, player.pos.y + 3.2, player.pos.z + Math.cos(camYaw) * 4.6);
+  updateHUD();
+}
+window.__ggJoinHillio = item => { joinRoom(item.mid); };
+document.getElementById("onl").addEventListener("click", e => {
+  const t = e.target.closest("button,input"); if (!t) return;
+  e.stopPropagation();
+  if (t.id === "o-create") createRoom();
+  else if (t.id === "o-quick") quickMatch();
+  else if (t.id === "o-leave") leaveRoom();
+  else if (t.id === "o-start") hostStart();
+  else if (t.id === "o-close") onl().classList.remove("open");
+  else if (t.id === "o-cpu" && NET && NET.isHost) NET.db.ref("hillio/rooms/" + NET.rid + "/cpu").set(t.checked).catch(() => {});
+  else if (t.dataset.join) joinRoom(t.dataset.join);
+  else if (t.dataset.inv) invite(t.dataset.inv, t.dataset.n);
+});
+document.getElementById("online").onclick = async e => {
+  e.stopPropagation();
+  onl().classList.add("open"); netStatus("Connecting…");
+  if (await netInit()) { netStatus("Online as " + NET.name); drawOnl(); }
+  else netStatus("Online play needs a signed-in account on the live site.");
+};
+window.__net = () => NET; window.__hostStart = hostStart; window.__createRoom = createRoom; window.__joinRoom = joinRoom; window.__leaveRoom = leaveRoom;
 
 // ---------------- screenshot staging ----------------
 function place(f, x, z, yaw, anim, tAnim = 0.3) { console.log("PLACE", f.name, x, z);
@@ -1600,6 +1877,7 @@ function stageShot(kind) {
     camera.position.set(0, 14, 34); camera.lookAt(0, 3, 0);
     frame();
     window.__READY__ = true;
+    { const q = new URLSearchParams(location.search), rid = q.get("rid"); if (rid) { try { history.replaceState(null, "", location.pathname); } catch (e) {} joinRoom(rid); } }
   } catch (e) { console.error(e); window.__ERROR__ = String(e && e.stack || e); document.getElementById("loading").textContent = "Error: " + e; }
 })();
 </script>

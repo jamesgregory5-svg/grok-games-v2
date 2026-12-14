@@ -829,7 +829,7 @@
             "</div>" +
           "</div>";
       } else if (item.kind === "invite") {
-        var gameName = item.game === "tour-sim" ? "Tour Sim" : item.game === "pong" ? "Pong 1v1" : item.game === "casino" ? "Grok Casino" : item.game === "tankio" ? "Tank.io" : "City Sim";
+        var gameName = item.game === "tour-sim" ? "Tour Sim" : item.game === "pong" ? "Pong 1v1" : item.game === "casino" ? "Grok Casino" : item.game === "tankio" ? "Tank.io" : item.game === "hillio" ? "Hill.io" : "City Sim";
         var detail = item.game === "pong"
           ? (item.fromName || "Someone") + " invited you to a Pong 1v1 match."
           : item.game === "tour-sim"
@@ -842,6 +842,8 @@
           ? (item.fromName || "Someone") + " invited you to a Casino Hold'em table."
           : item.game === "tankio"
           ? (item.fromName || "Someone") + " invited you to their Tank.io party."
+          : item.game === "hillio"
+          ? (item.fromName || "Someone") + " invited you to a Hill.io online match."
           : (item.fromName || "Someone") + " challenges you to a best-of-" + (item.bestOf || 3) + " City Sim duel.";
         html =
           '<div class="gg-box">' +
@@ -933,6 +935,13 @@
           try { window.__ggJoinTankio(item); return; } catch (e) {}
         }
         location.href = gamesPageUrl("tankio", "pt=" + encodeURIComponent(item.pid || item.from || "") + "&from=" + encodeURIComponent(item.from || ""));
+        return;
+      }
+      if (item.game === "hillio") {
+        if (typeof window.__ggJoinHillio === "function") {
+          try { window.__ggJoinHillio(item); return; } catch (e) {}
+        }
+        location.href = gamesPageUrl("hillio", "rid=" + encodeURIComponent(item.mid || "") + "&from=" + encodeURIComponent(item.from || ""));
         return;
       }
       if (item.game === "casino") {
@@ -1144,6 +1153,7 @@
     var stopPong = startInviteWatch("pong/inv/", "pong", ["mid"]);
     var stopCasino = startInviteWatch("casino/inv/", "casino", ["mid"]);
     var stopTank = startInviteWatch("tankio/inv/", "tankio", ["pid"]);
+    var stopHill = startInviteWatch("hillio/inv/", "hillio", ["mid"]);
     var stopMsg = startMessageWatch();
     var stopSocial = startSocialWatch();
     startAnnounceWatch();
@@ -1156,6 +1166,7 @@
       try { stopTour(); } catch (e) {}
       try { stopFfa(); } catch (e) {}
       try { stopPong(); } catch (e) {}
+      try { stopHill(); } catch (e) {}
       try { stopCasino(); } catch (e) {}
       try { stopMsg(); } catch (e) {}
       try { stopSocial(); } catch (e) {}
@@ -1772,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#FF9000;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.15</b> Hill.io: online multiplayer with invites, quick match, host start and CPU fill</li>' +
       '<li><b style="color:#f4f6f8">2.4.14</b> Hill.io: win screen with Play again and Character select, smarter CPUs, easier mouse look with sensitivity slider</li>' +
       '<li><b style="color:#f4f6f8">2.4.13</b> Casino poker chat: regular swears are no longer starred out</li>' +
       '<li><b style="color:#f4f6f8">2.4.12</b> Casino multiplayer poker: send short chat messages (up to 60 characters) that pop up as speech bubbles by your seat</li>' +

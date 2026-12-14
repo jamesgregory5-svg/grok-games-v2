@@ -1126,6 +1126,47 @@
           }
         }
       }
+    },
+    "hillio": {
+      "rooms": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "at"
+        ],
+        "$rid": {
+          ".write": "auth != null && $rid.matches(/^[A-Za-z0-9_-]{4,40}$/) && ((!data.exists() && newData.child('host').val() === auth.uid) || (data.exists() && data.child('host').val() === auth.uid && (!newData.exists() || newData.child('host').val() === auth.uid || root.child('hillio/rooms/' + $rid + '/pl/' + newData.child('host').val()).exists())) || (data.exists() && !newData.exists() && data.child('at').val() < now - 600000))",
+          ".validate": "newData.hasChildren(['host','at'])",
+          "host": {
+            ".write": "auth != null && data.exists() && newData.val() === auth.uid && data.parent().child('pl').child(auth.uid).exists() && (!data.parent().child('pl').child(data.val()).exists() || data.parent().child('pl').child(data.val()).child('at').val() < now - 20000)",
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "pl": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('hillio/rooms/' + $rid + '/host').exists())",
+              ".validate": "newData.hasChildren(['n','c','at']) && newData.child('n').isString() && newData.child('n').val().length <= 24 && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 9 && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000"
+            }
+          },
+          "in": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('hillio/rooms/' + $rid + '/pl/' + $uid).exists())",
+              ".validate": "newData.hasChildren(['x','z'])"
+            }
+          }
+        }
+      },
+      "inv": {
+        "$to": {
+          ".read": "auth != null && auth.uid === $to",
+          "$from": {
+            ".read": "auth != null && (auth.uid === $from || auth.uid === $to)",
+            ".write": "auth != null && ($from !== $to) && (auth.uid === $from || auth.uid === $to)",
+            ".validate": "newData.hasChildren(['from','fromName','mid','at','status']) && newData.child('from').val() === $from && newData.child('mid').isString() && newData.child('mid').val().length <= 40 && newData.child('fromName').isString() && newData.child('fromName').val().length <= 24 && newData.child('at').isNumber() && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'accepted' || newData.child('status').val() === 'declined')"
+          }
+        }
+      }
     }
   }
 }
