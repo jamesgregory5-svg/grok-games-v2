@@ -111,6 +111,15 @@
   .mouse::before { content: ""; position: absolute; left: 0; top: 0; width: 8px; height: 11px; background: #FF9000; border-radius: 8px 0 0 0; }
   .mouse::after { content: ""; position: absolute; left: 50%; top: 0; height: 11px; border-left: 2px solid #c9ced4; }
   .playrow { display: grid; grid-template-columns: 1fr 1.1fr; gap: 12px; align-items: stretch; }
+  .inv-list { list-style: none; margin: 0; padding: 0; max-height: 118px; overflow: auto; }
+  .inv-list li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid #20252a; font-size: 13px; }
+  .inv-list small { color: #8a9199; }
+  .inv-list button, .invrow button { background: #FF9000; color: #0a0c0e; border: 0; border-radius: 3px; padding: 5px 10px; font: 700 12px Arial, sans-serif; cursor: pointer; }
+  .inv-list button:disabled { background: #3a3f45; color: #9aa0a6; cursor: default; }
+  .invrow { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 6px; border: 1px solid #FF9000; border-radius: 3px; background: rgba(255,144,0,.1); font-size: 13px; }
+  .invrow span { flex: 1; }
+  .invrow button.alt { background: #3a3f45; color: #fff; }
+  .inv-msg { font-size: 12px; color: #FF9000; min-height: 14px; margin-top: 4px; }
   .party { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .party input { flex: 1; min-width: 110px; text-transform: uppercase; letter-spacing: .2em; }
   .party button, .mini { background: #14181c; color: #f4f6f8; border: 1px solid #FF9000; border-radius: 3px; padding: 9px 12px; font: 700 12px Arial, sans-serif; cursor: pointer; }
@@ -165,7 +174,7 @@
     </div>
   </div>
   <div class="playrow">
-    <div class="card" style="margin:0"><h3>Play with friends</h3><div class="party"><input type="text" id="pc-in" maxlength="8" placeholder="PARTY CODE" autocomplete="off"><button id="pc-new">Create code</button><button id="pc-copy">Copy invite link</button></div><div id="pmem">Same code = same team: no friendly fire, shared outline color.</div></div>
+    <div class="card party-card" style="margin:0"><h3>Party &middot; invite friends</h3><div id="inv-in" class="inv-in" style="display:none"></div><ul id="inv-list" class="inv-list"><li><small>Loading online players&hellip;</small></li></ul><div id="inv-msg" class="inv-msg"></div><div id="pmem">Invite online players. Party members share an outline color and can't hurt each other. Parties end when you leave.</div><button type="button" id="pt-leave" class="mini" style="display:none;margin-top:6px">Leave party</button></div>
     <button class="big" id="play">Play<small>Enter ↵</small></button>
   </div>
 </div></div>
@@ -209,7 +218,7 @@ addEventListener("resize", resize); resize();
 /* ---------- settings, skins, sound, fx ---------- */
 var SK = [{ c: "#00B2E1", o: "#0085A8", n: "Cyan" }, { c: "#FF9000", o: "#B86A00", n: "Orange" }, { c: "#43D17A", o: "#2E9656", n: "Green" }, { c: "#9566EA", o: "#6B44B0", n: "Purple" },
   { c: "#F177DD", o: "#B055A0", n: "Pink" }, { c: "#FFE869", o: "#BFAE4E", n: "Gold" }, { c: "#E8EDF2", o: "#9AA3AC", n: "Silver" }, { c: "#2F6BFF", o: "#2049B0", n: "Royal" }];
-var SET = { auto: true, assist: true, autoUp: true, sens: .5, quality: "auto", sound: true };
+var SET = { auto: true, assist: true, autoUp: false, sens: .5, quality: "auto", sound: true };
 try { var _s = JSON.parse(localStorage.getItem("gg-tankio-set") || "{}"); for (var _k in _s) if (_k in SET) SET[_k] = _s[_k]; } catch (e) {}
 function saveSet() { try { localStorage.setItem("gg-tankio-set", JSON.stringify(SET)); } catch (e) {} }
 var Q = SET.quality === "low" ? 0 : 2, QCAP = [60, 170, 420];
@@ -418,7 +427,7 @@ function remoteAdd(id, v, isBot) {
   R.off = R.off === null ? off : (off < R.off ? off : R.off + (off - R.off) * .02);
   R.snaps.push({ t: v.t, x: v.x, y: v.y, a: v.a || 0 }); if (R.snaps.length > 30) R.snaps.shift();
   R.name = String(v.n || "Tank").slice(0, 24); R.cls = CLASSES[v.c] ? v.c : "tank"; R.lvl = v.l | 0 || 1; R.score = v.s | 0; R.sh = !!v.sh; R.at = v.at || 0; R.idle = !!v.idle; R.hidden = !!v.hid;
-  R.sk = (v.k | 0) >= 0 && (v.k | 0) < SK.length ? v.k | 0 : 0; R.pc = typeof v.pc === "string" ? v.pc.slice(0, 8) : "";
+  R.sk = (v.k | 0) >= 0 && (v.k | 0) < SK.length ? v.k | 0 : 0; R.pc = typeof v.pc === "string" ? v.pc.slice(0, 40) : "";
   var hp = typeof v.h === "number" ? v.h : 1;
   if (hp < R.lastHp - .001) R.flash = .12;
   R.lastHp = hp; R.hp = hp;
@@ -1038,11 +1047,76 @@ function lobbyRefresh() {
   $("onl").textContent = humans ? humans + " player" + (humans === 1 ? "" : "s") + " in the arena now" : "Arena is quiet \u2014 bots will keep you company";
   $("top5").innerHTML = list.slice(0, 5).map(function (e, i) { return "<li><span>" + (i + 1) + ". <b>" + esc(e.n) + "</b></span><span>" + fmt(e.s) + "</span></li>"; }).join("") || '<li><span>No one is playing yet</span></li>';
   var pm = $("pmem");
-  if (myParty) pm.innerHTML = 'Party <b style="color:' + partyColor(myParty) + '">' + esc(myParty) + "</b>: " + (mem.length ? mem.map(function (n) { return '<b style="color:' + partyColor(myParty) + '">' + esc(n) + "</b>"; }).join(", ") + " online" : "waiting for friends\u2026 share the code or invite link");
-  else pm.textContent = "Same code = same team: no friendly fire, shared outline color.";
+  if (myParty) pm.innerHTML = 'Party <b style="color:' + partyColor(myParty) + '">&#9679;</b> ' + (mem.length ? mem.map(function (n) { return '<b style="color:' + partyColor(myParty) + '">' + esc(n) + "</b>"; }).join(", ") : "waiting for your friends to join\u2026");
+  else pm.textContent = "Invite online players. Party members share an outline color and can't hurt each other.";
+  var lv = $("pt-leave"); if (lv) lv.style.display = myParty ? "inline-block" : "none";
 }
 setInterval(function () { if (lobbyOpen()) lobbyRefresh(); }, 700);
-function cleanParty(s) { return String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 8); }
+function cleanParty(s) { s = String(s || ""); return /^[A-Za-z0-9_-]{1,40}$/.test(s) ? s : ""; }
+/* ---------- party invites (v2.4.3): replaces party codes ---------- */
+var onlineRows = [], invited = {}, invMsg = "", inbox = {}, partyWatching = false, INV_TTL = 60000;
+function setParty(p) { myParty = p || ""; try { if (db && me !== "local") { var r = db.ref("tankio/pt/" + me); if (myParty) { r.set(myParty).catch(function () {}); r.onDisconnect().remove(); } else r.remove().catch(function () {}); } } catch (e) {} lobbyRefresh(); sendNow(); }
+function leaveParty() { if (myParty) { setParty(""); toast("You left the party"); } }
+function inviteTo(uid, name) {
+  if (!db) { invMsg = "Invites need the live site and a signed-in account."; drawInvList(); return; }
+  var pid = myParty || me;
+  if (!myParty) setParty(pid);
+  var ref = db.ref("tankio/inv/" + uid + "/" + me);
+  ref.set({ from: me, fromName: String(myName).slice(0, 24), pid: pid, at: firebase.database.ServerValue.TIMESTAMP, status: "pending" }).then(function () {
+    try { ref.onDisconnect().remove(); } catch (e) {}
+    invited[uid] = Date.now(); invMsg = "Invite sent to " + name + "."; drawInvList();
+    ref.on("value", function (sn) { var v = sn.val(); if (v && v.status === "declined") { delete invited[uid]; invMsg = name + " declined."; drawInvList(); ref.off(); } else if (v && v.status === "accepted") { delete invited[uid]; invMsg = name + " joined your party!"; drawInvList(); ref.remove().catch(function () {}); ref.off(); } });
+  }).catch(function () { invMsg = "Couldn't send the invite."; drawInvList(); });
+}
+function drawInvList() {
+  var ul = $("inv-list"); if (!ul) return;
+  var rows = onlineRows.filter(function (u) { return !u.me && u.uid !== me; });
+  ul.innerHTML = rows.length ? rows.map(function (u) {
+    var inP = myParty && remotes[u.uid] && remotes[u.uid].pc === myParty;
+    var sent = invited[u.uid] && Date.now() - invited[u.uid] < INV_TTL;
+    return '<li><span>' + esc(u.name) + ' <small>' + esc(u.st === "game" ? "in a game" : u.st === "away" ? "away" : "online") + '</small></span><button type="button" data-u="' + esc(u.uid) + '" data-n="' + esc(u.name) + '"' + (sent || inP || !db ? " disabled" : "") + '>' + (inP ? "In party" : sent ? "Invited" : "Invite") + "</button></li>";
+  }).join("") : "<li><small>Nobody else is online right now.</small></li>";
+  $("inv-msg").textContent = invMsg;
+}
+$("inv-list") && $("inv-list").addEventListener("click", function (e) { var b = e.target.closest("button[data-u]"); if (b) inviteTo(b.dataset.u, b.dataset.n); });
+$("pt-leave") && $("pt-leave").addEventListener("click", leaveParty);
+function drawInbox() {
+  var box = $("inv-in"), now = snow(), h = "";
+  for (var f in inbox) {
+    var v = inbox[f]; if (v.status !== "pending" || now - (v.at || 0) > INV_TTL) continue;
+    h += '<div class="invrow"><span><b>' + esc(v.fromName || "Someone") + "</b> invited you to their party</span><button type=\"button\" data-acc=\"" + esc(f) + '">Join</button><button type="button" class="alt" data-dec="' + esc(f) + '">Decline</button></div>';
+  }
+  box.innerHTML = h; box.style.display = h ? "block" : "none";
+}
+$("inv-in") && $("inv-in").addEventListener("click", function (e) {
+  var a = e.target.closest("button[data-acc]"), d = e.target.closest("button[data-dec]");
+  if (a) acceptInvite(a.dataset.acc);
+  if (d && db) { db.ref("tankio/inv/" + me + "/" + d.dataset.dec).update({ status: "declined" }).catch(function () {}); delete inbox[d.dataset.dec]; drawInbox(); }
+});
+function acceptInvite(from, pid) {
+  var v = inbox[from]; pid = pid || (v && v.pid);
+  if (!pid || !/^[A-Za-z0-9_-]{1,40}$/.test(pid)) return;
+  setParty(pid); toast("Joined " + ((v && v.fromName) || "the") + "'s party".replace("the's", "their"));
+  if (db) db.ref("tankio/inv/" + me + "/" + from).update({ status: "accepted" }).catch(function () {});
+  delete inbox[from]; drawInbox();
+  if (!started || my.dead) { if (lobbyOpen()) spawn(); }
+}
+function startParty() {
+  if (partyWatching || !db) return; partyWatching = true;
+  try { GrokAuth.watchOnline(function (rows) { onlineRows = rows || []; drawInvList(); }); } catch (e) {}
+  db.ref("tankio/pt/" + me).onDisconnect().remove();
+  var inb = db.ref("tankio/inv/" + me);
+  var onInv = function (sn) { var v = sn.val(); if (v) inbox[sn.key] = v; else delete inbox[sn.key]; drawInbox(); };
+  inb.on("child_added", onInv); inb.on("child_changed", onInv); inb.on("child_removed", onInv);
+  inb.onDisconnect().remove();
+  setInterval(function () { drawInbox(); drawInvList(); }, 3000);
+  // came here from a hub invite notification
+  var q = new URLSearchParams(location.search), jp = q.get("pt");
+  if (jp) { try { history.replaceState(null, "", location.pathname); } catch (e) {} acceptInvite(q.get("from") || jp, jp); }
+}
+window.__ggJoinTankio = function (item) { acceptInvite(item.from, item.pid || item.from); };
+addEventListener("pagehide", function () { if (db && me !== "local") { try { db.ref("tankio/pt/" + me).remove(); } catch (e) {} try { db.ref("tankio/inv/" + me).remove(); } catch (e) {} } });
+
 var UKEY = "local";
 function renderSkins() {
   $("sw").innerHTML = SK.map(function (s, i) { return '<button title="' + s.n + '" data-i="' + i + '" class="' + (i === my.skin ? "on" : "") + '" style="background:radial-gradient(circle at 35% 30%,' + shade(s.c, 1.4) + "," + s.c + " 55%," + shade(s.c, .7) + ')"></button>'; }).join("");
@@ -1053,14 +1127,16 @@ function buildGallery() {
   [].forEach.call($("gal").querySelectorAll("button"), function (b) { var g = b.querySelector("canvas").getContext("2d"), sk = SK[my.skin || 0]; g.scale(2, 2); g.translate(27, 27); drawTank(g, 0, 0, 12, -Math.PI / 4, b.dataset.c, sk.c, sk.o, [], 0, 1, [], null); });
 }
 $("gal").addEventListener("click", function (e) { var b = e.target.closest("button[data-c]"); if (!b) return; pv.cls = b.dataset.c; [].forEach.call($("gal").querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); }); });
-$("pc-in").addEventListener("input", function () { this.value = cleanParty(this.value); myParty = this.value; lobbyRefresh(); });
-$("pc-new").addEventListener("click", function () { var A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", c = ""; for (var i = 0; i < 5; i++) c += A[Math.floor(Math.random() * A.length)]; $("pc-in").value = c; myParty = c; lobbyRefresh(); });
-$("pc-copy").addEventListener("click", function () {
+// (party codes removed in v2.4.3)
+void function () { return; };
+$("pc-in") && $("pc-in").addEventListener("input", function () { this.value = cleanParty(this.value); myParty = this.value; lobbyRefresh(); });
+$("pc-new") && $("pc-new").addEventListener("click", function () { var A = "ABCDEFGHJKMNPQRSTUVWXYZ23456789", c = ""; for (var i = 0; i < 5; i++) c += A[Math.floor(Math.random() * A.length)]; $("pc-in").value = c; myParty = c; lobbyRefresh(); });
+$("pc-copy") && $("pc-copy").addEventListener("click", function () {
   if (!myParty) { toast("Create or type a party code first"); return; }
   var url = location.origin + location.pathname + "?party=" + myParty;
   try { navigator.clipboard.writeText(url).then(function () { toast("Invite link copied"); }, function () { toast(url); }); } catch (e) { toast(url); }
 });
-[$("nm-in"), $("pc-in")].forEach(function (el) { el.addEventListener("keydown", function (e) { if (e.key === "Enter") spawn(); e.stopPropagation(); }); });
+[$("nm-in")].forEach(function (el) { el.addEventListener("keydown", function (e) { if (e.key === "Enter") spawn(); e.stopPropagation(); }); });
 addEventListener("keydown", function (e) { if (e.key === "Enter" && lobbyOpen() && !(e.target && e.target.tagName === "INPUT")) spawn(); });
 /* settings */
 function syncSet() {
@@ -1076,8 +1152,7 @@ $("s-q").addEventListener("change", function () { SET.quality = this.value; Q = 
 function spawn() {
   Sfx.init();
   var nm = $("nm-in").value.replace(/[<>]/g, "").trim().slice(0, 16); if (nm) myName = nm; $("nm-in").value = myName;
-  myParty = cleanParty($("pc-in").value);
-  try { localStorage.setItem("gg-tankio-name-" + UKEY, myName); localStorage.setItem("gg-tankio-party", myParty); } catch (e) {}
+  try { localStorage.setItem("gg-tankio-name-" + UKEY, myName); } catch (e) {}
   var sk = my.skin; my.reset(); my.skin = sk; my.name = myName; awardedLife = false; streak = 0;
   for (var tries = 0; tries < 20; tries++) {
     var ok = true; for (var u in remotes) if (Math.hypot(remotes[u].rx - my.x, remotes[u].ry - my.y) < 700) ok = false;
@@ -1097,12 +1172,12 @@ GrokAuth.whenReady().then(function () {
   var dn = String((GrokAuth.currentUser && GrokAuth.currentUser()) || "Player").slice(0, 16);
   var uid = GrokAuth.currentUid && GrokAuth.currentUid();
   UKEY = uid || "local";
-  var sv = null, ss = 0; try { sv = localStorage.getItem("gg-tankio-name-" + UKEY); ss = +localStorage.getItem("gg-tankio-skin-" + UKEY) || 0; myParty = localStorage.getItem("gg-tankio-party") || ""; } catch (e) {}
-  var qp = new URLSearchParams(location.search).get("party"); if (qp) myParty = cleanParty(qp);
-  myName = (sv || dn).slice(0, 16); $("nm-in").value = myName; my.skin = ss >= 0 && ss < SK.length ? ss : 0; $("pc-in").value = cleanParty(myParty); myParty = cleanParty(myParty);
+  var sv = null, ss = 0; try { sv = localStorage.getItem("gg-tankio-name-" + UKEY); ss = +localStorage.getItem("gg-tankio-skin-" + UKEY) || 0; } catch (e) {}
+  try { localStorage.removeItem("gg-tankio-party"); } catch (e) {}
+  myName = (sv || dn).slice(0, 16); $("nm-in").value = myName; my.skin = ss >= 0 && ss < SK.length ? ss : 0; myParty = "";
   renderSkins(); buildGallery(); lobbyRefresh();
   ONLINE = !!(GrokAuth.usesOnlineAccounts && GrokAuth.usesOnlineAccounts() && uid && window.firebase && firebase.database);
-  if (ONLINE) { me = uid; my.id = me; startNet(); }
+  if (ONLINE) { me = uid; my.id = me; startNet(); startParty(); }
   else { setNet("Offline \u00B7 bots only"); isHost = true; syncBots(1); setInterval(function () { isHost = true; syncBots(1); }, 1000); }
 });
 })();

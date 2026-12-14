@@ -829,7 +829,7 @@
             "</div>" +
           "</div>";
       } else if (item.kind === "invite") {
-        var gameName = item.game === "tour-sim" ? "Tour Sim" : item.game === "pong" ? "Pong 1v1" : item.game === "casino" ? "Grok Casino" : "City Sim";
+        var gameName = item.game === "tour-sim" ? "Tour Sim" : item.game === "pong" ? "Pong 1v1" : item.game === "casino" ? "Grok Casino" : item.game === "tankio" ? "Tank.io" : "City Sim";
         var detail = item.game === "pong"
           ? (item.fromName || "Someone") + " invited you to a Pong 1v1 match."
           : item.game === "tour-sim"
@@ -840,6 +840,8 @@
             : " invited you to a City Sim free-for-all (up to 6 players).")
           : item.game === "casino"
           ? (item.fromName || "Someone") + " invited you to a Casino Hold'em table."
+          : item.game === "tankio"
+          ? (item.fromName || "Someone") + " invited you to their Tank.io party."
           : (item.fromName || "Someone") + " challenges you to a best-of-" + (item.bestOf || 3) + " City Sim duel.";
         html =
           '<div class="gg-box">' +
@@ -924,6 +926,13 @@
           try { window.__ggJoinCityFfa(item); return; } catch (e) {}
         }
         location.href = gamesPageUrl("city-sim", "ffa=" + encodeURIComponent(item.mid || ""));
+        return;
+      }
+      if (item.game === "tankio") {
+        if (typeof window.__ggJoinTankio === "function") {
+          try { window.__ggJoinTankio(item); return; } catch (e) {}
+        }
+        location.href = gamesPageUrl("tankio", "pt=" + encodeURIComponent(item.pid || item.from || "") + "&from=" + encodeURIComponent(item.from || ""));
         return;
       }
       if (item.game === "casino") {
@@ -1134,6 +1143,7 @@
     var stopFfa = startInviteWatch("citysim/ffaInv/", "city-ffa", ["mid", "kind"]);
     var stopPong = startInviteWatch("pong/inv/", "pong", ["mid"]);
     var stopCasino = startInviteWatch("casino/inv/", "casino", ["mid"]);
+    var stopTank = startInviteWatch("tankio/inv/", "tankio", ["pid"]);
     var stopMsg = startMessageWatch();
     var stopSocial = startSocialWatch();
     startAnnounceWatch();
@@ -1740,7 +1750,9 @@
 /* v2 -> v3 notice (v2.3.4): on every grok-games-v2 page load, hub and games; never on v3. No stored dismissal. */
 (function () {
   try {
-    if (location.hostname.indexOf("grok-games-v2") !== 0) return;
+    var h = location.hostname;
+    if (h.indexOf("grok-games-v3") === 0) return;
+    if (!(h.indexOf("grok-games-v2") === 0 || h === "jamesgregory5-svg.github.io" || h === "grok-games-hub.web.app" || h === "grok-games-hub.firebaseapp.com")) return;
     if (window.top !== window.self) return;
   } catch (e) { return; }
   function show() {
@@ -1760,6 +1772,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#FF9000;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.3</b> Tank.io party invites replace join codes; older versions link to v3</li>' +
       '<li><b style="color:#f4f6f8">2.4.2</b> Tank.io points-to-spend badge, Casino XP-to-spend display, Copilot tile</li>' +
       '<li><b style="color:#f4f6f8">2.4.1</b> Tank.io lobby, party codes, new visuals and easier controls</li>' +
       '<li><b style="color:#f4f6f8">2.4.0</b> New game: Tank.io, a multiplayer tank arena</li>' +
