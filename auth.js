@@ -1783,7 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
-      '<li><b style="color:#f4f6f8">2.4.18</b> New look: the orange theme accents are now light blue</li>' +
+      '<li><b style="color:#f4f6f8">2.4.18</b> New look: the orange theme accents are now light blue. Pages now update themselves automatically when a new version is out</li>' +
       '<li><b style="color:#f4f6f8">2.4.17</b> City Sim: traffic signal lights and poles removed for less lag, cars now drive through intersections</li>' +
       '<li><b style="color:#f4f6f8">2.4.16</b> City Sim: less lag, city buildings and props now draw in fewer batches</li>' +
       '<li><b style="color:#f4f6f8">2.4.15</b> Hill.io: online multiplayer with invites, quick match, host start and CPU fill</li>' +
@@ -1813,3 +1813,41 @@
   if (document.body) show();
   else document.addEventListener("DOMContentLoaded", show);
 })();
+
+  // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
+  (function () {
+    var LOADED = "2.4.18";
+    if (location.protocol === "file:" || !window.fetch) return;
+    var base = "/";
+    try {
+      var sc = document.querySelector('script[src*="auth.js"]');
+      if (sc) base = new URL(sc.src, location.href).pathname.replace(/auth\.js.*$/, "");
+    } catch (e) {}
+    var pendingSince = 0, reloading = false;
+    function isGame() { return /\/games\//.test(location.pathname) && !/\/games\/(friends|messages|feed|leaderboard|pass|spectate)\//.test(location.pathname); }
+    function inMatch() {
+      if (!isGame()) return false;
+      try { if (typeof window.GG_IN_MATCH === "boolean") return window.GG_IN_MATCH; } catch (e) {}
+      return true;
+    }
+    function doReload() {
+      if (reloading) return;
+      reloading = true;
+      try { location.reload(); } catch (e) {}
+    }
+    function consider() {
+      if (!pendingSince) return;
+      if (document.visibilityState === "hidden" || !inMatch() || Date.now() - pendingSince >= 120000) doReload();
+    }
+    function check() {
+      fetch(base + "version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+        if (!j || !j.build) return;
+        if (String(j.build) !== LOADED) { if (!pendingSince) pendingSince = Date.now(); consider(); }
+        else pendingSince = 0;
+      }).catch(function () {});
+    }
+    setInterval(function () { check(); consider(); }, 60000);
+    setInterval(consider, 15000);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") consider(); else check(); });
+    setTimeout(check, 5000);
+  })();
