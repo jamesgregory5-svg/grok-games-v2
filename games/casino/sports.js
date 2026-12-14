@@ -241,6 +241,7 @@
         return v;
       });
       if (!res.committed) throw new Error("Not enough XP.");
+      try { if (window.CasinoWallet && CasinoWallet.syncSeason) await CasinoWallet.syncSeason(); } catch (e) {}
     } else {
       Casino.cashAdd(-stake);
       const d = await dbReady();
@@ -324,6 +325,7 @@
               return v;
             });
             won = !!res.committed;
+            try { if (won && window.CasinoWallet && CasinoWallet.syncSeason) await CasinoWallet.syncSeason(); } catch (e) {}
           } else {
             const res = await base.child("bets/" + k).transaction((v) => {
               if (!v || v.status !== "open") return;

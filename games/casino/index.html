@@ -690,6 +690,7 @@ const CasinoWallet = (function () {
   let cur = "xp";
   try { cur = localStorage.getItem(KEY) === "cash" ? "cash" : "xp"; } catch (e) {}
   let db = null, uid = null, adj = 0, seasonXp = 0, readyP = null, listening = false;
+  let fdb = null, passDoc = null, syncing = null, syncAgain = false;
   const listeners = [];
   function emit() { listeners.forEach((f) => { try { f(); } catch (e) {} }); }
   function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
@@ -705,11 +706,13 @@ const CasinoWallet = (function () {
       if (!listening) {
         listening = true;
         db.ref("casinoplay/" + uid + "/adj").on("value", (s) => { adj = Number(s.val()) || 0; emit(); });
-        const fdb = GA.firestore && GA.firestore();
+        fdb = GA.firestore && GA.firestore();
         if (fdb) fdb.collection("pass").doc(uid).onSnapshot((s) => {
           const p = s.exists ? s.data() : null;
+          passDoc = p;
           seasonXp = p && p.season === GA.etSeason() ? (Number(p.xp) || 0) : 0;
           emit();
+          syncSeason();
         }, () => {});
       }
       return { db, uid };
@@ -727,10 +730,50 @@ const CasinoWallet = (function () {
     async xpAdd(n) {
       const d = await ready(); if (!d) return false;
       await d.db.ref("casinoplay/" + d.uid + "/adj").transaction((v) => (Number(v) || 0) + n);
+      await syncSeason();
       return true;
     },
-    on(f) { listeners.push(f); }
+    on(f) { listeners.push(f); },
+    syncSeason
   };
+
+  // v2.4.20: fold the casino XP offset (casinoplay/<uid>/adj) into season XP (pass/<uid>.xp),
+  // which the Season XP leaderboard ranks by. Wins add, losses subtract, never below 0.
+  // Any loss bigger than season XP stays in adj as a negative remainder, so the spendable
+  // balance max(0, seasonXp + adj) is unchanged.
+  function syncSeason() {
+    if (syncing) { syncAgain = true; return syncing; }
+    syncing = doSync().catch((e) => { console.warn("casino season sync", e && e.message); }).then(() => {
+      syncing = null;
+      if (syncAgain) { syncAgain = false; return syncSeason(); }
+    });
+    return syncing;
+  }
+  async function doSync() {
+    if (!db || !uid || !fdb || !passDoc) return;
+    const GA = window.GrokAuth;
+    const a0 = Number((await db.ref("casinoplay/" + uid + "/adj").get()).val()) || 0;
+    if (!a0) return;
+    const pref = fdb.collection("pass").doc(uid);
+    const applied = await fdb.runTransaction(async (tx) => {
+      const snap = await tx.get(pref);
+      if (!snap.exists) return 0;
+      const o = snap.data();
+      const a = Number((await db.ref("casinoplay/" + uid + "/adj").get()).val()) || 0;
+      if (!a) return 0;
+      const season = GA.etSeason();
+      if (o.season !== season) return 0; // wait for the daily season rollover write
+      const cur = Number(o.xp) || 0;
+      let nx = Math.floor(cur + a);
+      if (nx < 0) nx = 0;
+      const ap = nx - cur;
+      if (!ap) return 0;
+      const n = Object.assign({}, o, { xp: nx, top: Math.max(Number(o.top) || 0, nx), updatedAt: Date.now() });
+      tx.set(pref, n);
+      return ap;
+    });
+    if (applied) await db.ref("casinoplay/" + uid + "/adj").transaction((v) => (Number(v) || 0) - applied);
+  }
   ready();
   return api;
 })();
