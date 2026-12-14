@@ -2146,13 +2146,14 @@ function selfTest() {
   let pubTimer = null;
   // ---------- v2.4.12: multiplayer poker text chat bubbles ----------
   const PK_CHAT_MAX = 60, PK_CHAT_GAP = 2000, PK_CHAT_SHOW = 4500;
-  const PK_BAD = ["fuck", "shit", "bitch", "asshole", "bastard", "dick", "cunt", "piss", "damn", "crap", "slut", "whore"];
+  // v2.4.13: only the n-word and common variants are starred; other swears stay.
+  const PK_NWORD = /(^|[^a-z0-9])(n[\s._\-*'’,]*[i1!|íì][\s._\-*'’,]*[g69][\s._\-*'’,]*[g69][\s._\-*'’,]*(?:[e3][\s._\-*'’,]*[r]|[a@4]h?|[u][\s._\-*'’,]*h)[s3z]*)/gi;
   let pkChat = {};        // seat id -> { text, until }
   let pkChatLast = 0;     // last send time (rate limit)
   let pkChatDraft = "";
   function pkClean(t) {
     t = String(t == null ? "" : t).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, PK_CHAT_MAX);
-    for (const w of PK_BAD) t = t.replace(new RegExp(w, "gi"), (m) => "*".repeat(m.length));
+    t = t.replace(PK_NWORD, (m, pre, w) => pre + "*".repeat(w.length));
     return t;
   }
   function pkChatPaint() {
