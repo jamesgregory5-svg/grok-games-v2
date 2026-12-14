@@ -842,6 +842,22 @@
               ".write": "auth != null && $uid === auth.uid && root.child('casino/poker/'+$rid+'/members/'+auth.uid).exists()",
               ".validate": "newData.hasChildren(['turn','type']) && newData.child('turn').isNumber() && newData.child('type').isString() && newData.child('type').val().length < 10"
             }
+          },
+          "chat": {
+            ".read": "auth != null && (root.child('casino/poker/'+$rid+'/members/'+auth.uid).exists() || root.child('casino/poker/'+$rid+'/host').val() === auth.uid)",
+            "$uid": {
+              ".write": "auth != null && $uid === auth.uid && root.child('casino/poker/'+$rid+'/members/'+auth.uid).exists() && (!data.exists() || !data.child('at').exists() || now >= data.child('at').val() + 1500)",
+              ".validate": "newData.hasChildren(['text','at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 60 && newData.child('at').isNumber()",
+              "text": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
           }
         }
       },

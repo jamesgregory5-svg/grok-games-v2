@@ -543,6 +543,12 @@ header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .seat .bubble.you { background:#3ee07a; font-size:16px; }
 .seat .bubble.you:after { border-top-color:#3ee07a; }
 .seat .bubble .pk-t { font-weight:700; opacity:.75; margin-left:6px; }
+/* v2.4.12: multiplayer poker text chat bubbles */
+.seat .chatbub { position:absolute; left:50%; top:calc(100% + 4px); transform:translateX(-50%); max-width:190px; width:max-content; white-space:normal; overflow-wrap:anywhere; background:#FF9000; color:#0a0c0e; font-weight:700; font-size:13px; line-height:1.25; padding:5px 10px; border-radius:12px; box-shadow:0 3px 10px rgba(0,0,0,.4); z-index:7; pointer-events:none; }
+.seat .chatbub:after { content:""; position:absolute; left:50%; bottom:100%; transform:translateX(-50%); border:6px solid transparent; border-bottom-color:#FF9000; }
+.pk-chat { display:flex; gap:6px; justify-content:center; margin:6px auto 0; max-width:420px; }
+.pk-chat input { flex:1; min-width:0; height:34px; padding:0 10px; border-radius:8px; }
+.pk-chat button { height:34px; padding:0 14px; }
 @keyframes pkPop { from { transform:translateX(-50%) scale(.6); opacity:0 } to { transform:translateX(-50%) scale(1); opacity:1 } }
 .seat.acting .seat-meta { border-color:#ffd84d !important; box-shadow:0 0 0 3px #ffd84d, 0 0 18px rgba(255,216,77,.75) !important; }
 .seat.acting { z-index:5; }
@@ -2077,6 +2083,7 @@ function selfTest() {
     button = randInt(players.length);
     handNo = 0; logLines = []; board = []; revealed = false; resultText = ""; bubbles = {};
     cancelled = false; sessionLive = true; screen = "playing";
+    pkChatListen(o);
     pkOn(o.db.ref(o.base + "/act"), "child_added", onRemoteAct);
     pkOn(o.db.ref(o.base + "/act"), "child_changed", onRemoteAct);
     await o.db.ref(o.base + "/status").set("playing");
@@ -2137,6 +2144,69 @@ function selfTest() {
     render();
   }
   let pubTimer = null;
+  // ---------- v2.4.12: multiplayer poker text chat bubbles ----------
+  const PK_CHAT_MAX = 60, PK_CHAT_GAP = 2000, PK_CHAT_SHOW = 4500;
+  const PK_BAD = ["fuck", "shit", "bitch", "asshole", "bastard", "dick", "cunt", "piss", "damn", "crap", "slut", "whore"];
+  let pkChat = {};        // seat id -> { text, until }
+  let pkChatLast = 0;     // last send time (rate limit)
+  let pkChatDraft = "";
+  function pkClean(t) {
+    t = String(t == null ? "" : t).replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, PK_CHAT_MAX);
+    for (const w of PK_BAD) t = t.replace(new RegExp(w, "gi"), (m) => "*".repeat(m.length));
+    return t;
+  }
+  function pkChatPaint() {
+    const now = Date.now();
+    document.querySelectorAll(".seat[data-seat]").forEach((seat) => {
+      const c = pkChat[seat.getAttribute("data-seat")];
+      let b = seat.querySelector(".chatbub");
+      if (c && c.until > now) {
+        if (!b) { b = document.createElement("div"); b.className = "chatbub"; seat.appendChild(b); }
+        if (b.textContent !== c.text) b.textContent = c.text;
+        b.setAttribute("data-until", String(c.until));
+      } else if (b) b.remove();
+    });
+  }
+  function pkChatMount() {
+    const f = el("pk-chat"), inp = el("pk-chat-in");
+    if (f && inp) {
+      inp.value = pkChatDraft;
+      inp.addEventListener("input", () => { if (inp.value.length > PK_CHAT_MAX) inp.value = inp.value.slice(0, PK_CHAT_MAX); pkChatDraft = inp.value; });
+      f.addEventListener("submit", (e) => { e.preventDefault(); pkChatSend(inp); });
+    }
+    pkChatPaint();
+  }
+  function pkChatSend(inp) {
+    const o = online;
+    if (!o) return;
+    const text = pkClean(String(inp.value || "").slice(0, PK_CHAT_MAX));
+    if (!text) return;
+    const now = Date.now();
+    if (now - pkChatLast < PK_CHAT_GAP) return;
+    pkChatLast = now;
+    inp.value = ""; pkChatDraft = "";
+    o.db.ref(o.base + "/chat/" + o.uid).set({ text, at: firebase.database.ServerValue.TIMESTAMP }).catch((e) => console.warn("poker chat", e && e.message));
+  }
+  function pkChatListen(o) {
+    pkChat = {}; pkChatLast = 0; pkChatDraft = "";
+    pkOn(o.db.ref(o.base + "/chat"), "child_added", pkChatIn);
+    pkOn(o.db.ref(o.base + "/chat"), "child_changed", pkChatIn);
+  }
+  function pkChatIn(sn) {
+    const v = sn.val();
+    if (!v || typeof v.text !== "string") return;
+    const at = Number(v.at) || 0;
+    if (at && Date.now() - at > 15000) return;   // skip stale messages from before joining
+    const text = pkClean(v.text);
+    if (!text) return;
+    pkChat[sn.key] = { text, until: Date.now() + PK_CHAT_SHOW };
+    pkChatPaint();
+  }
+  setInterval(() => {
+    const now = Date.now();
+    document.querySelectorAll(".seat .chatbub[data-until]").forEach((b) => { if (+b.getAttribute("data-until") < now) b.remove(); });
+  }, 400);
+
   function onlinePublishSoon() {
     if (pubTimer) return;
     pubTimer = setTimeout(() => { pubTimer = null; onlinePublish(); }, 30);
@@ -2165,6 +2235,7 @@ function selfTest() {
     screen = "playing"; sessionLive = true; cancelled = false;
     o.myHole = { h: -1, c: [] };
     pkOn(o.db.ref(o.base + "/hole/" + o.uid), "value", (sn) => { const v = sn.val(); if (v) { const fr = v.h !== o.myHole.h; o.myHole = v; if (fr) for (const c of v.c || []) fresh.add(c); if (o.lastPub) clientApply(o.lastPub); } });
+    pkChatListen(o);
     pkOn(o.db.ref(o.base + "/pub"), "value", (sn) => { const v = sn.val(); if (v) { o.lastPub = v; clientApply(v); } });
   }
   function clientApply(v) {
@@ -2361,7 +2432,7 @@ function selfTest() {
       const handName = (revealed && !p.folded && p.hole.length === 2 && board.length === 5)
         ? describeScore(bestHand([...p.hole, ...board]).score)
         : (p.folded ? "Folded" : (p.allIn ? "All-in" : ""));
-      return `<div class="${cls}" style="left:${pos.left};top:${pos.top}">
+      return `<div class="${cls}" data-seat="${pkEsc(p.id)}" style="left:${pos.left};top:${pos.top}">
         ${bubbleHTML(p)}
         <div class="seat-cards">${holeHTML(p, winner && handOver ? wb : null)}</div>
         <div class="seat-meta">
@@ -2444,6 +2515,7 @@ function selfTest() {
             ${seats}
           </div>
         </div>
+        ${online ? '<form class="pk-chat" id="pk-chat" autocomplete="off"><input id="pk-chat-in" type="text" maxlength="60" placeholder="Say something (max 60)" aria-label="Table chat"><button class="btn" type="submit">Send</button></form>' : ""}
         <div class="log">${logHtml}</div>
         <div class="dock">
           <div class="your-cards">${holeHTML(human, handOver && lastWinners.indexOf(human) >= 0 ? wb : null)}</div>
@@ -2454,6 +2526,7 @@ function selfTest() {
 
     const nextBtn = el("nextround");
     if (nextBtn) nextBtn.onclick = () => clickNextRound();
+    if (online) pkChatMount();
     const lv = el("pk-leave");
     if (lv) lv.onclick = (e) => { e.preventDefault(); onlineLeave(true); };
     fresh.clear();
