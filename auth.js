@@ -1772,6 +1772,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#FF9000;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.6</b> Hill.io: better-looking arena with a grass hill, castle wall and cobblestones</li>' +
       '<li><b style="color:#f4f6f8">2.4.5</b> Hill.io (TEST): gory cartoon king of the hill vs bots</li>' +
       '<li><b style="color:#f4f6f8">2.4.3</b> Tank.io party invites replace join codes; older versions link to v3</li>' +
       '<li><b style="color:#f4f6f8">2.4.2</b> Tank.io points-to-spend badge, Casino XP-to-spend display, Copilot tile</li>' +
