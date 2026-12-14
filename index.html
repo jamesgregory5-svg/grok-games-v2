@@ -325,7 +325,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.4";
+    const HUB_BUILD = "2.4.5";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -446,6 +446,13 @@
         description: "Diep-style tank arena: everyone online in one room. Destroy shapes, level up, upgrade, pick a class.",
         href: "games/tankio/index.html",
         accent: "linear-gradient(160deg, #0a0c0e 0%, #00B2E1 50%, #FF9000 100%)"
+      },
+      {
+        id: "hillio",
+        title: "Hill.io (TEST)",
+        description: "Gory cartoon king of the hill: pick a fighter, battle bots for the hill. First to 100 wins.",
+        href: "games/hillio/index.html",
+        accent: "linear-gradient(160deg, #0a0c0e 0%, #8e0b0b 50%, #FF9000 100%)"
       },
       {
         id: "mlb-gm",
