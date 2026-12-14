@@ -8,6 +8,10 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.4.4 (City Sim v3.20.8)
+
+- City Sim performance: the ~1,900 traffic-signal lamp spheres are now 6 instanced meshes (same look), and street-lamp point lights are switched off in daytime and limited to the 10 nearest at night.
+
 ## V2.1.4 (City Sim v3.20.7)
 
 - City Sim: fixed 2v2 and free-for-all. Other players could not join a lobby because the database rules blocked reading the room's mode (2v2 or free-for-all) before joining. 2v2 now has no friendly fire between teammates, and a failed match start no longer leaves the loading screen stuck.
