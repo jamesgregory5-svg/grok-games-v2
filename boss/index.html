@@ -400,6 +400,7 @@
         <button type="button" class="tab" id="tab-chats" role="tab">All chats</button>
         <button type="button" class="tab" id="tab-reports" role="tab">Reports</button>
         <button type="button" class="tab" id="tab-announce" role="tab">Announcement</button>
+        <button type="button" class="tab" id="tab-shared" role="tab">Shared admin<span id="req-badge" class="badge hidden" style="margin-left:6px"></span></button>
       </div>
       <div id="online-view">
         <div class="toolbar">
@@ -442,9 +443,22 @@
           <div class="count" id="ann-msg"></div>
         </form>
       </div>
+      <div id="shared-view" class="hidden">
+        <div class="toolbar">
+          <div class="count" id="req-count">Loading block requests…</div>
+          <button type="button" class="ghost" id="req-reload">Refresh</button>
+        </div>
+        <div id="req-list"></div>
+        <div class="card" style="margin-top:18px">
+          <h2 style="margin-top:0">Caleb (Grok Boss Shared)</h2>
+          <div class="count" id="caleb-state">Checking…</div>
+          <p style="margin:10px 0"><button type="button" class="ghost danger" id="caleb-reset">Reset Caleb password</button>
+          <span class="count" id="caleb-msg"></span></p>
+          <p class="count">Resetting lets Caleb create a new password the next time Grok Boss Shared is opened. The old password stops working for Boss access.</p>
+        </div>
+      </div>
     </section>
   </div>
-
 <script>
     const ZONE = "America/New_York";
     const EMAIL_DOMAIN = "users.grok-games-hub.web.app";
@@ -906,6 +920,106 @@
       onlineCount.textContent = "Connecting…";
     }
 
+    // ---------- Shared admin (Caleb): block requests + password reset ----------
+    const SHARED_BASE = "calebboss";
+    function slotName(gen) { return SHARED_BASE + (Number(gen) || 0); }
+    async function sharedState() {
+      const [g, slot, uid] = await Promise.all([
+        rtdb.ref("bossShared/cfg/gen").once("value"),
+        rtdb.ref("bossShared/cfg/slot").once("value"),
+        rtdb.ref("bossShared/cfg/claimed").once("value")
+      ]);
+      return { gen: g.val() || 0, slot: slot.val(), uid: uid.val() === true ? "claimed" : null };
+    }
+    async function seedShared() {
+      const st = await sharedState();
+      const want = slotName(st.gen);
+      if (st.slot !== want) await rtdb.ref("bossShared/cfg/slot").set(want);
+      const fs = await db.collection("bossShared").doc("slot").get();
+      if (!fs.exists || fs.data().slot !== want) await db.collection("bossShared").doc("slot").set({ slot: want, gen: st.gen });
+      return Object.assign(st, { slot: want });
+    }
+    async function refreshCalebState() {
+      const el = document.getElementById("caleb-state");
+      try {
+        const st = await seedShared();
+        el.textContent = st.uid ? "Caleb has created a password (claimed)." : "Caleb has not created a password yet (unclaimed).";
+      } catch (e) { el.textContent = "Could not check Caleb's status."; }
+    }
+    async function resetCaleb() {
+      if (!confirm("Reset Caleb's password? Caleb will have to create a new password on the next visit to Grok Boss Shared.")) return;
+      const msg = document.getElementById("caleb-msg");
+      msg.textContent = "Resetting…";
+      try {
+        const st = await sharedState();
+        const next = st.gen + 1;
+        await rtdb.ref("bossShared/rt/uid").remove();
+        await rtdb.ref("bossShared/cfg/claimed").remove();
+        await db.collection("bossShared").doc("current").delete().catch(function () {});
+        await rtdb.ref("bossShared/cfg/gen").set(next);
+        await rtdb.ref("bossShared/cfg/slot").set(slotName(next));
+        await db.collection("bossShared").doc("slot").set({ slot: slotName(next), gen: next });
+        msg.textContent = "Reset. Caleb can create a new password now.";
+        await refreshCalebState();
+      } catch (e) { msg.textContent = "Reset failed. Try again."; }
+    }
+    let reqWatch = null;
+    function watchRequests() {
+      if (reqWatch) { renderRequests(); return; }
+      reqWatch = true;
+      rtdb.ref("bossShared/blockReq").on("value", function (snap) { reqData = snap.val() || {}; renderRequests(); },
+        function () { document.getElementById("req-count").textContent = "Could not load block requests."; });
+    }
+    let reqData = {};
+    function renderRequests() {
+      const box = document.getElementById("req-list");
+      const cnt = document.getElementById("req-count");
+      const ids = Object.keys(reqData).filter(function (id) { return (reqData[id] || {}).status === "pending"; })
+        .sort(function (a, b) { return (reqData[b].at || 0) - (reqData[a].at || 0); });
+      const badge = document.getElementById("req-badge");
+      badge.textContent = ids.length;
+      badge.classList.toggle("hidden", !ids.length);
+      cnt.textContent = ids.length ? ids.length + " pending request" + (ids.length === 1 ? "" : "s") : "No pending block requests.";
+      box.innerHTML = "";
+      ids.forEach(function (id) {
+        const q = reqData[id];
+        const el = document.createElement("article");
+        el.className = "user";
+        const act = q.action === "unblock" ? "Unblock" : "Block";
+        el.innerHTML = '<div class="row" style="cursor:default"><div><div class="name">' + act + " " + escapeHtml(q.targetName || q.target) + "</div>" +
+          '<div class="meta">Requested by ' + escapeHtml(q.byName || "Caleb") + " · " + escapeHtml(formatTime(q.at)) +
+          (q.reason ? "<br>Reason: " + escapeHtml(q.reason) : "") + "</div></div>" +
+          '<div class="actions"><button type="button" class="ghost" data-q="approve">Approve</button><button type="button" class="ghost danger" data-q="deny">Deny</button></div></div>';
+        el.querySelectorAll("[data-q]").forEach(function (b) {
+          b.addEventListener("click", async function () {
+            el.querySelectorAll("button").forEach(function (x) { x.disabled = true; });
+            try {
+              if (b.getAttribute("data-q") === "approve") {
+                await setBlocked(q.target, q.action !== "unblock");
+                await rtdb.ref("bossShared/blockReq/" + id).update({ status: "approved" });
+              } else {
+                await rtdb.ref("bossShared/blockReq/" + id).update({ status: "denied" });
+              }
+              loadUsers().catch(function () {});
+            } catch (e) {
+              el.querySelectorAll("button").forEach(function (x) { x.disabled = false; });
+              alert("Could not update that request.");
+            }
+          });
+        });
+        box.appendChild(el);
+      });
+    }
+    let ownerStarted = false;
+    function startOwnerShared() {
+      if (ownerStarted) return;
+      ownerStarted = true;
+      document.getElementById("caleb-reset").addEventListener("click", resetCaleb);
+      document.getElementById("req-reload").addEventListener("click", function () { renderRequests(); refreshCalebState(); });
+      watchRequests();
+      refreshCalebState();
+    }
+
     function showTab(which) {
       document.getElementById("tab-online").classList.toggle("on", which === "online");
       document.getElementById("tab-users").classList.toggle("on", which === "users");
@@ -917,6 +1031,9 @@
       document.getElementById("tab-announce").classList.toggle("on", which === "announce");
       document.getElementById("reports-view").classList.toggle("hidden", which !== "reports");
       document.getElementById("announce-view").classList.toggle("hidden", which !== "announce");
+      document.getElementById("tab-shared").classList.toggle("on", which === "shared");
+      document.getElementById("shared-view").classList.toggle("hidden", which !== "shared");
+      if (which === "shared") { renderRequests(); refreshCalebState(); }
       if (which === "reports") loadReports();
       if (which === "announce") watchAnnounce();
       if (which === "chats" && !chatsLoaded) loadChats(false);
@@ -928,6 +1045,7 @@
     document.getElementById("chat-reload").addEventListener("click", function () { loadChats(false); });
     document.getElementById("tab-reports").addEventListener("click", function () { showTab("reports"); });
     document.getElementById("tab-announce").addEventListener("click", function () { showTab("announce"); });
+    document.getElementById("tab-shared").addEventListener("click", function () { showTab("shared"); });
     document.getElementById("rep-reload").addEventListener("click", function () { loadReports(); });
     document.getElementById("rep-filter").addEventListener("change", function () { loadReports(); });
 
@@ -1001,6 +1119,7 @@
           return;
         }
         showPanel();
+        if (user.uid === ADMIN_UID) startOwnerShared();
         startOnlineWatch();
         await withTimeout(loadUsers(), 12000, "user-list-timeout").catch(function () {});
       } catch (err) {

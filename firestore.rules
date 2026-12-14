@@ -18,6 +18,17 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == adminUid();
     }
 
+    // Shared Boss admin (Caleb): same read access as the owner, but never writes blocks directly.
+    function isShared() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/bossShared/current)
+        && get(/databases/$(database)/documents/bossShared/current).data.uid == request.auth.uid;
+    }
+
+    function isBoss() {
+      return isAdmin() || isShared();
+    }
+
     function noPasswordFields(data) {
       return !data.keys().hasAny([
         "password", "pass", "passwd", "sitePassword", "sitePass",
@@ -55,7 +66,7 @@ service cloud.firestore {
     match /users/{uid} {
       // The user document includes birthday. Only the owner and the admin
       // UID can read it (or any other field on this document).
-      allow read: if isSelf(uid) || isAdmin();
+      allow read: if isSelf(uid) || isBoss();
 
       allow create: if isSelf(uid)
         && noPasswordFields(request.resource.data)
@@ -101,7 +112,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /activity/{item} {
-        allow read: if isSelf(uid) || isAdmin();
+        allow read: if isSelf(uid) || isBoss();
         allow create: if isSelf(uid)
           && noPasswordFields(request.resource.data)
           && request.resource.data.keys().hasOnly([
@@ -124,7 +135,7 @@ service cloud.firestore {
     }
 
     match /admins/{uid} {
-      allow read: if isAdmin() || (signedIn() && request.auth.uid == uid);
+      allow read: if isBoss() || (signedIn() && request.auth.uid == uid);
       allow write: if false;
     }
 
@@ -287,7 +298,7 @@ service cloud.firestore {
         function inThisRoom() {
           return signedIn() && request.auth.uid in roomDoc().players;
         }
-        allow read: if signedIn() && validCode() && (inThisRoom() || isAdmin()
+        allow read: if signedIn() && validCode() && (inThisRoom() || isBoss()
           || roomDoc().status in ["playing", "done"]);
         allow create, update: if signedIn()
           && validCode()
@@ -415,7 +426,7 @@ service cloud.firestore {
 
     // Report a player to the site owner. One report per pair per day.
     match /reports/{rid} {
-      allow read, list: if isAdmin();
+      allow read, list: if isBoss();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(["from", "fromName", "target", "targetName", "reason", "details", "context", "at", "day", "status"])
         && request.resource.data.from == request.auth.uid
@@ -433,10 +444,10 @@ service cloud.firestore {
         && rid == request.auth.uid + "_" + request.resource.data.target + "_" + string(request.resource.data.day)
         && request.resource.data.at is int
         && request.resource.data.status == "open";
-      allow update: if isAdmin()
+      allow update: if isBoss()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status"])
         && request.resource.data.status in ["open", "resolved", "dismissed"];
-      allow delete: if isAdmin();
+      allow delete: if isBoss();
     }
 
     // Public profile card. Name must match the account; colors from the palette.
@@ -460,7 +471,7 @@ service cloud.firestore {
 
     // Friend request: ID is "<from>_<to>". Sender creates; either side may delete.
     match /friendReqs/{rid} {
-      allow read: if isAdmin() || (signedIn() && (resource == null
+      allow read: if isBoss() || (signedIn() && (resource == null
         || resource.data.from == request.auth.uid || resource.data.to == request.auth.uid));
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(["from", "to", "fromName", "toName", "at"])
@@ -490,7 +501,7 @@ service cloud.firestore {
       function fOther() {
         return fMembers()[0] == request.auth.uid ? fMembers()[1] : fMembers()[0];
       }
-      allow read: if isAdmin() || (signedIn() && (resource == null || request.auth.uid in resource.data.members));
+      allow read: if isBoss() || (signedIn() && (resource == null || request.auth.uid in resource.data.members));
       allow create: if signedIn()
         && fMembers().size() == 2
         && fMembers()[0] < fMembers()[1]
@@ -509,7 +520,7 @@ service cloud.firestore {
 
     // Your block list. Only you can see or change it (rules check it with exists()).
     match /blocks/{uid}/list/{other} {
-      allow read: if isSelf(uid) || isAdmin();
+      allow read: if isSelf(uid) || isBoss();
       allow create, update: if isSelf(uid)
         && other != uid
         && request.resource.data.keys().hasOnly(["name", "at"])
@@ -561,9 +572,9 @@ service cloud.firestore {
       }
 
       // The owner (admin UID) can read every conversation, read-only.
-      allow get: if inCid() || isAdmin()
+      allow get: if inCid() || isBoss()
         || (signedIn() && isGroup() && resource != null && request.auth.uid in resource.data.members);
-      allow list: if isAdmin() || (signedIn() && request.auth.uid in resource.data.members);
+      allow list: if isBoss() || (signedIn() && request.auth.uid in resource.data.members);
 
       allow create: if inCid()
         && notBlocked()
@@ -662,7 +673,7 @@ service cloud.firestore {
       allow delete: if false;
 
       match /messages/{mid} {
-        allow read: if convMember() || isAdmin();
+        allow read: if convMember() || isBoss();
         allow create: if convMember()
           && notBlocked()
           && (isGroup() || noBlockBetween())
@@ -678,5 +689,28 @@ service cloud.firestore {
         allow update, delete: if false;
       }
     }
+
+    // Active shared slot, set only by the owner (with each reset).
+    match /bossShared/slot {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(["slot", "gen"])
+        && request.resource.data.slot is string;
+    }
+
+    // Shared Boss admin pointer. Created by the claimer for the current slot, cleared/reset by the owner.
+    match /bossShared/current {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(["uid", "slot", "at"])
+        && exists(/databases/$(database)/documents/bossShared/slot)
+        && request.resource.data.slot == get(/databases/$(database)/documents/bossShared/slot).data.slot
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.slot is string
+        && request.auth.token.email == request.resource.data.slot + "@users.grok-games-hub.web.app";
+      allow update: if isAdmin();
+      allow delete: if isAdmin();
+    }
+
   }
 }

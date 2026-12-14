@@ -368,7 +368,8 @@
             ".validate": false
           }
         }
-      }
+      },
+      ".read": "auth != null && (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (root.child('bossShared/rt/uid').exists() && root.child('bossShared/rt/uid').val() === auth.uid))"
     },
     "online": {
       ".read": "auth != null",
@@ -399,9 +400,9 @@
     },
     "alerts": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1')",
+        ".read": "auth != null && (auth.uid === $uid || auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (root.child('bossShared/rt/uid').exists() && root.child('bossShared/rt/uid').val() === auth.uid))",
         "$id": {
-          ".write": "auth != null && ((auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' && (!newData.exists() || (newData.hasChildren(['text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('at').isNumber()))) || (auth.uid === $uid && data.exists() && !newData.exists()))",
+          ".write": "auth != null && (((auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (root.child('bossShared/rt/uid').exists() && root.child('bossShared/rt/uid').val() === auth.uid)) && (!newData.exists() || (newData.hasChildren(['text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('at').isNumber()))) || (auth.uid === $uid && data.exists() && !newData.exists()))",
           ".validate": "!newData.exists() || (newData.hasChildren(['text', 'at']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 500 && newData.child('at').isNumber())",
           "text": {
             ".validate": true
@@ -429,7 +430,7 @@
     },
     "announce": {
       ".read": "auth != null",
-      ".write": "auth != null && auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1'",
+      ".write": "auth != null && (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (root.child('bossShared/rt/uid').exists() && root.child('bossShared/rt/uid').val() === auth.uid))",
       ".validate": "!newData.exists() || (newData.hasChildren(['text', 'at', 'id']) && newData.child('text').isString() && newData.child('text').val().length > 0 && newData.child('text').val().length <= 300 && newData.child('at').isNumber() && newData.child('id').isString() && newData.child('id').val().length <= 30)",
       "text": {
         ".validate": true
@@ -1046,6 +1047,67 @@
         "$uid": {
           ".write": "auth != null && auth.uid === $uid",
           ".validate": "!newData.exists() || (newData.isString() && newData.val().length <= 40)"
+        }
+      }
+    },
+    "bossShared": {
+      "cfg": {
+        ".read": true,
+        "gen": {
+          ".write": "auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1'",
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() == (data.exists() ? data.val() + 1 : 0)"
+        },
+        "slot": {
+          ".write": "auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1'",
+          ".validate": "newData.isString() && newData.val() == 'calebboss' + (root.child('bossShared/cfg/gen').exists() ? '' + root.child('bossShared/cfg/gen').val() : '0')"
+        },
+        "$other": {
+          ".validate": false
+        },
+        "claimed": {
+          ".write": "auth != null && ((newData.val() === true && !data.exists() && root.child('bossShared/cfg/slot').exists() && auth.token.email === root.child('bossShared/cfg/slot').val() + '@users.grok-games-hub.web.app') || (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' && !newData.exists()))",
+          ".validate": "newData.val() === true"
+        }
+      },
+      "rt": {
+        ".read": "auth != null",
+        "uid": {
+          ".write": "auth != null && ((newData.exists() && newData.val() === auth.uid && root.child('bossShared/cfg/slot').exists() && auth.token.email === root.child('bossShared/cfg/slot').val() + '@users.grok-games-hub.web.app') || (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' && !newData.exists()))",
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        }
+      },
+      "blockReq": {
+        ".read": "auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (root.child('bossShared/rt/uid').exists() && root.child('bossShared/rt/uid').val() === auth.uid)",
+        "$id": {
+          ".write": "auth != null && ((!data.exists() && (root.child('bossShared/rt/uid').exists() && root.child('bossShared/rt/uid').val() === auth.uid) && newData.exists()) || (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' && data.exists()))",
+          ".validate": "!newData.exists() || newData.hasChildren(['target','targetName','by','action','at','status'])",
+          "target": {
+            ".validate": "newData.isString() && newData.val().length <= 128"
+          },
+          "targetName": {
+            ".validate": "newData.isString()"
+          },
+          "by": {
+            ".validate": "newData.isString()"
+          },
+          "byName": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "action": {
+            ".validate": "newData.val() === 'block' || newData.val() === 'unblock'"
+          },
+          "reason": {
+            ".validate": "newData.isString() && newData.val().length <= 200"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "status": {
+            ".validate": "newData.val() === 'pending' || (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' && (newData.val() === 'approved' || newData.val() === 'denied'))"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     }
