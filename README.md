@@ -8,6 +8,10 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.4.8 (City Sim v3.20.9)
+
+- City Sim duels (offline vs CPU and online) and 2v2: if both sides go down within about 250 ms, nobody wins the round. It shows "DOUBLE KO — REDO ROUND", the score stays the same, and the same round is replayed. Online, the host decides the result.
+
 ## V2.4.4 (City Sim v3.20.8)
 
 - City Sim performance: the ~1,900 traffic-signal lamp spheres are now 6 instanced meshes (same look), and street-lamp point lights are switched off in daytime and limited to the 10 nearest at night.
