@@ -362,7 +362,7 @@ Tank.prototype.step = function (dt, input) {
   this.hp = Math.min(mh, this.hp + mh * (.008 + .011 * this.st[0]) * dt * (idle > 20000 ? 4 : 1));
   /* firing */
   this.cool -= dt;
-  var rl = this.reload();
+  var rl = this.reload() * (this.bot ? 1.35 : 1);
   if (input.manual && this.shield > 0) this.shield = 0;
   if (input.fire || C.drones) {
     if (this.cool <= 0) {
@@ -395,13 +395,13 @@ Tank.prototype.fireBarrel = function (b, bi) {
   var size = r * b.w * .5 * (b.z || 1) * (b.t ? .85 : 1);
   this.recoil[bi] = r * .28; this.mz[bi] = .07; if (this === my) Sfx.shot();
   if (b.dr) {
-    this.drones.push({ x: bx, y: by, vx: Math.cos(ang) * 200, vy: Math.sin(ang) * 200, a: ang, r: r * .42, hp: 1 + .6 * this.st[4] + 1, dmg: this.bDmg() * .7 });
+    this.drones.push({ x: bx, y: by, vx: Math.cos(ang) * 200, vy: Math.sin(ang) * 200, a: ang, r: r * .42, hp: 1 + .6 * this.st[4] + 1, dmg: this.bDmg() * .7 * (this.bot ? .85 : 1) });
     return;
   }
   var spd = this.bSpd() * (b.s || 1) * (b.sp ? .95 : 1);
   var kb = (C.recoil || 1) * 14;
   this.vx -= Math.cos(ang) * kb; this.vy -= Math.sin(ang) * kb;
-  var s = { id: (++shotSeq) % 100000, x: bx, y: by, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: size, life: 1.6 * (C.view || 1), hp: this.bPen() * (b.z ? 3 : 1), dmg: this.bDmg() * (b.m || 1), own: this, hit: {} };
+  var s = { id: (++shotSeq) % 100000, x: bx, y: by, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, r: size, life: 1.6 * (C.view || 1), hp: this.bPen() * (b.z ? 3 : 1), dmg: this.bDmg() * (b.m || 1) * (this.bot ? .85 : 1), own: this, hit: {} };
   bullets.push(s);
   this.shots.push([s.id, Math.round(bx), Math.round(by), r1(ang * 100) / 100 * 1, Math.round(spd), r1(size), r1(s.life), Date.now()]);
 };
@@ -567,7 +567,7 @@ function onTankDeath(t, by) {
   } else if (t.bot) {
     feed("<b>" + esc(t.name) + "</b> was destroyed");
     if (by && by !== "shape") creditKill(by, xp, t.name);
-    setTimeout(function () { if (bots[t.id] === t) { t.reset(); t.shield = 2; botBuild(t, Math.random() * 6000); } }, 4000);
+    setTimeout(function () { if (bots[t.id] === t) { t.reset(); t.shield = 2; botBuild(t, Math.random() * 2500); } }, 4000);
   }
 }
 function creditKill(by, xp, vname) {
@@ -578,9 +578,18 @@ function creditKill(by, xp, vname) {
 }
 /* ---------- bots ---------- */
 var BOTN = ["Rusty", "Blaster", "Tankette", "Zed", "Grizzly", "Bolt", "Nova", "Kiwi"];
+var BOT_STAT_CAP = 4; // v2.4.22: bots never max out a stat
+function botUpgrade(t) {
+  if (t.pts() <= 0) return;
+  var pref = [5, 6, 3, 1, 4, 7, 0, 2], order = [];
+  for (var j = 0; j < 8; j++) { var k = pref[Math.floor(Math.pow(Math.random(), 1.6) * 8)]; if (order.indexOf(k) < 0) order.push(k); }
+  for (var q = 0; q < 8; q++) if (order.indexOf(q) < 0) order.push(q);
+  for (var i = 0; i < order.length; i++) if (t.st[order[i]] < BOT_STAT_CAP) { t.upgrade(order[i]); return; }
+}
 function botBuild(t, score) {
   t.addScore(score | 0);
-  for (var guard = 0; guard < 60 && t.pts() > 0; guard++) { var pref = [5, 6, 3, 1, 4, 7, 0, 2]; var k = pref[Math.floor(Math.pow(Math.random(), 1.6) * 8)]; t.upgrade(k); }
+  var spend = Math.floor(t.pts() * (.35 + Math.random() * .3)); // start only partly upgraded
+  for (var guard = 0; guard < spend; guard++) botUpgrade(t);
   var c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
   c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
 }
@@ -591,41 +600,69 @@ function syncBots(humans) {
     var id = "bot" + i;
     if (i < want && !bots[id]) {
       var t = new Tank(id, BOTN[i] + " [BOT]", true), src = rbots[id];
-      if (src && !src.dead && src.snaps.length) { var l = src.snaps[src.snaps.length - 1]; t.x = l.x; t.y = l.y; botBuild(t, src.score); t.cls = src.cls; t.hp = t.maxHp() * (src.hp || 1); t.shield = 0; }
-      else botBuild(t, Math.random() * 3000);
+      if (src && !src.dead && src.snaps.length) { var l = src.snaps[src.snaps.length - 1]; t.x = l.x; t.y = l.y; botBuild(t, src.score * .6); t.cls = src.cls; t.hp = t.maxHp() * (src.hp || 1); t.shield = 0; }
+      else botBuild(t, Math.random() * 1500);
       t.ai = { tx: t.x, ty: t.y, retarget: 0 }; bots[id] = t;
     } else if (i >= want && bots[id]) delete bots[id];
   }
 }
+function angDiff(a, b) { var d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
 function botThink(t, dt) {
   var ai = t.ai, r = t.rad(); ai.retarget -= dt;
+  if (ai.sk === undefined) { // per-bot variety
+    ai.sk = Math.random();                 // 0 sloppy .. 1 sharper
+    ai.react = .4 + Math.random() * .2;    // 400-600 ms reaction
+    ai.turn = 2.2 + ai.sk * 1.4;           // turret turn speed (rad/s)
+    ai.err = .2 - ai.sk * .09;             // aim error (rad)
+    ai.lead = .1 + ai.sk * .25;            // partial target leading
+    ai.duty = .45 + ai.sk * .2;            // share of time spent firing
+    ai.dodge = .25 + Math.random() * .25;  // strafe strength
+    ai.tgt = null; ai.seen = 0; ai.e = 0; ai.eT = 0; ai.fT = 0; ai.fOn = true; ai.upT = 1.5 + Math.random() * 2;
+  }
   var best = null, bd = 900 * t.view();
   var cands = [];
-  if (!my.dead && my.shield <= 0) cands.push({ id: me, x: my.x, y: my.y, hp: my.hp / my.maxHp() });
-  for (var u in remotes) { var R = remotes[u]; if (!R.dead && R.alive && !R.sh) cands.push({ id: u, x: R.rx, y: R.ry, hp: R.hp }); }
+  if (!my.dead && my.shield <= 0) cands.push({ id: me, x: my.x, y: my.y, hp: my.hp / my.maxHp(), vx: my.vx, vy: my.vy });
+  for (var u in remotes) { var R = remotes[u]; if (!R.dead && R.alive && !R.sh) cands.push({ id: u, x: R.rx, y: R.ry, hp: R.hp, vx: R.vx, vy: R.vy }); }
   for (var b in bots) if (bots[b] !== t && !bots[b].dead) cands.push({ id: b, x: bots[b].x, y: bots[b].y, hp: 1, vx: bots[b].vx, vy: bots[b].vy });
   cands.forEach(function (c) { var d = Math.hypot(c.x - t.x, c.y - t.y); if (d < bd) { bd = d; best = c; } });
   var input = { mx: 0, my: 0, a: t.a, fire: false, wx: t.x, wy: t.y };
   var low = t.hp / t.maxHp() < .3;
+  var want = null;
   if (best) {
-    var lead = bd / t.bSpd(); var px = best.x + (best.vx || 0) * lead * .5, py = best.y + (best.vy || 0) * lead * .5;
-    input.a = Math.atan2(py - t.y, px - t.x); input.fire = true; input.wx = px; input.wy = py;
+    if (ai.tgt !== best.id) { ai.tgt = best.id; ai.seen = 0; }
+    ai.seen += dt;
+    var ready = ai.seen >= ai.react;
+    var lead = bd / t.bSpd(); var px = best.x + (best.vx || 0) * lead * ai.lead, py = best.y + (best.vy || 0) * lead * ai.lead;
+    ai.eT -= dt;
+    if (ai.eT <= 0) { ai.e = (Math.random() * 2 - 1) * ai.err * (1 + bd / 900); ai.eT = .35 + Math.random() * .45; }
+    want = Math.atan2(py - t.y, px - t.x) + ai.e;
+    ai.fT -= dt;
+    if (ai.fT <= 0) { ai.fOn = !ai.fOn; ai.fT = ai.fOn ? .5 + Math.random() * .6 : (1 - ai.duty) / ai.duty * (.5 + Math.random() * .6) + .25; }
+    input.fire = ready && ai.fOn;
+    input.wx = px; input.wy = py;
     var keep = CLASSES[t.cls].view > 1.1 ? 650 : 380, dir = low ? -1 : (bd > keep ? 1 : -.6);
-    input.mx = Math.cos(input.a) * dir + Math.cos(input.a + 1.57) * Math.sin(performance.now() / 700 + r) * .8;
-    input.my = Math.sin(input.a) * dir + Math.sin(input.a + 1.57) * Math.sin(performance.now() / 700 + r) * .8;
+    var face = Math.atan2(best.y - t.y, best.x - t.x);
+    var strafe = Math.sin(performance.now() / 700 + r) * ai.dodge * (low ? .6 : 1.4);
+    input.mx = Math.cos(face) * dir + Math.cos(face + 1.57) * strafe;
+    input.my = Math.sin(face) * dir + Math.sin(face + 1.57) * strafe;
   } else {
+    ai.tgt = null;
     var sh = null, sd = 1e9;
-    for (var i = 0; i < shapes.length; i++) { var s = shapes[i]; if (s.t === 3) continue; var d = Math.hypot(s.x - t.x, s.y - t.y); if (d < sd) { sd = d; sh = s; } }
+    for (var i = 0; i < shapes.length; i++) { var sp = shapes[i]; if (sp.t === 3) continue; var d = Math.hypot(sp.x - t.x, sp.y - t.y); if (d < sd) { sd = d; sh = sp; } }
     if (sh && sd < 1000) {
-      input.a = Math.atan2(sh.y - t.y, sh.x - t.x); input.fire = true; input.wx = sh.x; input.wy = sh.y;
-      if (sd > 260) { input.mx = Math.cos(input.a); input.my = Math.sin(input.a); }
+      want = Math.atan2(sh.y - t.y, sh.x - t.x); input.fire = true; input.wx = sh.x; input.wy = sh.y;
+      if (sd > 260) { input.mx = Math.cos(want); input.my = Math.sin(want); }
     } else {
       if (ai.retarget <= 0 || Math.hypot(ai.tx - t.x, ai.ty - t.y) < 80) { ai.tx = 400 + Math.random() * (MAP - 800); ai.ty = 400 + Math.random() * (MAP - 800); ai.retarget = 8; }
-      input.a = Math.atan2(ai.ty - t.y, ai.tx - t.x); input.mx = Math.cos(input.a); input.my = Math.sin(input.a);
+      want = Math.atan2(ai.ty - t.y, ai.tx - t.x); input.mx = Math.cos(want); input.my = Math.sin(want);
     }
   }
-  if (t.pts() > 0) { var pref = [5, 6, 3, 1, 4, 7, 0, 2]; t.upgrade(pref[Math.floor(Math.random() * 8)]); }
-  var cc = t.canClass(); if (cc) t.cls = cc[Math.floor(Math.random() * cc.length)];
+  // slower turret tracking: turn toward the wanted angle at a limited speed
+  if (want !== null) { var dd = angDiff(want, t.a), mx2 = ai.turn * dt; input.a = t.a + (Math.abs(dd) < mx2 ? dd : (dd > 0 ? mx2 : -mx2)); }
+  // upgrade slowly, one point at a time
+  ai.upT -= dt;
+  if (ai.upT <= 0) { ai.upT = 2.5 + Math.random() * 2.5; botUpgrade(t); }
+  var cc = t.canClass(); if (cc && Math.random() < .5) t.cls = cc[Math.floor(Math.random() * cc.length)];
   return input;
 }
 /* ---------- collisions (local authority) ---------- */
