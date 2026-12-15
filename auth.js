@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.23</b> Hill.io: 3 new fighters, Q special moves, random maps, faster kills, snappier online hits and a cleaner lobby</li>' +
       '<li><b style="color:#f4f6f8">2.4.22</b> Tank.io: bots are easier with slower aim, slower reactions, less firing and slower upgrades</li>' +
       '<li><b style="color:#f4f6f8">2.4.21</b> City Sim: one gold Hellcat parked on each map, Jamal gets 2.5x speed in it</li>' +
       '<li><b style="color:#f4f6f8">2.4.20</b> Casino XP wins and losses now change your Season XP leaderboard total</li>' +
@@ -1820,7 +1821,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.22";
+    var LOADED = "2.4.23";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
