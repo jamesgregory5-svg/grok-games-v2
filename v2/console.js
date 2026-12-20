@@ -104,10 +104,10 @@
       catsEl.innerHTML = cats.map(function (c) { return '<button type="button" data-cat="' + c[0] + '"' + (c[0] === shopCat ? ' class="on"' : "") + '>' + c[1] + "</button>"; }).join("") + '<span class="gs-bal">' + xpNow() + "</span>";
       var st = S.get();
       grid.innerHTML = S.ITEMS.filter(function (it) { return it.cat === shopCat; }).map(function (it) {
-        var owned = S.owns(it.id), eq = st.eq[it.slot] === it.id || (it.free && !st.eq[it.slot]);
+        var owned = S.owns(it.id), eq = it.unlock ? owned : (st.eq[it.slot] === it.id || (it.free && !st.eq[it.slot]));
         var sw = it.c ? (it.c === "rainbow" ? "background:linear-gradient(135deg,#ff4d4d,#ffd24a,#3ddc84,#4fc3f7,#b26bff)" : "background:" + it.c) : "background:linear-gradient(135deg,#1e293b,#0f172a)";
         var label = it.label || (it.slot === "name" ? "Aa" : "");
-        var btn = eq ? '<button type="button" disabled>Equipped</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
+        var btn = eq ? '<button type="button" disabled>Equipped</button>' : owned && it.unlock ? '<button type="button" disabled>Unlocked</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
         if (eq && it.slot !== "accent" && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
         return '<div class="gs-item' + (eq ? " eq" : "") + '"><div class="gs-sw" style="' + sw + '">' + esc(label) + '</div><b>' + esc(it.name) + '</b><span class="gs-price">' + (it.price ? it.price.toLocaleString() + " XP" : "Free") + "</span>" + btn + "</div>";
       }).join("");

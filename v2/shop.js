@@ -45,6 +45,29 @@
     { id: "hk-gold", cat: "hillio", slot: "hillko", name: "Gold Confetti KO Burst", price: 1000, c: "#f5c542" },
     { id: "hk-plasma", cat: "hillio", slot: "hillko", name: "Neon Plasma KO Burst", price: 1200, c: "#22e6ff" },
     // City Sim
+    // Hill.io fighters (v2.4.30)
+    { id: "hf-neko", cat: "hillio", slot: "hillfighter", name: "Neko Fighter", price: 400, c: "#2b2b33", unlock: true },
+    { id: "hf-scrap", cat: "hillio", slot: "hillfighter", name: "Scrapper Fighter", price: 600, c: "#7a7f87", unlock: true },
+    { id: "hf-pirate", cat: "hillio", slot: "hillfighter", name: "Redbeard Fighter", price: 800, c: "#8e0b0b", unlock: true },
+    { id: "hf-cave", cat: "hillio", slot: "hillfighter", name: "Grug Fighter", price: 1000, c: "#8a5a2b", unlock: true },
+    { id: "hf-knight", cat: "hillio", slot: "hillfighter", name: "Sir Clank Fighter", price: 1500, c: "#9aa3ac", unlock: true },
+    // City Sim weapons (v2.4.30)
+    { id: "cw-dock45", cat: "citysim", slot: "cityweapon", name: "Heavy Pistol", price: 300, c: "#334155", unlock: true },
+    { id: "cw-quaywheel", cat: "citysim", slot: "cityweapon", name: "Revolver", price: 400, c: "#475569", unlock: true },
+    { id: "cw-cinder", cat: "citysim", slot: "cityweapon", name: "Machine Pistol", price: 500, c: "#3f4a5a", unlock: true },
+    { id: "cw-pier", cat: "citysim", slot: "cityweapon", name: "Machine Gun", price: 600, c: "#374151", unlock: true },
+    { id: "cw-jetty", cat: "citysim", slot: "cityweapon", name: "SMG", price: 700, c: "#1f2937", unlock: true },
+    { id: "cw-hatch", cat: "citysim", slot: "cityweapon", name: "Sawed-Off Shotgun", price: 700, c: "#5b3a29", unlock: true },
+    { id: "cw-slipway", cat: "citysim", slot: "cityweapon", name: "Shotgun", price: 800, c: "#4b3621", unlock: true },
+    { id: "cw-channel", cat: "citysim", slot: "cityweapon", name: "Auto Shotgun", price: 1000, c: "#3b2f2f", unlock: true },
+    { id: "cw-ridge", cat: "citysim", slot: "cityweapon", name: "Carbine", price: 1100, c: "#2d3b2d", unlock: true },
+    { id: "cw-beacon", cat: "citysim", slot: "cityweapon", name: "Assault Rifle", price: 1200, c: "#26332a", unlock: true },
+    { id: "cw-dune", cat: "citysim", slot: "cityweapon", name: "Marksman Rifle", price: 1300, c: "#3a3a2a", unlock: true },
+    { id: "cw-kiln", cat: "citysim", slot: "cityweapon", name: "Flamethrower", price: 1400, c: "#7c2d12", unlock: true },
+    { id: "cw-glass", cat: "citysim", slot: "cityweapon", name: "Sniper Rifle", price: 1500, c: "#1e293b", unlock: true },
+    { id: "cw-mill", cat: "citysim", slot: "cityweapon", name: "Heavy Machine Gun", price: 1700, c: "#292524", unlock: true },
+    { id: "cw-loft", cat: "citysim", slot: "cityweapon", name: "Grenade Launcher", price: 1800, c: "#365314", unlock: true },
+    { id: "cw-lance", cat: "citysim", slot: "cityweapon", name: "Laser Rifle", price: 2000, c: "#0e7490", unlock: true },
     { id: "cp-neon", cat: "citysim", slot: "carpaint", name: "Midnight Neon Paint", price: 1000, c: "#1a2cff" },
     { id: "cp-crimson", cat: "citysim", slot: "carpaint", name: "Matte Crimson Paint", price: 1000, c: "#8e1220" },
     { id: "cp-gold", cat: "citysim", slot: "carpaint", name: "Chrome Gold Paint", price: 1500, c: "#d9a521" },
@@ -93,7 +116,7 @@
       tx.set(ref, n);
     });
     await db.ref("shop/" + uid + "/owned/" + id).set(true);
-    await db.ref("shop/" + uid + "/eq/" + it.slot).set(id);
+    if (!it.unlock) await db.ref("shop/" + uid + "/eq/" + it.slot).set(id);
     return true;
   }
   async function equip(slot, id) {

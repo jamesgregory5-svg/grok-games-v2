@@ -1489,6 +1489,7 @@ function updateHUD() {
 }
 
 function startGame(charDef) {
+  if (hillLocked(charDef)) { charDef = CHARS[0]; chosen = charDef; }
   for (const f of fighters) { scene.remove(f.root); scene.remove(f.label); f.trails.forEach(t => scene.remove(t.m)); }
   fighters.length = 0;
   gameOver = false; running = true; paused = false; matchT = 0; matchStart = performance.now();
@@ -1797,11 +1798,62 @@ function layoutMenu() {
   });
 }
 function pipRow(label, n) { let s = "<div class='pr'><span>" + label + "</span>"; for (let i = 0; i < 5; i++) s += "<i class='" + (i < n ? "on" : "") + "'></i>"; return s + "</div>"; }
+
+// v2.4.30 XP Shop: fighter unlocks. Chef Chop, Bearjack and Giggles are free. CPUs can use any fighter.
+const HILL_LOCK = { neko: ["hf-neko", 400], scrap: ["hf-scrap", 600], pirate: ["hf-pirate", 800], cave: ["hf-cave", 1000], knight: ["hf-knight", 1500] };
+let hillShopReady = false;
+function hillLocked(c) { const L = HILL_LOCK[c && c.id]; if (!L) return false; try { return !(window.GrokShop && hillShopReady && GrokShop.owns(L[0])); } catch (e) { return true; } }
+function hillUnlockBox() {
+  let b = document.getElementById("hill-unlock");
+  if (!b) {
+    b = document.createElement("div"); b.id = "hill-unlock";
+    b.style.cssText = "position:fixed;left:50%;bottom:92px;transform:translateX(-50%);z-index:40;display:none;gap:10px;align-items:center;padding:8px 12px;border-radius:12px;background:#0f172a;border:1px solid rgba(79,195,247,.5);color:#f1f5f9;font:700 14px Arial";
+    b.innerHTML = '<span id="hill-unlock-t"></span><button type="button" id="hill-unlock-b" style="background:#4FC3F7;color:#06131f;border:0;border-radius:8px;padding:7px 14px;font-weight:900;cursor:pointer"></button>';
+    document.body.appendChild(b);
+    b.querySelector("button").onclick = async () => {
+      const L = HILL_LOCK[chosen.id]; if (!L) return;
+      const btn = b.querySelector("button"), t = b.querySelector("span");
+      btn.disabled = true;
+      try { await GrokShop.buy(L[0]); t.textContent = chosen.name + " unlocked!"; hillPaintLocks(); }
+      catch (e) { t.textContent = (e && e.message) === "Not enough XP" ? "Need " + L[1].toLocaleString() + " XP to unlock " + chosen.name : ((e && e.message) || "Could not unlock"); }
+      btn.disabled = false;
+    };
+  }
+  return b;
+}
+function hillPaintLocks() {
+  for (const m of menuChars) {
+    const L = HILL_LOCK[m.def.id], locked = hillLocked(m.def);
+    let tag = m.card.querySelector(".hill-lock");
+    if (L && !tag) { tag = document.createElement("span"); tag.className = "hill-lock"; tag.style.cssText = "display:block;margin-top:4px;font-size:11px;font-weight:900;color:#f5c542"; m.card.appendChild(tag); }
+    if (tag) { tag.style.display = locked ? "block" : "none"; tag.textContent = "\uD83D\uDD12 " + (L ? L[1].toLocaleString() : "") + " XP"; }
+    m.card.style.opacity = locked ? "0.72" : "";
+  }
+  const b = hillUnlockBox(), L = HILL_LOCK[chosen && chosen.id];
+  if (L && hillLocked(chosen) && !running) {
+    b.style.display = "flex"; b.querySelector("span").textContent = chosen.name + " is locked";
+    const btn = b.querySelector("button"); btn.style.display = ""; btn.textContent = "Unlock for " + L[1].toLocaleString() + " XP";
+  } else b.style.display = "none";
+  for (const id of ["play", "fight"]) { const el = document.getElementById(id); if (el) el.style.filter = hillLocked(chosen) ? "grayscale(1) opacity(.55)" : ""; }
+}
+function hillGuardStart() {
+  if (!hillLocked(chosen)) return true;
+  hillPaintLocks();
+  const b = hillUnlockBox(); b.style.display = "flex";
+  return false;
+}
+(function hillShopInit() {
+  let n = 0; const iv = setInterval(() => {
+    if (window.GrokShop) { clearInterval(iv); GrokShop.ready().then(() => { hillShopReady = true; if (hillLocked(chosen)) selectChar(CHARS[0]); hillPaintLocks(); }); GrokShop.on(() => { if (hillShopReady) hillPaintLocks(); }); }
+    else if (++n > 60) { clearInterval(iv); hillPaintLocks(); }
+  }, 250);
+})();
 function selectChar(c) {
   chosen = c;
   if (typeof NET !== "undefined" && NET && NET.rid) NET.db.ref("hillio/rooms/" + NET.rid + "/pl/" + NET.me + "/c").set(CHARS.indexOf(c)).catch(() => {}); menuChars.forEach(m => { m.card.classList.toggle("sel", m.def === c); });
   document.getElementById("fname").textContent = c.name.toUpperCase();
   const m = menuChars.find(m => m.def === c); if (m) { m.cycle = 99; }
+  try { hillPaintLocks(); } catch (e) {}
 }
 async function buildMenu() {
   const g = document.createElement("canvas"); g.width = 4; g.height = 256; const x = g.getContext("2d"); const gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, "#07070a"); gr.addColorStop(0.55, "#1c0f12"); gr.addColorStop(0.82, "#5a2410"); gr.addColorStop(1, "#2a1008"); x.fillStyle = gr; x.fillRect(0, 0, 4, 256);
@@ -1846,9 +1898,9 @@ function updateMenu(dt, t) {
   }
 }
 
-document.getElementById("play").onclick = () => startGame(chosen);
-document.getElementById("fight").onclick = e => { e.stopPropagation(); startGame(chosen); };
-addEventListener("keydown", e => { if (e.code === "Enter" && !running && document.getElementById("menu").style.display === "flex" && !(typeof NET !== "undefined" && NET && NET.rid) && document.getElementById("onl") && !document.getElementById("onl").classList.contains("open")) { e.preventDefault(); startGame(chosen); } });
+document.getElementById("play").onclick = () => { if (hillGuardStart()) startGame(chosen); };
+document.getElementById("fight").onclick = e => { e.stopPropagation(); if (hillGuardStart()) startGame(chosen); };
+addEventListener("keydown", e => { if (e.code === "Enter" && !running && document.getElementById("menu").style.display === "flex" && !(typeof NET !== "undefined" && NET && NET.rid) && document.getElementById("onl") && !document.getElementById("onl").classList.contains("open")) { e.preventDefault(); if (hillGuardStart()) startGame(chosen); } });
 document.getElementById("again").onclick = () => { if (NET && NET.rid) { if (NET.isHost) NET.db.ref("hillio/rooms/" + NET.rid + "/st").set("lobby").catch(() => {}); toMenu(true); } else startGame(chosen); };
 document.getElementById("tomenu").onclick = () => toMenu(false);
 document.getElementById("pmenu").onclick = () => toMenu(false);
@@ -2109,7 +2161,8 @@ function startOnlineGame(R) {
   applyMap(R.map | 0); clearSpecials();
   gameOver = false; running = true; paused = false; matchT = 0; matchStart = performance.now();
   for (const id of Object.keys(R.ro).sort()) {
-    const e = R.ro[id], def = CHARS[e.c] || CHARS[0], me = id === NET.me;
+    const e = R.ro[id], me = id === NET.me; let def = CHARS[e.c] || CHARS[0];
+    if (me && hillLocked(def)) def = CHARS[0];
     const f = makeFighter(def, me, me ? "YOU" : String(e.n || "Player").slice(0, 16));
     f.id = id; f.human = !e.b; f.remote = !me && !e.b; f.spawnSeq = 0; f.atkN = 0; f.spN = 0; f.lastC = 0;
     if (me) player = f;
