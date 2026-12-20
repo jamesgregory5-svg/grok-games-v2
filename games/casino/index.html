@@ -855,15 +855,10 @@ function showRebuy(onYes) {
     document.body.appendChild(ov);
   }
   ov.hidden = false;
-  ov.innerHTML = '<div class="panel"><h2>Bankroll is $0</h2><p>Rebuy $1,000 play money and keep going? Your best score stays.</p>'
-    + '<button class="btn primary" id="rebuy-yes">Rebuy $1,000</button> '
-    + '<button class="btn" id="rebuy-lobby">Lobby</button>'
+  ov.innerHTML = '<div class="panel"><h2>You\'re out of XP</h2><p>Lock in and then return.</p>'
+    + '<button class="btn primary" id="rebuy-lobby">Lobby</button> '
+    + '<a class="btn" id="rebuy-hub" href="../../index.html" style="display:inline-block;text-decoration:none">Back to Hub</a>'
     + '<p class="fine">XP only. No real money.</p></div>';
-  document.getElementById("rebuy-yes").onclick = () => {
-    Casino.rebuy();
-    ov.hidden = true;
-    if (onYes) onYes();
-  };
   document.getElementById("rebuy-lobby").onclick = () => {
     ov.hidden = true;
     location.hash = "lobby";
