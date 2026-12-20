@@ -142,7 +142,6 @@
     var tabs = [["Games", "games"], ["Season Pass", "games/pass/index.html"], ["Leaderboard", "games/leaderboard/index.html"], ["Online", "online"], ["Friends", "games/friends/index.html"], ["Messages", "games/messages/index.html"], ["Copilot", "copilot/index.html"], ["Shop", "shop"]];
     var GA = window.GrokAuth, uid = GA && GA.currentUid && GA.currentUid();
     var email = ""; try { email = (firebase.auth().currentUser || {}).email || ""; } catch (e) {}
-    if (uid === "Mv5DlgpDkKdNcAo2ET19icf67ho1" || /^calebboss/.test(email)) tabs.push(["Boss", "boss/index.html"]);
     nav.innerHTML = tabs.map(function (t, i) { return '<button type="button" data-tab="' + esc(t[1]) + '"' + (i === 0 ? ' class="on"' : "") + '>' + t[0] + "</button>"; }).join("");
     nav.addEventListener("click", function (e) {
       var b = e.target.closest("[data-tab]"); if (!b) return;
@@ -152,6 +151,32 @@
       openOv(b.textContent, k);
     });
     xpBadge();
+    bossTabWatch();
+  }
+  // v2.4.33: Boss tab only for James G. and Caleb C. Hidden by default; re-checked on auth changes and profile load.
+  function isBossUser() {
+    var GA = window.GrokAuth; if (!GA) return false;
+    var uid = ""; try { uid = (GA.currentUid && GA.currentUid()) || ""; } catch (e) {}
+    if (!uid) return false;
+    if (uid === "Mv5DlgpDkKdNcAo2ET19icf67ho1") return true;
+    var email = ""; try { email = ((firebase.auth().currentUser || {}).email || "").toLowerCase(); } catch (e) {}
+    if (/^calebboss\d*@/.test(email) || /^jamesgregory5@/.test(email)) return true;
+    var name = ""; try { name = String((GA.currentUser && GA.currentUser()) || ""); } catch (e) {}
+    name = name.trim().toLowerCase().replace(/\s+/g, " ");
+    return name === "james g." || name === "james g" || name === "caleb c." || name === "caleb c";
+  }
+  function syncBossTab() {
+    var nav = document.getElementById("navlinks"); if (!nav || !nav.querySelector("[data-tab]")) return;
+    var b = nav.querySelector('[data-tab="boss/index.html"]'), show = isBossUser();
+    if (show && !b) { b = document.createElement("button"); b.type = "button"; b.setAttribute("data-tab", "boss/index.html"); b.textContent = "Boss"; nav.appendChild(b); }
+    else if (!show && b) { if (b.classList.contains("on")) closeOv(); b.remove(); }
+  }
+  function bossTabWatch() {
+    syncBossTab();
+    setInterval(syncBossTab, 1500);
+    try { firebase.auth().onAuthStateChanged(function () { setTimeout(syncBossTab, 300); }); } catch (e) {}
+    if (window.GrokAuth && GrokAuth.onPass) GrokAuth.onPass(function () { syncBossTab(); });
+    new MutationObserver(syncBossTab).observe(document.getElementById("userbar") || document.body, { childList: true, subtree: true, characterData: true });
   }
   function openOv(title, k) {
     var body = ov.querySelector(".body"), full = ov.querySelector(".full"), panel = document.getElementById("online-panel");
