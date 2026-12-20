@@ -225,7 +225,7 @@
       var f = document.createElement("iframe"); f.src = k; f.title = title; body.appendChild(f);
       f.addEventListener("load", function () {
         var pth = ""; try { pth = f.contentWindow.location.pathname; } catch (e) { return; }
-        if (pth === "/" || /\/index\.html$/.test(pth) && !/\/games\//.test(pth)) { closeOv(); return; }
+        if (pth === "/" || pth === "/index.html") { closeOv(); return; }
         if (/\/games\/(?!friends|messages|leaderboard|pass|spectate)/.test(pth)) { try { window.top.location.href = f.contentWindow.location.href; } catch (e) {} }
       });
     }
