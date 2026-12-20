@@ -1049,7 +1049,7 @@ function plagueMask() {
 function butcherCap() {
   const g = new THREE.Group(); g.scale.setScalar(1.45);
   const cl = std(0xe6dcc8, { roughness: 0.85 });
-  g.add(Object.assign(new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.12, 18), cl), { position: new THREE.Vector3(0, 0, 0) }));
+  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.12, 18), cl));
   g.add(sph(0.38, cl, 0, 0.06, 0, 1, 0.55, 1));
   const b = new THREE.Mesh(new THREE.CircleGeometry(0.08, 12), new THREE.MeshBasicMaterial({ color: 0xb30d14 })); b.position.set(0.2, 0.12, 0.28); b.rotation.x = -0.6; g.add(b);
   g.traverse(c => { if (c.isMesh) c.castShadow = true; }); return g;
@@ -2594,7 +2594,7 @@ function stageShot(kind) {
       d.innerHTML = "<div style='font-size:30px;color:#81D4FA'>" + f.def.name + "</div><div style='font-size:18px;color:#eee;font-weight:600'>" + f.def.weapon + "</div>";
       lab.appendChild(d);
     });
-    const ttl = document.createElement("div"); ttl.style.cssText = "position:absolute;top:26px;left:0;right:0;text-align:center;font:800 44px Arial;color:#fff;text-shadow:0 2px 6px #000"; ttl.innerHTML = "HILL<span style='color:#4FC3F7'>.IO</span> <span style='font-size:22px;color:#ff6a4a'>(TEST)</span> &middot; FIGHTERS"; lab.appendChild(ttl);
+    const ttl = document.createElement("div"); ttl.style.cssText = "position:absolute;top:26px;left:0;right:0;text-align:center;font:800 44px Arial;color:#fff;text-shadow:0 2px 6px #000"; ttl.innerHTML = "HILL<span style='color:#4FC3F7'>.IO</span> &middot; FIGHTERS"; lab.appendChild(ttl);
   } else if (kind === "gore") {
     document.getElementById("hud").style.display = "none"; document.getElementById("back").style.display = "none";
     place(me, 3.5, 6.5, Math.PI, "Idle_Sword");
