@@ -8,6 +8,10 @@ The Miami night edition of Grok Games, a fan-made game hub by James. [Tour Sim](
 
 Accounts carry over from Grok Games v1 (same username and password). This is not an official xAI or Grok product.
 
+## V2.4.37 (City Sim v3.20.14)
+
+- City Sim: about half as many parked cars (71 down to 36). The one Gold Hellcat still spawns once per map.
+- City Sim: 6 new XP unlock weapons in the weapon picker and the XP Shop: Tommy Gun 900, Sledgehammer 1000, Akimbo Pistols 1100, Burst Rifle 1600, Chainsaw 2200, Plasma Blaster 2600.
 ## V2.4.21 (City Sim v3.20.12)
 
 - City Sim: one special gold Hellcat is parked on each map or match. It is a shiny gold muscle car, and only one spawns. If it is taken or destroyed, no new one appears that match. Jamal gets 2.5x top speed and acceleration in it, and other characters drive it at normal speed.
