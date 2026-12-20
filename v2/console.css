@@ -104,3 +104,12 @@ body.cd .cd-row .tile, body.cd .cd-row .mini { width:140px !important; }
 .cd-hero .art::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg,#050814 0%,rgba(5,8,20,.75) 22%,rgba(5,8,20,0) 60%),linear-gradient(0deg,#050814 0%,rgba(5,8,20,0) 22%),linear-gradient(180deg,#050814 0%,rgba(5,8,20,0) 18%),linear-gradient(270deg,#050814 0%,rgba(5,8,20,0) 10%); }
 .cd-hero { height:calc(100vh - 270px) !important; }
 .cd-hero { height:calc(100vh - 300px) !important; }
+/* v2.4.32 dock layout to bottom */
+@media (min-width:821px) {
+  body.cd #app, body.cd .shell { height:100vh; display:flex; flex-direction:column; }
+  body.cd .cd-hero { flex:1 1 auto; height:auto !important; min-height:0 !important; align-items:center; }
+  body.cd .cd-hero .txt { padding-top:80px; padding-bottom:28px; }
+  body.cd .hub { flex:0 0 auto; margin-top:auto; }
+  body.cd .cd-shelf { padding-bottom:26px; }
+  body.cd .cd-shelf h3 { margin-top:6px; }
+}

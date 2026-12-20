@@ -182,10 +182,13 @@
       if (!card) return;
       var b = card.querySelector(".cd-xp");
       if (!b) { b = document.createElement("span"); b.className = "cd-xp"; var so = card.querySelector(".signout"); card.insertBefore(b, so); }
-      var GA = window.GrokAuth, p = GA && GA.passInfo && GA.passInfo();
-      if (!p) { b.style.display = b.textContent ? "" : "none"; return; }
-      var xp = p.season === GA.etSeason() ? Math.max(0, Math.floor(Number(p.xp) || 0)) : 0;
-      b.textContent = xp.toLocaleString() + " XP";
+      // v2.4.32: use the same unified balance as the auth.js XP pill (Season XP + casino offset)
+      var pb = document.querySelector("#gg-xp-pill b"), GA = window.GrokAuth, p = GA && GA.passInfo && GA.passInfo();
+      var txt = null;
+      if (pb && /\d/.test(pb.textContent || "")) txt = pb.textContent.trim();
+      else if (p) txt = (p.season === GA.etSeason() ? Math.max(0, Math.floor(Number(p.xp) || 0)) : 0).toLocaleString();
+      if (txt === null) { if (!b.textContent) b.style.display = "none"; return; }
+      b.textContent = txt + " XP";
       b.style.display = "";
     };
     tick(); setInterval(tick, 1500);
