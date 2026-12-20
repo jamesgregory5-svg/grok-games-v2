@@ -1,5 +1,14 @@
 /* v2.4.28 Console Dashboard hub layout. Re-uses existing tiles, nav, online panel and userbar. */
 (function () {
+  // v2: hub loaded inside a nav tab iframe -> never mount a nested dashboard, tell the parent to go back to Games
+  if (window.self !== window.top) {
+    try { window.parent.postMessage({ type: "gg-nav-home" }, "*"); } catch (e) {}
+    setTimeout(function () { try { window.top.location.href = window.location.href; } catch (e) {} }, 800);
+    return;
+  }
+  window.addEventListener("message", function (e) {
+    if (e.data && e.data.type === "gg-nav-home") { var b = document.querySelector('#navlinks button[data-tab="games"], #navlinks button'); if (typeof closeOv === "function") closeOv(); else if (b) b.click(); }
+  });
   var XP = {
     "city-sim": "Win online matches: +50 XP", "hillio": "Win online matches: +50 XP", "tour-sim": "Online rounds: +50 XP",
     "tankio": "Score / 150 per life, max 100 per life, 400 per day", "casino": "Casino wins add XP, losses subtract XP", "chess": "Online win +50 XP, online draw +20 XP, bot win +20 XP, 250 per day",
@@ -215,6 +224,11 @@
     } else {
       full.hidden = false; full.href = k;
       var f = document.createElement("iframe"); f.src = k; f.title = title; body.appendChild(f);
+      f.addEventListener("load", function () {
+        var pth = ""; try { pth = f.contentWindow.location.pathname; } catch (e) { return; }
+        if (pth === "/" || /\/index\.html$/.test(pth) && !/\/games\//.test(pth)) { closeOv(); return; }
+        if (/\/games\/(?!friends|messages|leaderboard|pass|spectate)/.test(pth)) { try { window.top.location.href = f.contentWindow.location.href; } catch (e) {} }
+      });
     }
     ov.hidden = false;
     document.body.classList.add("cd-leaving");

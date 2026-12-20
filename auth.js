@@ -835,7 +835,7 @@
           : item.game === "tour-sim"
           ? (item.fromName || "Someone") + " invited you to a Tour Sim room."
           : item.game === "city-ffa"
-          ? (item.fromName || "Someone") + (item.kind === "tvt"
+          ? (item.fromName || "Someone") + (item.ffaKind === "tvt"
             ? " invited you to a City Sim 2v2."
             : " invited you to a City Sim free-for-all (up to 6 players).")
           : item.game === "casino"
@@ -927,7 +927,8 @@
         if (typeof window.__ggJoinCityFfa === "function") {
           try { window.__ggJoinCityFfa(item); return; } catch (e) {}
         }
-        location.href = gamesPageUrl("city-sim", "ffa=" + encodeURIComponent(item.mid || ""));
+        var fu = gamesPageUrl("city-sim", "ffa=" + encodeURIComponent(item.mid || ""));
+        try { window.top.location.href = fu; } catch (e) { location.href = fu; }
         return;
       }
       if (item.game === "tankio") {
@@ -1035,7 +1036,7 @@
       if (prev && prev !== id) dropNotice(prev);
       lastId[from] = id;
       var item = { kind: "invite", id: id, game: game, from: from, fromName: v.fromName || "Someone", ref: snap.ref };
-      (fields || []).forEach(function (k) { item[k] = v[k]; });
+      (fields || []).forEach(function (k) { if (k === "kind") item.ffaKind = v[k]; else item[k] = v[k]; }); // v2: keep item.kind = "invite" so FFA invites show the Join popup
       enqueueNotice(item);
     };
     var onAdd = ref.on("child_added", apply);
@@ -1783,6 +1784,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.45</b> Hub and games no longer open inside a nav tab, and City Sim free for all invites now show a Join button</li>' +
       '<li><b style="color:#f4f6f8">2.4.44</b> Tank.io: every bullet that hits a bot now always does damage, including right after bots spawn and for players who are not the bot host</li>' +
       '<li><b style="color:#f4f6f8">2.4.43</b> Tank.io: easier to kill bots, levels up to 100 with bigger stat caps past 45, and Level 60 Apex classes. Sports Betting settles old open bets</li>' +
       '<li><b style="color:#f4f6f8">2.4.42</b> Casino Sports Betting now settles bets on games from earlier days, refreshes live scores every 30 seconds with a Refresh button and shows when it last updated</li>' +
@@ -1842,7 +1844,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.44";
+    var LOADED = "2.4.45";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
