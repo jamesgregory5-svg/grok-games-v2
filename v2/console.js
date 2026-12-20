@@ -70,7 +70,7 @@
     if (!els.length) return;
     built = true;
     document.body.classList.add("cd");
-    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.31"; document.head.appendChild(link);
+    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.35"; document.head.appendChild(link);
     var main = tiles.parentElement;
     var h = hero(); games.parentElement.insertBefore(h, games);
     var shelf = document.createElement("section"); shelf.className = "cd-shelf";
@@ -206,6 +206,8 @@
     var body = ov.querySelector(".body"), full = ov.querySelector(".full"), panel = document.getElementById("online-panel");
     ov.querySelector(".t").textContent = title;
     body.innerHTML = "";
+    ov.classList.remove("cd-show");
+    setTimeout(function () { if (!ov.hidden) ov.classList.add("cd-show"); }, 120);
     if (k === "shop") { full.hidden = true; renderShop(body); }
     else if (k === "online") {
       full.hidden = true;
@@ -215,13 +217,16 @@
       var f = document.createElement("iframe"); f.src = k; f.title = title; body.appendChild(f);
     }
     ov.hidden = false;
+    document.body.classList.add("cd-leaving");
+    requestAnimationFrame(function () { requestAnimationFrame(function () { ov.classList.add("cd-show"); }); });
   }
   function closeOv() {
     if (!ov || ov.hidden) return;
     var panel = document.getElementById("online-panel");
     if (panel && panel.classList.contains("cd-in-ov")) { panel.classList.remove("cd-in-ov"); games.insertBefore(panel, games.firstChild); }
-    ov.querySelector(".body").innerHTML = "";
-    ov.hidden = true;
+    ov.classList.remove("cd-show");
+    document.body.classList.remove("cd-leaving");
+    setTimeout(function () { if (!ov.classList.contains("cd-show")) { ov.querySelector(".body").innerHTML = ""; ov.hidden = true; var panel = document.getElementById("online-panel"); if (panel && panel.classList.contains("cd-in-ov")) { panel.classList.remove("cd-in-ov"); games.insertBefore(panel, games.firstChild); } } }, 240);
     var nav = document.getElementById("navlinks"); nav.querySelectorAll("button").forEach(function (x, i) { x.classList.toggle("on", i === 0); });
   }
   function xpBadge() {

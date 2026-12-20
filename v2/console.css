@@ -114,3 +114,15 @@ body.cd .cd-row .tile, body.cd .cd-row .mini { width:140px !important; }
   body.cd .cd-shelf h3 { margin-top:6px; }
 }
 body.cd .cd-row .tile, body.cd .cd-row .mini { transition:transform .25s ease; will-change:transform; }
+/* v2.4.35 full-page themed nav pages */
+body.cd .cd-ov { position:fixed; inset:0; z-index:40; padding:86px 0 0; display:block; background:#070b14; backdrop-filter:none; opacity:0; transform:translateY(12px); transition:opacity .24s cubic-bezier(0.22,1,0.36,1),transform .24s cubic-bezier(0.22,1,0.36,1); }
+body.cd .cd-ov.cd-show { opacity:1; transform:none; }
+body.cd .cd-ov[hidden] { display:none; }
+body.cd .cd-box { width:100%; height:100%; max-width:none; background:radial-gradient(1200px 600px at 50% -10%,#0f1c33 0%,#070b14 60%); border:0; border-radius:0; box-shadow:none; }
+body.cd .cd-box .hd { display:none; }
+body.cd .cd-box .body { width:100%; max-width:1280px; margin:0 auto; padding:0 20px 24px; overflow:auto; }
+body.cd .cd-box iframe { border-radius:14px; background:#070b14; }
+body.cd .cd-box .online-panel { margin:10px auto; max-width:760px; width:100%; border:1px solid rgba(79,195,247,.25) !important; border-radius:16px; padding:18px; }
+body.cd .gs-shop { background:transparent; }
+body.cd.cd-leaving .cd-hero, body.cd.cd-leaving .hub { opacity:0; transform:translateY(10px); }
+body.cd .cd-hero, body.cd .hub { transition:opacity .24s cubic-bezier(0.22,1,0.36,1),transform .24s cubic-bezier(0.22,1,0.36,1); }
