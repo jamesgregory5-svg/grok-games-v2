@@ -1784,6 +1784,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.47</b> Hill.io: removed TEST label everywhere</li>' +
       '<li><b style="color:#f4f6f8">2.4.46</b> Hill.io: king crown and regicide bonus, map hazards and launch pads, power up crates, killstreaks, dash roll, and 3 new XP fighters Bjorn, Dr. Blight and Cleaver</li>' +
       '<li><b style="color:#f4f6f8">2.4.45</b> Hub and games no longer open inside a nav tab, and City Sim free for all invites now show a Join button</li>' +
       '<li><b style="color:#f4f6f8">2.4.44</b> Tank.io: every bullet that hits a bot now always does damage, including right after bots spawn and for players who are not the bot host</li>' +
@@ -1845,7 +1846,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.46";
+    var LOADED = "2.4.47";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
