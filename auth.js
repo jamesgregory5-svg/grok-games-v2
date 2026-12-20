@@ -1784,6 +1784,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.54</b> Slither.io leaderboard is now a compact vertical top 5 with your rank</li>' +
       '<li><b style="color:#f4f6f8">2.4.53</b> New game: Slither.io with a smooth solo and online arena, 10 skins, bots, leaderboard, minimap and Season XP</li>' +
       '<li><b style="color:#f4f6f8">2.4.52</b> Fixed the Boss tab closing right after opening</li>' +
       '<li><b style="color:#f4f6f8">2.4.51</b> Removed the crown from Hill.io</li>' +
@@ -1852,7 +1853,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.53";
+    var LOADED = "2.4.54";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
