@@ -326,7 +326,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.64";
+    const HUB_BUILD = "2.4.65";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -447,6 +447,13 @@
         description: "Deeeep.io: start as a tiny Clownfish in a side-view ocean, eat food, hunt and eat other players and bots, and evolve up the food chain to Shark, Orca, Whale or Giant Squid.",
         href: "games/deeeepio/index.html",
         accent: "linear-gradient(160deg, #4FC3F7 0%, #0d47a1 55%, #4FC3F7 100%)"
+      },
+      {
+        id: "lastwar",
+        title: "Last War",
+        description: "Last War: lead a soldier squad down a ruined highway, shoot math gates to grow, grab weapon barrels and beat zombie bosses.",
+        href: "games/lastwar/index.html",
+        accent: "linear-gradient(160deg, #ffd54a 0%, #3b3d42 55%, #e53935 100%)"
       },
       {
         id: "holeio",
