@@ -226,7 +226,7 @@ input.code{text-transform:uppercase;width:120px;letter-spacing:4px;font-weight:8
     <div id="me">
       <div id="meInfo"><div class="av" id="meAv"></div><div><div class="nm" id="meName"></div><div class="muted" id="meCount"></div></div></div>
       <div id="hand"></div>
-      <div id="actions"><button class="btn" id="passBtn" style="display:none">Keep &amp; Pass</button><button id="unoBtn" style="display:none">UNO!</button></div>
+      <div id="actions"><button class="btn pri" id="drawBtn" style="display:none">Draw Card</button><button class="btn" id="passBtn" style="display:none">Pass Turn</button><button id="unoBtn" style="display:none">UNO!</button></div>
     </div>
   </div>
   <div id="chat">
@@ -315,7 +315,6 @@ function canPlay(g, pi, card) {
     if (card.v === "D") return g.pendingType === "D";
     return false;
   }
-  if (g.drawn && !g.rules.drawUntil && g.drawnId != null && card.id !== g.drawnId) return false;
   if (card.v === "W") return true;
   if (card.v === "W4") return !p.hand.some(function (h) { return h.c === g.color; });
   if (card.c === g.color) return true;
@@ -397,28 +396,28 @@ function apply(g, pi, a, now) {
 
   if (a.t === "draw") {
     if (g.pending > 0) {
-      var got = give(g, pi, g.pending);
-      pushLog(g, p.name + " draws " + got.length + " penalty cards!");
+      var pen = g.pending;
+      var got = give(g, pi, pen);
+      pushLog(g, p.name + " took +" + got.length + " penalty cards and is skipped!");
       g.pending = 0; g.pendingType = null;
-      advance(g, 1); armTimer(g, now); g.v++; return { ok: true, ev: [{ k: "penalty", pi: pi }] };
+      advance(g, 1); armTimer(g, now); g.v++; return { ok: true, ev: [{ k: "penalty", pi: pi, amt: got.length }] };
     }
-    if (g.drawn) return { ok: false, err: "Already drew" };
+    if (g.drawn && !g.rules.drawUntil) return { ok: false, err: "Already drew — play or pass" };
     if (g.rules.drawUntil) {
-      var cnt = 0, last = null;
-      for (var k = 0; k < 80; k++) {
-        var gg = give(g, pi, 1); if (!gg.length) break; cnt++; last = gg[0];
-        g.drawn = true; g.drawnId = last.id;
-        if (playableList(g, pi).length) break;
-      }
-      pushLog(g, p.name + " drew " + cnt + " card" + (cnt === 1 ? "" : "s") + ".");
-      if (!playableList(g, pi).length) { advance(g, 1); armTimer(g, now); }
-      g.v++; return { ok: true, ev: [{ k: "drew", pi: pi }] };
+      var gg = give(g, pi, 1);
+      if (!gg.length) { pushLog(g, "Deck empty — " + p.name + " passes."); advance(g, 1); armTimer(g, now); g.v++; return { ok: true, ev: [{ k: "drew", pi: pi }] }; }
+      g.drawn = true; g.drawnId = gg[0].id;
+      pushLog(g, p.name + " drew a card.");
+      armTimer(g, now);
+      g.v++; return { ok: true, ev: [{ k: "drew", pi: pi, card: gg[0] }] };
     }
     var d1 = give(g, pi, 1);
     pushLog(g, p.name + " drew a card.");
     g.drawn = true; g.drawnId = d1.length ? d1[0].id : null;
-    if (!d1.length || !canPlay(g, pi, d1[0])) { advance(g, 1); armTimer(g, now); }
-    g.v++; return { ok: true, ev: [{ k: "drew", pi: pi }] };
+    var hasPlay = d1.length && playableList(g, pi).length > 0;
+    if (!hasPlay) { advance(g, 1); armTimer(g, now); }
+    else { armTimer(g, now); }
+    g.v++; return { ok: true, ev: [{ k: "drew", pi: pi, card: d1[0] || null, noMatch: !hasPlay }] };
   }
 
   if (a.t === "pass") {
@@ -451,7 +450,7 @@ function botDecide(g, pi) {
     list.sort(function (a, b) { return (a.v === "W4") - (b.v === "W4"); });
     var c0 = list[0]; return { t: "play", id: c0.id, color: isWild(c0) ? bestColor(p, c0.id) : undefined, uno: p.hand.length === 2 };
   }
-  if (!list.length) return g.drawn ? { t: "pass" } : { t: "draw" };
+  if (!list.length) return (g.drawn && !g.rules.drawUntil) ? { t: "pass" } : { t: "draw" };
   var nextI = nextIdx(g, pi, 1), nextCount = g.players[nextI].hand.length;
   var danger = g.players.some(function (q, j) { return j !== pi && q.hand.length <= 2; });
   function score(c) {
@@ -603,9 +602,10 @@ function render() {
     $("table").appendChild(el);
   }
   $("dirRing").classList.toggle("ccw", G.dir < 0);
-  var dp = $("drawPile"); dp.innerHTML = '<div class="card back b3"><div class="face"></div><div class="ov"></div></div><div class="card back b2"><div class="face"></div><div class="ov"></div></div><div class="lbl">DRAW · ' + G.draw.length + '</div>';
+  var canDrawNow = mi >= 0 && G.turn === mi && !G.over && (G.pending > 0 || !G.drawn || (G.rules.drawUntil && !playableList(G, mi).length));
+  var dp = $("drawPile"); dp.innerHTML = '<div class="card back b3"><div class="face"></div><div class="ov"></div></div><div class="card back b2"><div class="face"></div><div class="ov"></div></div><div class="lbl">' + (G.pending > 0 && G.turn === mi ? 'TAKE +' + G.pending : 'DRAW · ' + G.draw.length) + '</div>';
   var topBack = cardEl(null, true); topBack.classList.add("top"); dp.appendChild(topBack);
-  dp.classList.toggle("can", mi >= 0 && G.turn === mi && !G.over && (!G.drawn || G.pending > 0));
+  dp.classList.toggle("can", canDrawNow);
   var disc = $("discardPile"); Array.prototype.forEach.call(disc.querySelectorAll(".card"), function (e) { e.remove(); });
   G.disc.slice(-3, -1).forEach(function (c, i) { var u = cardEl(c); u.classList.add("under"); u.style.transform = "rotate(" + ((c.id * 37) % 30 - 15) + "deg) translate(" + (i * 2 - 3) + "px," + (i * 2) + "px)"; disc.appendChild(u); });
   var tcard = top(G), tc = cardEl(tcard); tc.style.transform = "rotate(" + ((tcard.id * 17) % 16 - 8) + "deg)"; disc.appendChild(tc);
@@ -644,7 +644,16 @@ function render() {
     });
     var showUno = !G.over && ((mp.hand.length === 2 && !mp.said && G.turn === mi) || (mp.hand.length === 1 && !mp.uno));
     $("unoBtn").style.display = showUno ? "" : "none";
-    $("passBtn").style.display = myTurn && G.drawn && G.pending === 0 ? "" : "none";
+    var dbBtn = $("drawBtn");
+    dbBtn.style.display = canDrawNow ? "" : "none";
+    if (G.pending > 0) {
+      dbBtn.textContent = "Take +" + G.pending + " Cards";
+      dbBtn.className = "btn red";
+    } else {
+      dbBtn.textContent = G.rules.drawUntil && G.drawn ? "Draw Again" : "Draw Card";
+      dbBtn.className = "btn pri";
+    }
+    $("passBtn").style.display = myTurn && G.drawn && G.pending === 0 && !G.rules.drawUntil ? "" : "none";
   } else { $("meName").textContent = "Spectating"; $("meCount").textContent = ""; $("unoBtn").style.display = "none"; }
   $("log").innerHTML = G.log.slice(-7).map(function (l) { return "<div>" + esc(l) + "</div>"; }).join("");
   $("gameRules").textContent = (G.rules.stack ? "Stacking" : "No stacking") + " · " + (G.rules.drawUntil ? "Draw until playable" : "Draw 1") + (G.rules.timer ? " · " + G.rules.timer + "s" : "");
@@ -667,7 +676,20 @@ function diffFx(a, b) {
     if (isWild(t1)) floatText(CNAME[b.color].toUpperCase() + "!", "42%", "36%", CHEX[b.color]);
   } else {
     var before = a.players.reduce(function (s, p) { return s + p.hand.length; }, 0), after = b.players.reduce(function (s, p) { return s + p.hand.length; }, 0);
-    if (after > before) SFX.deal();
+    if (after > before) {
+      SFX.deal();
+      var diff = after - before;
+      if (a.pending > 0 && b.pending === 0) {
+        SFX.slam();
+        floatText("+" + diff + " CARDS!", "50%", "38%", "#ff5252");
+      } else {
+        var mi2 = myIndex();
+        if (mi2 >= 0 && b.players[mi2] && a.players[mi2] && b.players[mi2].hand.length > a.players[mi2].hand.length) {
+          var newest = b.players[mi2].hand[b.players[mi2].hand.length - 1];
+          if (newest) floatText("Drew " + cardName(newest), "50%", "66%", CHEX[newest.c] || "#fff");
+        }
+      }
+    }
   }
   var unoNow = false;
   b.players.forEach(function (p, i) { if (p.hand.length === 1 && p.uno && !(a.players[i] && a.players[i].uno)) unoNow = true; });
@@ -709,11 +731,11 @@ function afterChange() {
     }
   });
   if (p.bot) {
+    var delay = (G.pending > 0 && !playableList(G, t).length) ? 550 : (G.drawn ? 450 : (800 + Math.random() * 500));
     later(function () {
       if (!G || G.over || G.turn !== t) return;
       localAct(t, botDecide(G, t));
-      if (G && !G.over && G.turn === t && G.drawn) later(function () { if (G && G.turn === t && G.drawn) localAct(t, botDecide(G, t)); }, 800);
-    }, 900 + Math.random() * 700);
+    }, delay);
   }
   if (G.rules.timer && G.turnEnd) later(function () { if (G && !G.over && G.turn === t) localAct(t, { t: "timeout" }); }, Math.max(0, G.turnEnd - Date.now()) + 50);
 }
@@ -729,11 +751,13 @@ document.querySelectorAll("#wheel button").forEach(function (b) {
   b.onclick = function () { if (!pendingWild) return; var c = pendingWild; pendingWild = null; show("colorModal", false); sendAct({ t: "play", id: c.id, color: b.getAttribute("data-c") }); };
 });
 $("colorModal").onclick = function (e) { if (e.target === this) { pendingWild = null; show("colorModal", false); } };
-$("drawPile").onclick = function () {
+function doDrawClick() {
   if (!G || G.over) return; var mi = myIndex(); if (G.turn !== mi) return;
-  if (G.pending === 0 && G.drawn) return;
+  if (G.pending === 0 && G.drawn && !(G.rules.drawUntil && !playableList(G, mi).length)) return;
   sendAct({ t: "draw" });
-};
+}
+$("drawPile").onclick = doDrawClick;
+$("drawBtn").onclick = doDrawClick;
 $("passBtn").onclick = function () { sendAct({ t: "pass" }); };
 $("unoBtn").onclick = function () { sendAct({ t: "uno" }); };
 $("table").addEventListener("click", function (e) { var b = e.target.closest(".catch"); if (b) sendAct({ t: "catch", i: +b.dataset.pi }); });
