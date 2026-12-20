@@ -656,3 +656,19 @@ input,select,textarea{background:#0b1220!important;color:#f1f5f9!important;borde
   window.CasinoPlus = { renderFloor, Sfx, evalHand };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
+
+/* v2.4.29 XP Shop: table felt and card back cosmetics */
+(function () {
+  var FELT = { "cf-navy": ["#142a55", "#0d1d3d", "#071024"], "cf-crimson": ["#6e1424", "#4c0d19", "#2a060d"], "cf-gold": ["#7a5a16", "#57400e", "#2e2106"] };
+  var BACK = { "cb-gold": "repeating-linear-gradient(45deg,#c9a13b 0 6px,#8a6a1c 6px 12px)", "cb-synth": "repeating-linear-gradient(45deg,#b026ff 0 6px,#22e6ff 6px 12px)" };
+  function apply() {
+    var S = window.GrokShop; if (!S) return;
+    var f = S.equippedId("felt"), b = S.equippedId("back"), st = document.getElementById("gs-casino-css");
+    if (!st) { st = document.createElement("style"); st.id = "gs-casino-css"; document.head.appendChild(st); }
+    var css = "";
+    if (FELT[f]) css += ".felt,.table{background:radial-gradient(ellipse at center," + FELT[f][0] + " 0%," + FELT[f][1] + " 70%," + FELT[f][2] + " 100%)!important}";
+    if (BACK[b]) css += ".card.back{background:" + BACK[b] + "!important}";
+    st.textContent = css;
+  }
+  var n = 0, iv = setInterval(function () { if (window.GrokShop) { clearInterval(iv); GrokShop.on(apply); } else if (++n > 40) clearInterval(iv); }, 250);
+})();

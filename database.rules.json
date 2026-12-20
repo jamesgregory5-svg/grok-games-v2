@@ -1195,6 +1195,22 @@
           }
         }
       }
+    },
+    "shop": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        "owned": {
+          "$item": {
+            ".validate": "$item.matches(/^[a-z0-9-]{1,24}$/) && newData.isBoolean()"
+          }
+        },
+        "eq": {
+          "$slot": {
+            ".validate": "$slot.matches(/^[a-z]{1,16}$/) && newData.isString() && newData.val().matches(/^[a-z0-9-]{1,24}$/)"
+          }
+        }
+      }
     }
   }
 }

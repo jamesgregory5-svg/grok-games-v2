@@ -3024,7 +3024,8 @@ function custC(){return G.cust||(G.cust=custGet())}
 function custBallRGB(){return BALL_COLS[custC().ball]||[1,1,1]}
 function custTrailOn(){return !!custC().trail}
 function custTrailLen(){return TRAIL_LEN[custC().tlen]||1e9}
-function custTrailRGB(){return TRAIL_COLS[custC().tcol]||[1,.55,.15]}
+const SHOP_TRAIL={"tr-cyan":[.13,.9,1],"tr-gold":[.96,.77,.26],"tr-green":[.22,1,.08],"tr-magenta":[1,.17,.84]};/* v2.4.29 XP Shop trail colors */
+function custTrailRGB(){try{const id=window.GrokShop&&GrokShop.equippedId("tourtrail");if(id&&SHOP_TRAIL[id])return SHOP_TRAIL[id]}catch(e){}return TRAIL_COLS[custC().tcol]||[1,.55,.15]}
 function showCustom(){const o=custC();const sw=(id,list,cur,fn)=>`<div class="seg" id="${id}" style="flex-wrap:wrap">${list.map(k=>`<button style="flex:1 1 22%" data-v="${k}" class="${k===cur?'sel':''}">${fn?fn(k):k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
   const dot=(c)=>{const v=BALL_COLS[c];return `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #888;background:rgb(${v.map(x=>Math.round(x*255)).join(',')})"></span>${c[0].toUpperCase()+c.slice(1)}`};
   const tdot=(c)=>{const v=TRAIL_COLS[c];return `<span style="display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:2px;background:rgb(${v.map(x=>Math.round(x*255)).join(',')})"></span>${c[0].toUpperCase()+c.slice(1)}`};

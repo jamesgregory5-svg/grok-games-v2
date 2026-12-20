@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.29</b> XP Shop: spend Season XP on name colors, titles, hub accents and cosmetics for Casino, Tank.io, Hill.io, City Sim and Tour Sim</li>'
       '<li><b style="color:#f4f6f8">2.4.28</b> Hub gets a Console Dashboard layout: floating top bar, big game spotlight with Play, and a scrollable row of game tiles</li>'
       '<li><b style="color:#f4f6f8">2.4.27</b> Casino cleanup: removed the floating XP to spend banner, darker high contrast result and log boxes, brighter header text and a slimmer table rim</li>'
       '<li><b style="color:#f4f6f8">2.4.26</b> Casino overhaul: new luxury look, Casino Floor with game cards and live poker table counts, Crash, Plinko and Mines, quick bet buttons, daily free spin, big win ticker, sound effects, and poker timer bar, hand strength and Top up</li>'
@@ -1826,7 +1827,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.28";
+    var LOADED = "2.4.29";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -1964,3 +1965,14 @@
     }
     if (document.body) boot(); else document.addEventListener("DOMContentLoaded", boot);
   })();
+
+/* v2.4.29: XP Shop helper. Loads /v2/shop.js (window.GrokShop) on every page that loads auth.js, except Boss. */
+(function () {
+  try {
+    if (/\/boss(\/|$)/.test(location.pathname) || document.querySelector('script[src*="v2/shop.js"]')) return;
+    var b = "", ss = document.getElementsByTagName("script");
+    for (var i = 0; i < ss.length; i++) { var m = (ss[i].src || "").match(/^(.*\/)auth\.js(\?.*)?$/); if (m) { b = m[1]; break; } }
+    var s = document.createElement("script"); s.src = b + "v2/shop.js?v=2.4.29"; s.defer = true;
+    (document.head || document.documentElement).appendChild(s);
+  } catch (e) {}
+})();

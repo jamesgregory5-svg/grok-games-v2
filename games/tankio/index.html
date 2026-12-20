@@ -217,7 +217,14 @@ function resize() { DPR = Math.min(window.devicePixelRatio || 1, 2); W = innerWi
 addEventListener("resize", resize); resize();
 /* ---------- settings, skins, sound, fx ---------- */
 var SK = [{ c: "#00B2E1", o: "#0085A8", n: "Cyan" }, { c: "#FF9000", o: "#B86A00", n: "Orange" }, { c: "#43D17A", o: "#2E9656", n: "Green" }, { c: "#9566EA", o: "#6B44B0", n: "Purple" },
+
   { c: "#F177DD", o: "#B055A0", n: "Pink" }, { c: "#FFE869", o: "#BFAE4E", n: "Gold" }, { c: "#E8EDF2", o: "#9AA3AC", n: "Silver" }, { c: "#2F6BFF", o: "#2049B0", n: "Royal" }];
+/* v2.4.29 XP Shop: equipped tank skin and bullet trail (local visuals for your own tank) */
+var GS_SKIN = { "ts-cyan": { c: "#22e6ff", o: "#0e9fbf", n: "Neon Cyan" }, "ts-red": { c: "#8b1020", o: "#4a0710", n: "Obsidian Red" }, "ts-gold": { c: "#e8c04a", o: "#a8841f", n: "Gold Chrome" } };
+var GS_TRAIL = { "tb-plasma": { c: "#3aa0ff", o: "#1d5fb8" }, "tb-gold": { c: "#ffd24a", o: "#b8901c" } };
+function gsEq(slot) { try { return window.GrokShop ? GrokShop.equippedId(slot) : null; } catch (e) { return null; } }
+function MYSK() { return GS_SKIN[gsEq("tankskin")] || SK[my.skin || 0]; }
+function MYBULL() { return GS_TRAIL[gsEq("tanktrail")] || MYSK(); }
 var SET = { auto: true, assist: true, autoUp: false, sens: .5, quality: "auto", sound: true };
 try { var _s = JSON.parse(localStorage.getItem("gg-tankio-set") || "{}"); for (var _k in _s) if (_k in SET) SET[_k] = _s[_k]; } catch (e) {}
 function saveSet() { try { localStorage.setItem("gg-tankio-set", JSON.stringify(SET)); } catch (e) {} }
@@ -500,7 +507,7 @@ function renderClasses() {
   $("clg").innerHTML = c.map(function (k, i) { return '<button data-c="' + k + '"><canvas width="240" height="200"></canvas><b>' + CLASSES[k].name + "</b><span>" + CLASSES[k].desc + "</span>" + (i === 0 ? "<i>Recommended</i>" : "") + "</button>"; }).join("");
   [].forEach.call($("clg").querySelectorAll("button"), function (b) {
     var g = b.querySelector("canvas").getContext("2d"); g.scale(2, 2); g.translate(60, 50);
-    drawTank(g, 0, 0, 26, -Math.PI / 4, b.dataset.c, SK[my.skin || 0].c, SK[my.skin || 0].o, [], 0, 1, [], null);
+    drawTank(g, 0, 0, 26, -Math.PI / 4, b.dataset.c, MYSK().c, MYSK().o, [], 0, 1, [], null);
   });
 }
 function pickClass(k) { var c = my.canClass(); if (c && c.indexOf(k) >= 0) { my.cls = k; my.recoil = []; my.drones.length = 0; toast("You are now a " + CLASSES[k].name); renderStats(); } }
@@ -995,7 +1002,7 @@ function draw(now, dt) {
     g.globalAlpha = al; g.beginPath(); g.arc(b.x, b.y, b.r, 0, 6.2832); g.fillStyle = c; g.strokeStyle = o; g.lineWidth = Math.max(2, b.r * .25); g.fill(); g.stroke();
     if (Q >= 1) { g.fillStyle = "rgba(255,255,255,.75)"; g.beginPath(); g.arc(b.x - b.r * .2, b.y - b.r * .2, b.r * .38, 0, 6.2832); g.fill(); }
   };
-  bullets.forEach(function (b) { if (b.own === my) drawB(b, SK[my.skin].c, SK[my.skin].o); else drawB(b, COL.foe, COL.foeO); });
+  bullets.forEach(function (b) { if (b.own === my) drawB(b, MYBULL().c, MYBULL().o); else drawB(b, COL.foe, COL.foeO); });
   rbullets.forEach(function (b) { drawB(b, b.col || COL.foe, b.colO || COL.foeO); });
   g.globalAlpha = 1;
   // remote tanks
@@ -1015,7 +1022,7 @@ function draw(now, dt) {
   for (var u in remotes) drawRemote(remotes[u]);
   if (!isHost) for (var q in rbots) drawRemote(rbots[q]);
   var drawLocal = function (t, own) {
-    var r = t.rad(), fill = own ? SK[t.skin].c : COL.foe, str = own ? SK[t.skin].o : COL.foeO;
+    var r = t.rad(), fill = own ? MYSK().c : COL.foe, str = own ? MYSK().o : COL.foeO;
     if (t.dead) { if (t.fade > 0) drawTank(g, t.x, t.y, r * (1 + (1 - t.fade) * .4), t.a, t.cls, fill, str, [], 0, Math.max(0, t.fade), [], null); return; }
     t.drones.forEach(function (d) { drawDrone(g, d.x, d.y, d.r, d.a, fill, str); });
     if (own && t.glow > 0) { g.globalAlpha = Math.max(0, t.glow); g.strokeStyle = "#FFD27A"; g.lineWidth = 5; g.beginPath(); g.arc(t.x, t.y, r * (1.2 + (1 - t.glow) * 3), 0, 6.2832); g.stroke(); g.fillStyle = "rgba(255,210,122,.18)"; g.beginPath(); g.arc(t.x, t.y, r * 1.6, 0, 6.2832); g.fill(); g.globalAlpha = 1; }
@@ -1048,13 +1055,13 @@ function drawMini() {
   var dot = function (x, y, c, r, ring) { g.fillStyle = c; g.beginPath(); g.arc(x * k, y * k, r, 0, 6.28); g.fill(); if (ring) { g.strokeStyle = ring; g.lineWidth = 1.5; g.beginPath(); g.arc(x * k, y * k, r + 2, 0, 6.28); g.stroke(); } };
   for (var u in remotes) { var R = remotes[u]; if (R.alive && !R.dead) dot(R.rx, R.ry, SK[R.sk || 0].c, 2.6, myParty && R.pc === myParty ? partyColor(myParty) : null); }
   var B = isHost ? bots : rbots; for (var b in B) { var t = B[b]; if (!t.dead) dot(t.rx !== undefined ? t.rx : t.x, t.ry !== undefined ? t.ry : t.y, "#c4575c", 2.2); }
-  if (started && !my.dead) { g.save(); g.translate(my.x * k, my.y * k); g.rotate(my.a); g.fillStyle = SK[my.skin].c; g.strokeStyle = "#fff"; g.lineWidth = 1; g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, 4); g.lineTo(-4, -4); g.closePath(); g.fill(); g.stroke(); g.restore(); }
+  if (started && !my.dead) { g.save(); g.translate(my.x * k, my.y * k); g.rotate(my.a); g.fillStyle = MYSK().c; g.strokeStyle = "#fff"; g.lineWidth = 1; g.beginPath(); g.moveTo(6, 0); g.lineTo(-4, 4); g.lineTo(-4, -4); g.closePath(); g.fill(); g.stroke(); g.restore(); }
   g.strokeStyle = "rgba(79,195,247,.5)"; g.lineWidth = 1; g.strokeRect(cam.x * k - W / 2 / cam.z * k, cam.y * k - H / 2 / cam.z * k, W / cam.z * k, H / cam.z * k);
 }
 /* ---------- lobby ---------- */
 var pv = { a: 0, cls: "tank", t: .3, rec: [], mz: [], bl: [] }, pvc = $("pv"), pvg = pvc.getContext("2d");
 function drawPreview(dt) {
-  var g = pvg, w = pvc.width, h = pvc.height, cx = w / 2, cy = h / 2, r = 46, sk = SK[my.skin || 0];
+  var g = pvg, w = pvc.width, h = pvc.height, cx = w / 2, cy = h / 2, r = 46, sk = MYSK();
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#0c0f12"; g.fillRect(0, 0, w, h);
   g.strokeStyle = "#1f2328"; g.lineWidth = 1.2; g.beginPath(); for (var x = (now2() / 40 % 26) - 26; x < w; x += 26) { g.moveTo(x, 0); g.lineTo(x, h); } for (var y = 0; y < h; y += 26) { g.moveTo(0, y); g.lineTo(w, y); } g.stroke();
   pv.a += dt * .8; pv.t -= dt; var C = CLASSES[pv.cls];
@@ -1161,7 +1168,7 @@ function renderSkins() {
 $("sw").addEventListener("click", function (e) { var b = e.target.closest("button[data-i]"); if (!b) return; my.skin = +b.dataset.i; try { localStorage.setItem("gg-tankio-skin-" + UKEY, my.skin); } catch (x) {} renderSkins(); buildGallery(); });
 function buildGallery() {
   $("gal").innerHTML = CLIST.map(function (k) { var C = CLASSES[k]; return '<button data-c="' + k + '" class="' + (pv.cls === k ? "on" : "") + '"><canvas width="108" height="108"></canvas><div><b>' + C.name + "</b><span>" + C.desc + "</span><em>" + (C.tier === 1 ? "START" : C.tier === 2 ? "LEVEL 15" : "LEVEL 30") + "</em></div></button>"; }).join("");
-  [].forEach.call($("gal").querySelectorAll("button"), function (b) { var g = b.querySelector("canvas").getContext("2d"), sk = SK[my.skin || 0]; g.scale(2, 2); g.translate(27, 27); drawTank(g, 0, 0, 12, -Math.PI / 4, b.dataset.c, sk.c, sk.o, [], 0, 1, [], null); });
+  [].forEach.call($("gal").querySelectorAll("button"), function (b) { var g = b.querySelector("canvas").getContext("2d"), sk = MYSK(); g.scale(2, 2); g.translate(27, 27); drawTank(g, 0, 0, 12, -Math.PI / 4, b.dataset.c, sk.c, sk.o, [], 0, 1, [], null); });
 }
 $("gal").addEventListener("click", function (e) { var b = e.target.closest("button[data-c]"); if (!b) return; pv.cls = b.dataset.c; [].forEach.call($("gal").querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); }); });
 // (party codes removed in v2.4.3)

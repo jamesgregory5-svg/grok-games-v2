@@ -39495,6 +39495,28 @@ void main() {
       if (c) enterCar(c, pawn, lookOf(pawn));
     }
   }
+  // v2.4.29 XP Shop: car paint finishes while the player drives a normal car. The Gold Hellcat stays gold.
+  const SHOP_PAINT = { "cp-gold": { color: 0xd9a521, metalness: 1.0, roughness: 0.18 }, "cp-neon": { color: 0x1a2cff, metalness: 0.6, roughness: 0.25 }, "cp-crimson": { color: 0x8e1220, metalness: 0.05, roughness: 0.85 } };
+  function shopCarPaint(c, on) {
+    if (!c || !c.root) return;
+    if (!on) {
+      if (c._shopPaint) { c.root.traverse((o) => { if (o.isMesh && o._shopOrig) { o.material = o._shopOrig; delete o._shopOrig; } }); c._shopPaint = false; }
+      return;
+    }
+    let id = null; try { id = window.GrokShop ? GrokShop.equippedId("carpaint") : null; } catch (e) {}
+    const P = SHOP_PAINT[id];
+    if (!P || c.gold || c._shopPaint) return;
+    let hit = false;
+    c.root.traverse((o) => {
+      if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+      if (o.material.name === "goldHellcatPaint") { hit = "gold"; return; }
+      if (o.material.name === "r2Paint" || (o.userData && o.userData.paint)) {
+        const m = o.material.clone(); m.color.setHex(P.color); if ("metalness" in m) m.metalness = P.metalness; if ("roughness" in m) m.roughness = P.roughness;
+        o._shopOrig = o.material; o.material = m; hit = true;
+      }
+    });
+    if (hit === true) c._shopPaint = true;
+  }
   function enterCar(c, pawn, lookObj) {
     pawn = pawn || player;
     lookObj = lookObj || lookOf(pawn);
@@ -39503,6 +39525,7 @@ void main() {
     if (c.ai) c.ai = null;
     pawn.car = c;
     c.driver = pawn;
+    try { if (pawn === player) shopCarPaint(c, true); } catch (e) {}
     c.taken = true;
     c.parked = false;
     c.speed = c.speed || 0;
@@ -39557,6 +39580,7 @@ void main() {
       placeOnGround(pawn.root, pawn.x, pawn.z, pawn.footOffset);
     }
     try { if (pawn.toon && pawn.toon.carExit) pawn.toon.carExit(c, pawn, exitSide); } catch (e) {}
+    try { if (pawn === player) shopCarPaint(c, false); } catch (e) {}
     pawn.inCar = false;
     pawn.car = null;
     c.taken = false;

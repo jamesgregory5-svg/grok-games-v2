@@ -45,7 +45,7 @@
     if (!els.length) return;
     built = true;
     document.body.classList.add("cd");
-    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.28"; document.head.appendChild(link);
+    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.29"; document.head.appendChild(link);
     var main = tiles.parentElement;
     var h = hero(); games.parentElement.insertBefore(h, games);
     var shelf = document.createElement("section"); shelf.className = "cd-shelf";
@@ -89,6 +89,44 @@
   }
   function isCity(el) { return /games\/city-sim\//.test(el.getAttribute("href") || ""); }
 
+
+  /* v2.4.29 XP Shop overlay */
+  var shopCat = "account";
+  function renderShop(body) {
+    var S = window.GrokShop;
+    body.innerHTML = '<div class="gs-shop"><div class="gs-cats"></div><div class="gs-msg"></div><div class="gs-grid"></div></div>';
+    if (!S) { body.querySelector(".gs-msg").textContent = "Shop is loading, try again in a moment."; return; }
+    var cats = [["account", "Account"], ["casino", "Casino"], ["citysim", "City Sim"], ["hillio", "Hill.io"], ["tankio", "Tank.io"], ["toursim", "Tour Sim"]];
+    var catsEl = body.querySelector(".gs-cats"), grid = body.querySelector(".gs-grid"), msg = body.querySelector(".gs-msg");
+    var xpNow = function () { var p = document.getElementById("gg-xp-pill"); var m = p && /[\d,]+/.exec(p.textContent || ""); return m ? m[0] + " XP" : ""; };
+    function draw() {
+      if (!body.contains(grid)) return;
+      catsEl.innerHTML = cats.map(function (c) { return '<button type="button" data-cat="' + c[0] + '"' + (c[0] === shopCat ? ' class="on"' : "") + '>' + c[1] + "</button>"; }).join("") + '<span class="gs-bal">' + xpNow() + "</span>";
+      var st = S.get();
+      grid.innerHTML = S.ITEMS.filter(function (it) { return it.cat === shopCat; }).map(function (it) {
+        var owned = S.owns(it.id), eq = st.eq[it.slot] === it.id || (it.free && !st.eq[it.slot]);
+        var sw = it.c ? (it.c === "rainbow" ? "background:linear-gradient(135deg,#ff4d4d,#ffd24a,#3ddc84,#4fc3f7,#b26bff)" : "background:" + it.c) : "background:linear-gradient(135deg,#1e293b,#0f172a)";
+        var label = it.label || (it.slot === "name" ? "Aa" : "");
+        var btn = eq ? '<button type="button" disabled>Equipped</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
+        if (eq && it.slot !== "accent" && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
+        return '<div class="gs-item' + (eq ? " eq" : "") + '"><div class="gs-sw" style="' + sw + '">' + esc(label) + '</div><b>' + esc(it.name) + '</b><span class="gs-price">' + (it.price ? it.price.toLocaleString() + " XP" : "Free") + "</span>" + btn + "</div>";
+      }).join("");
+    }
+    catsEl.addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { shopCat = b.getAttribute("data-cat"); msg.textContent = ""; draw(); } });
+    grid.addEventListener("click", async function (e) {
+      var b = e.target.closest("button"); if (!b || b.disabled) return;
+      msg.style.color = "#fca5a5"; msg.textContent = "";
+      try {
+        if (b.hasAttribute("data-buy")) { b.disabled = true; b.textContent = "Buying..."; await S.buy(b.getAttribute("data-buy")); msg.style.color = "#6ee7a8"; msg.textContent = "Purchased and equipped."; }
+        else if (b.hasAttribute("data-eq")) await S.equip(S.item(b.getAttribute("data-eq")).slot, b.getAttribute("data-eq"));
+        else if (b.hasAttribute("data-uneq")) await S.equip(b.getAttribute("data-uneq"), null);
+      } catch (err) { msg.textContent = (err && err.message) || "Could not complete that."; }
+      setTimeout(draw, 300);
+    });
+    S.on(function () { draw(); });
+    S.ready().then(draw);
+  }
+
   var ov;
   function setupNav() {
     ov = document.createElement("div"); ov.className = "cd-ov"; ov.hidden = true;
@@ -98,7 +136,7 @@
     ov.querySelector(".x").onclick = closeOv;
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !ov.hidden) closeOv(); });
     var nav = document.getElementById("navlinks");
-    var tabs = [["Games", "games"], ["Season Pass", "games/pass/index.html"], ["Leaderboard", "games/leaderboard/index.html"], ["Online", "online"], ["Friends", "games/friends/index.html"], ["Messages", "games/messages/index.html"], ["Copilot", "copilot/index.html"]];
+    var tabs = [["Games", "games"], ["Season Pass", "games/pass/index.html"], ["Leaderboard", "games/leaderboard/index.html"], ["Online", "online"], ["Friends", "games/friends/index.html"], ["Messages", "games/messages/index.html"], ["Copilot", "copilot/index.html"], ["Shop", "shop"]];
     var GA = window.GrokAuth, uid = GA && GA.currentUid && GA.currentUid();
     var email = ""; try { email = (firebase.auth().currentUser || {}).email || ""; } catch (e) {}
     if (uid === "Mv5DlgpDkKdNcAo2ET19icf67ho1" || /^calebboss/.test(email)) tabs.push(["Boss", "boss/index.html"]);
@@ -116,7 +154,8 @@
     var body = ov.querySelector(".body"), full = ov.querySelector(".full"), panel = document.getElementById("online-panel");
     ov.querySelector(".t").textContent = title;
     body.innerHTML = "";
-    if (k === "online") {
+    if (k === "shop") { full.hidden = true; renderShop(body); }
+    else if (k === "online") {
       full.hidden = true;
       if (panel) { panel.classList.add("cd-in-ov"); body.appendChild(panel); }
     } else {
