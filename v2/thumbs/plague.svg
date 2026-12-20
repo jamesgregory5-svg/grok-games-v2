@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360"><defs><radialGradient id="bg" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#0e2c40"/><stop offset="1" stop-color="#040d15"/></radialGradient><radialGradient id="glow"><stop offset="0" stop-color="#ff2d3a" stop-opacity=".55"/><stop offset="1" stop-color="#ff2d3a" stop-opacity="0"/></radialGradient></defs>
+<rect width="360" height="360" fill="url(#bg)"/>
+<g stroke="#4fa3c8" stroke-opacity=".12" stroke-width="1"><path d="M0 60h360M0 120h360M0 180h360M0 240h360M0 300h360M60 0v360M120 0v360M180 0v360M240 0v360M300 0v360"/></g>
+<circle cx="180" cy="185" r="150" fill="url(#glow)"/>
+<g stroke="#7fd0ee" stroke-opacity=".7" stroke-width="1.5" stroke-linejoin="round">
+<path d="M40 92l30-12 40-4 30 8-6 22-18 12-26 4-22-8-20-12z" fill="#26455a"/>
+<path d="M62 128l40-4 22 10-8 22-20 8-18-10z" fill="#8e1d26"/>
+<path d="M92 170l14-4 8 14-6 26-12 22-10-8-4-26z" fill="#b3242c"/>
+<path d="M104 206l26 2 14 16-6 30-14 22-12-6-8-30z" fill="#d92626"/>
+<path d="M150 80l14-6 8 14-6 22-10 6-8-16z" fill="#26455a"/>
+<path d="M176 96l10-4 4 14-6 16-10-2z" fill="#c8282f"/>
+<path d="M170 126l16-4 8 12-6 14-16 2-6-12z" fill="#e0302f"/>
+<path d="M196 118l22-4 8 12-8 14-18 2-6-12z" fill="#d92626"/>
+<path d="M226 112l30-10 44-4 30 8-8 18-30 10-36 2-26-6z" fill="#a5222a"/>
+<path d="M172 156l26-4 10 14-4 22-14 8-16-6-6-18z" fill="#7a1a22"/>
+<path d="M206 158l22-2 8 16-6 30-12 10-10-14-4-22z" fill="#e0302f"/>
+<path d="M196 206l24-2 10 16-8 24-16 6-12-16z" fill="#5a1620"/>
+<path d="M236 150l24-2 8 14-12 12-18-4z" fill="#c8282f"/>
+<path d="M262 166l26-4 10 18-8 26-14 12-12-14-6-22z" fill="#f03a32"/>
+<path d="M296 160l26-2 8 16-10 20-18 2-8-18z" fill="#d92626"/>
+<path d="M334 150l8 4-4 22-8 4-2-16z" fill="#b3242c"/>
+<path d="M292 236l26-6 18 10-4 20-20 8-18-8-4-14z" fill="#3a1a22"/>
+</g>
+<g fill="none" stroke="#ff3b3b" stroke-width="7" stroke-linecap="round" opacity=".95"><circle cx="180" cy="186" r="44"/><path d="M180 120v26M180 226v26M114 186h26M220 186h26M134 140l18 18M208 214l18 18M226 140l-18 18M152 214l-18 18"/></g>
+<g fill="#ff3b3b"><circle cx="180" cy="112" r="11"/><circle cx="180" cy="260" r="11"/><circle cx="106" cy="186" r="11"/><circle cx="254" cy="186" r="11"/><circle cx="128" cy="134" r="11"/><circle cx="232" cy="238" r="11"/><circle cx="232" cy="134" r="11"/><circle cx="128" cy="238" r="11"/></g>
+<circle cx="180" cy="186" r="26" fill="#ff5a5a" opacity=".9"/>
+<circle cx="180" cy="186" r="12" fill="#3a0710"/>
+<text x="180" y="338" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="34" letter-spacing="4" fill="#ff4d5e">PLAGUE INC.</text>
+</svg>
