@@ -149,6 +149,19 @@
   function getProfile(uid) {
     return loadProfiles([uid]).then(function () { return profCache[uid]; });
   }
+  var profUnsubs = {};
+  var profWatchCbs = [];
+  function watchProfiles(uids, cb) {
+    if (cb && profWatchCbs.indexOf(cb) < 0) profWatchCbs.push(cb);
+    if (!db) return;
+    (uids || []).forEach(function (u) {
+      if (!u || profUnsubs[u]) return;
+      profUnsubs[u] = db.collection("profiles").doc(u).onSnapshot(function (s) {
+        profCache[u] = s.exists ? s.data() : null;
+        profWatchCbs.forEach(function (fn) { try { fn(u); } catch (e) {} });
+      }, function () {});
+    });
+  }
 
   function saveProfile(patch) {
     var cur = profCache[me] || {};
@@ -309,6 +322,7 @@
     statusFor: statusFor,
     STATUS_COLOR: STATUS_COLOR,
     loadProfiles: loadProfiles,
+    watchProfiles: watchProfiles,
     getProfile: getProfile,
     cachedProfile: function (uid) { return profCache[uid]; },
     knows: function (uid) { return uid in profCache; },

@@ -320,12 +320,13 @@
 </div>
 
   <script src="auth.js"></script>
+  <script src="social.js"></script>
   <script>
     /* Add a game: put a folder in games/ and add one object here.
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.60";
+    const HUB_BUILD = "2.4.61";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -615,29 +616,63 @@
 
     const onlinePanel = document.getElementById("online-panel");
     const onlineListEl = document.getElementById("online-list");
-    let onlineUnsub = null, onlineCount = 0;
+    let onlineUnsub = null, onlineCount = 0, lastOnlineList = null, socialReady = false;
     function escHtml(s) {
       return String(s || "").replace(/[&<>"']/g, function (c) {
         return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
       });
     }
-    function renderOnline(list) {
-      if (list === null) { onlineListEl.innerHTML = '<li class="empty">Could not load who\'s online.</li>'; return; }
+    function refreshMyUserbarAvatar() {
+      var av = userbar && userbar.querySelector(".mcard > .av, .mcard > .gg-av");
+      var uid = GrokAuth.currentUid && GrokAuth.currentUid();
+      var nm = GrokAuth.currentUser && GrokAuth.currentUser();
+      if (!av || !uid || !nm) return;
+      var tmp = document.createElement("div");
+      tmp.innerHTML = avatarHtml(uid, nm, "online");
+      if (tmp.firstChild) av.replaceWith(tmp.firstChild);
+    }
+    function onProfileUpdated() {
+      if (lastOnlineList) renderOnline(lastOnlineList, true);
+      refreshMyUserbarAvatar();
+    }
+    function ensureSocialWatch(uids) {
+      if (!window.GGSocial || !GGSocial.init) return;
+      var run = function () {
+        socialReady = true;
+        if (GGSocial.watchProfiles) GGSocial.watchProfiles(uids, onProfileUpdated);
+      };
+      if (socialReady) run();
+      else GGSocial.init().then(function (ok) { if (ok) { run(); onProfileUpdated(); } }).catch(function () {});
+    }
+    function renderOnline(list, skipWatch) {
+      if (list === null) { lastOnlineList = null; onlineListEl.innerHTML = '<li class="empty">Could not load who\'s online.</li>'; return; }
+      lastOnlineList = list;
       onlineCount = list.length;
       var oc = document.getElementById("online-count");
       if (oc) oc.textContent = onlineCount + " live on the hub";
       var ST = { game: ["#a855f7", "in a game"], online: ["#22e06b", "online"], away: ["#eab308", "away"] };
+      if (!skipWatch && list.length) {
+        var uids = list.map(function (u) { return u.uid; });
+        var myUid = GrokAuth.currentUid && GrokAuth.currentUid();
+        if (myUid && uids.indexOf(myUid) < 0) uids.push(myUid);
+        ensureSocialWatch(uids);
+      }
       onlineListEl.innerHTML = list.length ? list.map(function (u) {
         var st = ST[u.st] || ST.online;
         var where = u.st === "away" ? "away" : (u.pages.length ? "on " + u.pages.join(", ") : st[1]);
         var watch = u.w && !u.me ? '<a class="watch" href="games/spectate/index.html?w=' + encodeURIComponent(u.w) + '&name=' + encodeURIComponent(u.name) + '">Watch</a>' : "";
-        return '<li>' + avatarHtml(u.uid, u.name, st[0]) + '<span class="who"><a class="nm" href="games/friends/index.html?u=' + encodeURIComponent(u.uid) + '&name=' + encodeURIComponent(u.name) + '">' + escHtml(u.name) + (u.me ? " (you)" : "") +
+        return '<li>' + avatarHtml(u.uid, u.name, u.st || "online") + '<span class="who"><a class="nm" href="games/friends/index.html?u=' + encodeURIComponent(u.uid) + '&name=' + encodeURIComponent(u.name) + '">' + escHtml(u.name) + (u.me ? " (you)" : "") +
           '</a><span class="where">' + escHtml(where) + "</span></span>" + watch + "</li>";
       }).join("") : '<li class="empty">Nobody else is online right now.</li>';
     }
     function hueOf(key) { var h = 0; key = String(key || ""); for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) % 360; return h; }
     function avatarHtml(uid, name, dot) {
-      return '<span class="av" style="background:hsl(' + hueOf(uid || name) + ',55%,38%)">' + escHtml(String(name || "?").charAt(0).toUpperCase()) + (dot ? '<i class="dot" style="background:' + dot + '"></i>' : "") + "</span>";
+      if (window.GGSocial && GGSocial.avatarHtml && uid) {
+        var dk = (dot === "#22e06b" || dot === "online") ? "online" : (dot === "#a855f7" || dot === "game") ? "game" : (dot === "#eab308" || dot === "away") ? "away" : dot;
+        return GGSocial.avatarHtml(uid, name, 34, dk);
+      }
+      var col = dot === "game" ? "#a855f7" : dot === "away" ? "#eab308" : dot === "online" ? "#22e06b" : dot;
+      return '<span class="av" style="background:hsl(' + hueOf(uid || name) + ',55%,38%)">' + escHtml(String(name || "?").charAt(0).toUpperCase()) + (col ? '<i class="dot" style="background:' + col + '"></i>' : "") + "</span>";
     }
     function startOnline() {
       if (onlineUnsub || !GrokAuth.watchOnline) return;
