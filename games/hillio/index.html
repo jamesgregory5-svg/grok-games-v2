@@ -1331,7 +1331,6 @@ function banner(text, sub, ms = 1800) {
 function kill(victim, killer, cause) {
   if (victim.dead) return;
   netEv({ t: "k", v: victim.id, k: killer ? killer.id : null, c: cause || null });
-  victim.wasKing = !!victim.isKing;
   victim.dead = true; victim.deadT = 0; victim.respawnT = 3; victim.hp = 0; victim.prog = 0; victim.onZone = false; victim.attackT = 0; victim.hitT = 0; updateLabel(victim);
   victim.label.visible = false;
   for (const t of victim.trails) t.active = false;
@@ -1352,7 +1351,6 @@ function kill(victim, killer, cause) {
   const vn = victim.isPlayer ? "YOU" : victim.name;
   const verb = { grinder: "was ground into paste by the GRINDER", barrel: "was blown to bits by a barrel", spikes: "was impaled on spikes" }[cause];
   updateStreak(killer, victim);
-  if (victim.wasKing || victim.isKing) { victim.wasKing = false; victim.isKing = false; regicide(victim, killer); }
   if (cause === "special" && killer && killer !== victim) { feed("<span style='color:#ffd166'>" + (killer.isPlayer ? "YOU" : esc(killer.name)) + "</span> " + SPECIALS[killer.def.id].toUpperCase() + " <span style='color:#ff6b6b'>" + vn + "</span> 💥"); if (victim.isPlayer) banner("YOU GOT SLAUGHTERED", "Capture progress lost · respawning at the hill base in 3…"); else if (killer.isPlayer) banner("SPECIAL KILL!", victim.name + " is in pieces", 1200); return; }
   if (verb) feed("<span style='color:#ff6b6b'>" + vn + "</span> " + verb + " 💀");
   else feed("<span style='color:#81D4FA'>" + (killer && killer.isPlayer ? "YOU" : kn) + "</span> slaughtered <span style='color:#ff6b6b'>" + vn + "</span> 🩸");
@@ -1416,7 +1414,7 @@ function explodeBarrel(b, by) {
 
 
 // ---------------- v2.4.46 upgrades: king, hazards, crates, streaks, dash, new specials ----------------
-let king = null, shakeT = 0, shakeAmp = 0;
+let shakeT = 0, shakeAmp = 0;
 function shake(a, d = 0.35) { shakeAmp = Math.max(shakeAmp, a); shakeT = Math.max(shakeT, d); }
 function comic(text, sub, color = "#ffd166") { banner("<span style='color:" + color + "'>" + text + "</span>", sub, 1700); }
 const UP = { objs: [], haz: [], pads: [], pits: [], gs: [], crate: null, crateT: 16, clouds: [], seed: 1 };
@@ -1426,7 +1424,6 @@ function addUp(o) { scene.add(o); UP.objs.push(o); return o; }
 function clearUpgrades() {
   for (const o of UP.objs) scene.remove(o);
   UP.objs = []; UP.haz = []; UP.pads = []; UP.pits = []; UP.gs = []; UP.clouds = []; UP.crate = null; UP.crateT = 16;
-  king = null; if (kingCrown) kingCrown.visible = false;
 }
 function padMesh(color, icy) {
   const g = new THREE.Group();
@@ -1526,12 +1523,6 @@ function updateUpgrades(dt, t) {
       if (ctrl(c.owner)) for (const o of fighters) { if (o === c.owner || o.dead) continue; if (Math.hypot(o.pos.x - c.x, o.pos.z - c.z) < 2.6) { o.slowT = 1.0; applyHit(c.owner, o, 11, 0, 0, "special"); } } }
     if (c.t <= 0) UP.clouds.splice(i, 1);
   }
-  // king
-  let best = null; for (const f of fighters) if (!f.dead && f.prog > 0.5 && (!best || f.prog > best.prog)) best = f;
-  if (best !== king) { king = best; }
-  for (const f of fighters) f.isKing = f === king;
-  if (king && !king.isMenu) { kingCrown.visible = true; const bob = Math.sin(t * 3) * 0.08; kingCrown.position.set(king.pos.x, king.pos.y + (king.airH || 0) + king.def.lh + 0.55 + bob + (king.buff === 1 ? 0.9 : 0)); kingCrown.rotation.y += dt * 1.5; kingGlow.position.set(king.pos.x, king.pos.y + 0.06, king.pos.z); kingGlow.visible = true; kingGlow.material.opacity = 0.45 + Math.sin(t * 5) * 0.15; }
-  else { kingCrown.visible = false; kingGlow.visible = false; }
 }
 function crateSpawn(x, z) { const C = UP.crate; if (!C) return; C.on = true; C.x = x; C.z = z; C.t = 0; C.drop = 1; C.g.visible = true; }
 function crateHide() { const C = UP.crate; if (!C) return; C.on = false; C.g.visible = false; UP.crateT = 18 + Math.random() * 4; }
@@ -1572,7 +1563,7 @@ function updateFighterExtras(f, dt, t) {
   } else if (f.streakSpr) f.streakSpr.visible = false;
   if (f.air) f.root.position.y = f.pos.y;
 }
-function speedMul(f) { let m = 1; if (f.isKing) m *= 1.1; if (f.slowT > 0) m *= 0.55; if (UP.pits.length) for (const p of UP.pits) if (Math.hypot(f.pos.x - p.x, f.pos.z - p.z) < p.r) { m *= 0.55; break; } return m; }
+function speedMul(f) { let m = 1; if (f.slowT > 0) m *= 0.55; if (UP.pits.length) for (const p of UP.pits) if (Math.hypot(f.pos.x - p.x, f.pos.z - p.z) < p.r) { m *= 0.55; break; } return m; }
 // dash / dodge roll
 function startDash(f) {
   if (!f || f.dead || gameOver || (f.dashCd || 0) > 0 || f.rollT > 0 || f.air) return;
@@ -1584,12 +1575,6 @@ function startDash(f) {
   puffFX(f.pos.x, f.pos.y + 0.2, f.pos.z, 0xcbb89a, 1.0, 0.5);
 }
 function updateDash(f, dt) { if (f.rollT > 0) { const k = f.rollT / 0.32; moveFighter(f, f.rDx, f.rDz, dt, 9 + 12 * k); f.wantMove = true; } }
-// king crown meshes
-const kingCrown = (() => { const g = new THREE.Group(); const gold = new THREE.MeshStandardMaterial({ color: 0xf5c542, metalness: 0.22, roughness: 0.3, emissive: 0x6a4a00, emissiveIntensity: 0.5 });
-  g.add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.32, 0.22, 12, 1, true), gold));
-  for (let i = 0; i < 5; i++) { const a = i / 5 * 6.28; const p = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 6), gold); p.position.set(Math.sin(a) * 0.33, 0.24, Math.cos(a) * 0.33); g.add(p); const j = sph(0.045, new THREE.MeshBasicMaterial({ color: i % 2 ? 0xff3355 : 0x4FC3F7 }), Math.sin(a) * 0.345, 0.0, Math.cos(a) * 0.345); g.add(j); }
-  g.visible = false; scene.add(g); return g; })();
-const kingGlow = (() => { const m = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.15, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xf5c542, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); return m; })();
 function updateStreak(killer, victim) {
   victim.streak = 0;
   if (!killer || killer === victim) return;
@@ -1602,15 +1587,6 @@ function updateStreak(killer, victim) {
     burst(p.x, p.y + 1, p.z, n * 4, 1.4);
     const kinds = ["arm", "leg", "head", "guts"]; for (let i = 0; i < (n === 3 ? 3 : n === 5 ? 5 : 8); i++) spawnGib(kinds[i % 4], p.x, p.y + 1, p.z, kinds[i % 4] === "head" ? victim.def.skin : victim.def.gib, 1.3);
   }
-}
-function regicide(victim, killer) {
-  const p = victim.pos;
-  comic("REGICIDE! KING SLAIN!", (killer ? (killer.isPlayer ? "YOU" : esc(killer.name)) : "The hill") + " dethroned " + (victim.isPlayer ? "YOU" : esc(victim.name)), "#f5c542");
-  feed("<span style='color:#f5c542'>👑 KING SLAIN!</span> <span style='color:#ff6b6b'>" + (victim.isPlayer ? "YOU" : esc(victim.name)) + "</span> lost the crown");
-  burst(p.x, p.y + 1, p.z, 60, 2.0); addDecal(p.x, p.z, 5.5, true); shake(0.45, 0.5);
-  const kinds = ["arm", "leg", "arm", "leg", "head", "guts"]; for (let i = 0; i < 6; i++) spawnGib(kinds[i], p.x, p.y + 1, p.z, kinds[i] === "head" ? victim.def.skin : victim.def.gib, 1.4);
-  sparkFX(p.x, p.y + 1.5, p.z, 20, [0xf5c542, 0xffe9a3, 0xffffff]);
-  if (killer === player) { try { window.GrokAuth && GrokAuth.awardXp && GrokAuth.awardXp(25); } catch (e) {} feed("<span style='color:#f5c542'>+25 Season XP</span> regicide bonus"); }
 }
 function updateBuffHud() {
   const el = document.getElementById("buffpill"), p = player; if (!el || !p) return;
@@ -1660,7 +1636,7 @@ function claim(vid, dmg, kx, kz, cause) {
 }
 function applyHit(a, v, dmg, kx, kz, cause) {
   if (!v || v === a || v.dead || v.invuln > 0 || gameOver) return;
-  if (a) { let km = 1; if (a.buff === 1) { dmg *= 1.4; km *= 2.2; } if (a.isKing) km *= 1.1; if ((a.streak || 0) >= 3) km *= 1 + Math.min(0.6, (a.streak - 2) * 0.08); kx *= km; kz *= km; }
+  if (a) { let km = 1; if (a.buff === 1) { dmg *= 1.4; km *= 2.2; } if ((a.streak || 0) >= 3) km *= 1 + Math.min(0.6, (a.streak - 2) * 0.08); kx *= km; kz *= km; }
   if (v.buff === 3 && v.shieldHp > 0) { kx = 0; kz = 0; }
   if (v.rollT > 0) return; // dodge roll: melee and specials whiff
   if (auth()) { if (!v.remote) { v.pos.x += kx; v.pos.z += kz; } damage(v, dmg, a, cause, kx, kz); return; }
@@ -2020,7 +1996,7 @@ function updateFighterCommon(f, dt, t) {
   for (const s of spikes) if (s.ext > 0.6 && Math.hypot(f.pos.x - s.x, f.pos.z - s.z) < s.r && f.spikeCd <= 0) { f.spikeCd = 0.8; damage(f, 32, null, "spikes"); addDecal(f.pos.x, f.pos.z, 1.5); }
   f.root.position.copy(f.pos);
   f.root.rotation.set(0, f.yaw + (f.spinA || 0), 0);
-  f.label.position.set(f.pos.x, f.pos.y + f.def.lh * (f.buff === 1 ? 1.45 : 1) + (f.isKing ? 0.5 : 0), f.pos.z);
+  f.label.position.set(f.pos.x, f.pos.y + f.def.lh * (f.buff === 1 ? 1.45 : 1), f.pos.z);
   if (f.weapons) for (const w of f.weapons) if (w.userData.chain) w.userData.chain.rotation.x = Math.sin(t * 5 + f.pos.x) * 0.18 + (f.attackT ? -0.6 : 0);
 }
 
