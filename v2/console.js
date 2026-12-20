@@ -8,6 +8,30 @@
   var games = document.getElementById("games"), tiles = document.getElementById("tiles"), more = document.getElementById("more");
   if (!games || !tiles) return;
   var items = [], sel = -1, built = false;
+  // v2.4.34: eased smooth glide for the tile row (one animation at a time, retargets cleanly)
+  var glideAnim = 0, glideTarget = null, gliding = false;
+  function glideTo(row, left) {
+    var max = Math.max(0, row.scrollWidth - row.clientWidth);
+    left = Math.max(0, Math.min(max, left));
+    glideTarget = left; gliding = true;
+    cancelAnimationFrame(glideAnim);
+    var from = row.scrollLeft, dist = left - from;
+    if (Math.abs(dist) < 1) return;
+    var dur = Math.min(700, 320 + Math.abs(dist) * 0.35), t0 = performance.now();
+    var prev = row.style.scrollBehavior; row.style.scrollBehavior = "auto";
+    (function step(t) {
+      var p = Math.min(1, (t - t0) / dur), e = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      row.scrollLeft = from + dist * e;
+      if (p < 1) glideAnim = requestAnimationFrame(step); else { gliding = false; row.style.scrollBehavior = prev; }
+    })(t0);
+  }
+  function glideBy(row, dx) { glideTo(row, (gliding && glideTarget !== null ? glideTarget : row.scrollLeft) + dx); }
+  function glideIntoView(row, el) {
+    var l = el.offsetLeft - row.offsetLeft, r = l + el.offsetWidth, cur = row.scrollLeft;
+    if (l < cur + 40) glideTo(row, l - 60);
+    else if (r > cur + row.clientWidth - 40) glideTo(row, r - row.clientWidth + 60);
+  }
+
   var THUMBS = { hillio: "hillio.jpg", tankio: "tankio.svg", "grok-snake": "grok-snake.svg", g2048: "g2048.svg", "2048": "g2048.svg", "mlb-gm": "../img/mlb.jpg", "grok-blast": "grok-blast.svg", "grok-asylum": "grok-asylum.svg", feed: "feed.svg", copilot: "copilot.svg" };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
 
@@ -38,7 +62,7 @@
     if (/^games\/feed/.test(it.el.getAttribute("href") || "")) play.target = it.el.target || "";
     var x = XP[gid] || "Daily login +100 XP and daily play time +25 XP";
     h.querySelector(".cd-xpinfo").innerHTML = "How to earn XP: <b>" + esc(x) + "</b>";
-    if (scroll) it.el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+    if (scroll) glideIntoView(it.el.parentElement, it.el);
   }
   function build() {
     if (built) return;
@@ -77,8 +101,8 @@
       var i = items.findIndex(function (it) { return it.el === el; });
       if (i >= 0 && i !== sel) select(i, false);
     });
-    shelf.querySelector(".l").onclick = function () { row.scrollBy({ left: -480, behavior: "smooth" }); };
-    shelf.querySelector(".r").onclick = function () { row.scrollBy({ left: 480, behavior: "smooth" }); };
+    shelf.querySelector(".l").onclick = function () { glideBy(row, -Math.max(320, row.clientWidth * 0.6)); };
+    shelf.querySelector(".r").onclick = function () { glideBy(row, Math.max(320, row.clientWidth * 0.6)); };
     document.addEventListener("keydown", function (e) {
       if (games.classList.contains("hidden") || !ov.hidden) return;
       var t = e.target; if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;

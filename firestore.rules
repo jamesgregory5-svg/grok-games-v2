@@ -92,8 +92,8 @@ service cloud.firestore {
         // signing in on a new device takes the account over (the owner may set a new deviceId)
         && (!("deviceId" in request.resource.data) || request.resource.data.deviceId is string);
 
-      // Admin may only change the blocked flag. Non-admins cannot set blocked.
-      allow update: if isAdmin()
+      // Admin or shared Boss admin (Caleb) may only change the blocked flag. Non-admins cannot set blocked.
+      allow update: if isBoss()
         && noPasswordFields(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["blocked"])
         && request.resource.data.blocked is bool;

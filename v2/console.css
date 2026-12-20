@@ -113,3 +113,4 @@ body.cd .cd-row .tile, body.cd .cd-row .mini { width:140px !important; }
   body.cd .cd-shelf { padding-bottom:26px; }
   body.cd .cd-shelf h3 { margin-top:6px; }
 }
+body.cd .cd-row .tile, body.cd .cd-row .mini { transition:transform .25s ease; will-change:transform; }

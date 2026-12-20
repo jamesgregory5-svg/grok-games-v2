@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.34</b> The bottom game row arrows and arrow keys now glide smoothly, and Caleb has full Boss access including blocking</li>'
       '<li><b style="color:#f4f6f8">2.4.33</b> The Boss tab on the hub now only shows for James G and Caleb C</li>'
       '<li><b style="color:#f4f6f8">2.4.32</b> Console Dashboard: game tiles sit at the bottom of the screen with no overlap, and the top bar XP badge shows your real Season XP</li>'
       '<li><b style="color:#f4f6f8">2.4.31</b> Cleaner Console Dashboard: one line top bar, online panel moved to the Online tab, hero and tiles fit one screen, readable Play and XP badge, and a picture for every game</li>'
@@ -1831,7 +1832,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.33";
+    var LOADED = "2.4.34";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
