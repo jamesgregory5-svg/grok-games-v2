@@ -25,16 +25,16 @@
   #hp .bar { height: 14px; background: rgba(255,255,255,.12); border-radius: 7px; overflow: hidden; }
   #hp .fill { height: 100%; background: linear-gradient(90deg,#c1121f,#ff3b3b); width: 100%; }
   #hp .hint { font-size: 11px; color: #aab; margin-top: 6px; }
-  #spc { position: absolute; left: 22px; bottom: 124px; width: 70px; height: 70px; border-radius: 50%; background: rgba(10,12,14,.82); border: 2px solid rgba(79,195,247,.45); display: flex; align-items: center; justify-content: center; }
+  #spc { position: absolute; left: 20px; bottom: 132px; width: 58px; height: 58px; border-radius: 50%; background: rgba(10,12,14,.86); border: 2px solid rgba(79,195,247,.45); display: flex; align-items: center; justify-content: center; }
   #spc .ring { position: absolute; inset: 3px; border-radius: 50%; background: conic-gradient(#4FC3F7 calc(var(--p, 100) * 1%), rgba(255,255,255,.08) 0); -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%); mask: radial-gradient(circle, transparent 58%, #000 60%); }
-  #spc .ic { font-weight: 900; font-size: 24px; color: #9ab; position: relative; }
-  #spc .nm { position: absolute; left: 80px; top: 26px; white-space: nowrap; font-size: 11px; font-weight: 900; color: #ffd166; letter-spacing: .04em; }
-  #spc.ready { border-color: #4FC3F7; box-shadow: 0 0 20px rgba(79,195,247,.85); } #spc.ready .ic { color: #4FC3F7; }
+  #spc .ic { font-weight: 900; font-size: 22px; color: #9ab; position: relative; }
+  #spc .nm { position: absolute; left: 134px; top: 50%; transform: translateY(-50%); white-space: nowrap; font-size: 12px; font-weight: 900; color: #ffd166; letter-spacing: .04em; text-shadow: 0 2px 6px rgba(0,0,0,.85); }
+  #spc.ready { border-color: #4FC3F7; box-shadow: 0 0 18px rgba(79,195,247,.8); } #spc.ready .ic { color: #4FC3F7; }
   #buffpill { position: absolute; left: 50%; top: 118px; transform: translateX(-50%); display: none; padding: 6px 16px; border-radius: 999px; border: 2px solid #4FC3F7; background: rgba(8,12,18,.85); font-weight: 900; font-size: 14px; letter-spacing: .06em; }
-  #dashm { position: absolute; left: 104px; bottom: 124px; width: 46px; height: 46px; border-radius: 50%; background: rgba(10,12,14,.82); border: 2px solid rgba(79,195,247,.35); display: flex; align-items: center; justify-content: center; }
-  #dashm .ring { position: absolute; inset: 2px; border-radius: 50%; background: conic-gradient(#81D4FA calc(var(--p, 100) * 1%), rgba(255,255,255,.08) 0); -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%); mask: radial-gradient(circle, transparent 58%, #000 60%); }
-  #dashm .ic { font-weight: 900; font-size: 18px; color: #7a8a99; position: relative; } #dashm.ready .ic { color: #81D4FA; }
-  #dashm .nm { position: absolute; bottom: -15px; font-size: 9px; font-weight: 900; color: #81D4FA; letter-spacing: .08em; }
+  #dashm { position: absolute; left: 88px; bottom: 132px; width: 58px; height: 58px; border-radius: 50%; background: rgba(10,12,14,.86); border: 2px solid rgba(79,195,247,.38); display: flex; align-items: center; justify-content: center; }
+  #dashm .ring { position: absolute; inset: 3px; border-radius: 50%; background: conic-gradient(#81D4FA calc(var(--p, 100) * 1%), rgba(255,255,255,.08) 0); -webkit-mask: radial-gradient(circle, transparent 58%, #000 60%); mask: radial-gradient(circle, transparent 58%, #000 60%); }
+  #dashm .ic { font-weight: 900; font-size: 22px; color: #7a8a99; position: relative; } #dashm.ready { border-color: #81D4FA; box-shadow: 0 0 14px rgba(129,212,250,.55); } #dashm.ready .ic { color: #81D4FA; }
+  #dashm .nm { position: absolute; top: -17px; left: 50%; transform: translateX(-50%); font-size: 9px; font-weight: 900; color: #81D4FA; letter-spacing: .09em; text-shadow: 0 1px 4px #000; }
   #feed { right: 18px; top: 16px; width: 330px; text-align: right; font-size: 13px; font-weight: 700; text-shadow: 0 1px 2px #000; }
   #feed div { margin: 3px 0; }
   #banner { left: 50%; top: 36%; transform: translate(-50%,-50%); text-align: center; font-size: 34px; font-weight: 900; color: #fff; text-shadow: 0 2px 6px #000, 0 0 18px #a00; display: none; }
@@ -137,15 +137,15 @@
   <div id="mtabs"><button id="play">▶ PLAY vs CPUs <kbd>Enter</kbd></button><button id="online">🌐 PLAY ONLINE</button></div></div>
   <div id="cards"></div>
   <div id="mbot"><button id="fight">FIGHT AS <span id="fname"></span> ▶</button>
-  <p style="font-size:12px;margin-top:8px">WASD move · Space attack · Q special · Shift dash</p></div>
+  <p style="font-size:12px;margin-top:8px">WASD move · Space attack · Q special · E dash</p></div>
 </div>
 </div>
 <div id="onl"><div class="ohead"><b>HILL.IO ONLINE</b><button id="o-close" class="x">✕</button></div><div id="onl-st"></div><div id="onl-body"></div></div>
 <div id="hud" class="ui">
   <div id="plist" class="panel ui"></div>
   <div id="cap" class="panel ui"><div class="t">CAPTURING THE HILL</div><div class="big"><div class="fill"></div><span>0%</span></div></div>
-  <div id="hp" class="panel ui"><div class="n"></div><div class="bar"><div class="fill"></div></div><div class="hint">Space: attack · Q or right click: special · Shift: dash</div></div>
-  <div id="buffpill" class="ui"></div><div id="dashm" class="ui"><div class="ring"></div><div class="ic">⇧</div><div class="nm">DASH</div></div>
+  <div id="hp" class="panel ui"><div class="n"></div><div class="bar"><div class="fill"></div></div><div class="hint">Space: attack · Q/RMB: special · E: dash</div></div>
+  <div id="buffpill" class="ui"></div><div id="dashm" class="ui"><div class="ring"></div><div class="ic">E</div><div class="nm">DASH</div></div>
   <div id="spc" class="ui"><div class="ring"></div><div class="ic">Q</div><div class="nm"></div></div>
   <div id="feed" class="ui"></div>
   <div id="banner" class="ui"></div>
@@ -1796,7 +1796,7 @@ addEventListener("keydown", e => {
   keys[e.code] = true;
   if (e.code === "Space") { e.preventDefault(); if (player && running) startAttack(player); }
   if (e.code === "KeyQ" && !e.repeat && player && running && !paused) startSpecial(player);
-  if ((e.code === "ShiftLeft" || e.code === "ShiftRight") && !e.repeat && player && running && !paused) startDash(player);
+  if (e.code === "KeyE" && !e.repeat && player && running && !paused) startDash(player);
 });
 addEventListener("keyup", e => { keys[e.code] = false; });
 canvas.addEventListener("click", () => { if (running && !SHOT) canvas.requestPointerLock(); });
