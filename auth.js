@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.36</b> Removed the How to earn XP banner that showed when opening a game</li>'
       '<li><b style="color:#f4f6f8">2.4.35</b> Top nav pages now open as full screen themed pages under the top bar with a smooth fade and slide transition</li>'
       '<li><b style="color:#f4f6f8">2.4.34</b> The bottom game row arrows and arrow keys now glide smoothly, and Caleb has full Boss access including blocking</li>'
       '<li><b style="color:#f4f6f8">2.4.33</b> The Boss tab on the hub now only shows for James G and Caleb C</li>'
@@ -1833,7 +1834,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.35";
+    var LOADED = "2.4.36";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -1958,7 +1959,7 @@
           firebase.database().ref("casinoplay/" + uid + "/adj").on("value", function (s) { adj = Number(s.val()) || 0; update(); }, function () {});
         } catch (e) {}
       }
-      strip();
+      // v2.4.36: per-game How to earn XP strip removed
     }
     function boot() {
       var GA = window.GrokAuth;
