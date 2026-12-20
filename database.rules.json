@@ -1174,7 +1174,7 @@
           "pl": {
             "$uid": {
               ".write": "auth != null && auth.uid === $uid && (!newData.exists() || root.child('hillio/rooms/' + $rid + '/host').exists())",
-              ".validate": "newData.hasChildren(['n','c','at']) && newData.child('n').isString() && newData.child('n').val().length <= 24 && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 9 && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000"
+              ".validate": "newData.hasChildren(['n','c','at']) && newData.child('n').isString() && newData.child('n').val().length <= 24 && newData.child('c').isNumber() && newData.child('c').val() >= 0 && newData.child('c').val() <= 20 && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000"
             }
           },
           "in": {

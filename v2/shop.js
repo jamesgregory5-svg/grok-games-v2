@@ -51,6 +51,9 @@
     { id: "hf-pirate", cat: "hillio", slot: "hillfighter", name: "Redbeard Fighter", price: 800, c: "#8e0b0b", unlock: true },
     { id: "hf-cave", cat: "hillio", slot: "hillfighter", name: "Grug Fighter", price: 1000, c: "#8a5a2b", unlock: true },
     { id: "hf-knight", cat: "hillio", slot: "hillfighter", name: "Sir Clank Fighter", price: 1500, c: "#9aa3ac", unlock: true },
+    { id: "hf-viking", cat: "hillio", slot: "hillfighter", name: "Bjorn Fighter", price: 1200, c: "#8d949e", unlock: true },
+    { id: "hf-blight", cat: "hillio", slot: "hillfighter", name: "Dr. Blight Fighter", price: 1600, c: "#2d3a2a", unlock: true },
+    { id: "hf-butcher", cat: "hillio", slot: "hillfighter", name: "Cleaver Fighter", price: 2000, c: "#d9c9b0", unlock: true },
     // City Sim weapons (v2.4.30)
     { id: "cw-dock45", cat: "citysim", slot: "cityweapon", name: "Heavy Pistol", price: 300, c: "#334155", unlock: true },
     { id: "cw-quaywheel", cat: "citysim", slot: "cityweapon", name: "Revolver", price: 400, c: "#475569", unlock: true },
