@@ -2,6 +2,7 @@
 (function () {
   function build() {
     if (!document.body || document.querySelector(".v2nav")) return;
+    if (/\/games\/pong(\/|$)/.test(location.pathname)) return; // v2.4.37: no top bar inside the Pong game
     var path = location.pathname.replace(/index\.html$/, "");
     var links = [["Hub", "../../index.html", ""], ["Friends", "../friends/index.html", "/friends/"], ["Messages", "../messages/index.html", "/messages/"],
       ["Leaderboard", "../leaderboard/index.html", "/leaderboard/"], ["Season Pass", "../pass/index.html", "/pass/"]];
