@@ -64,7 +64,7 @@
     .members h2 { margin:0 0 6px; text-align:center; font-family:Georgia,serif; font-weight:400; font-size:14px; letter-spacing:.2em; color:#4FC3F7; text-transform:uppercase; }
     .members h2 small { color:var(--cyan2); letter-spacing:.05em; }
     .diamond { width:9px; height:9px; margin:6px auto 12px; border:1.5px solid var(--cyan); transform:rotate(45deg); box-shadow:0 0 8px var(--cyan); }
-    .members ul { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:10px; max-height:360px; overflow:auto; }
+    .members ul { list-style:none; margin:0; padding:12px 14px; display:flex; flex-direction:column; gap:16px; max-height:380px; overflow:auto; } .members li { display:flex; align-items:center; gap:14px; }
     .members li { display:flex; align-items:center; gap:10px; font-size:14px; min-width:0; }
     .members li .av { width:32px; height:32px; font-size:14px; border-width:1.5px; box-shadow:none; }
     .members li .who { min-width:0; display:flex; flex-direction:column; flex:1; }
@@ -326,7 +326,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.67";
+    const HUB_BUILD = "2.4.68";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -447,13 +447,6 @@
         description: "Deeeep.io: start as a tiny Clownfish in a side-view ocean, eat food, hunt and eat other players and bots, and evolve up the food chain to Shark, Orca, Whale or Giant Squid.",
         href: "games/deeeepio/index.html",
         accent: "linear-gradient(160deg, #4FC3F7 0%, #0d47a1 55%, #4FC3F7 100%)"
-      },
-      {
-        id: "lastwar",
-        title: "Last War",
-        description: "Last War: lead a soldier squad down a ruined highway, shoot math gates to grow, grab weapon barrels and beat zombie bosses.",
-        href: "games/lastwar/index.html",
-        accent: "linear-gradient(160deg, #ffd54a 0%, #3b3d42 55%, #e53935 100%)"
       },
       {
         id: "holeio",
