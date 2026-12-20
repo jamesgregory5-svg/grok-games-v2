@@ -51,6 +51,18 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   .msg { font-size: 13px; color: #16a34a; min-height: 18px; }
   .msg.err { color: #b42318; }
   .empty { padding: 36px 20px; text-align: center; color: #777; }
+  .ways { margin: 0 16px 8px; border: 1px solid #2a2f35; border-radius: 10px; background: #14181c; }
+  .way { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid #22272c; }
+  .way:last-child { border-bottom: 0; }
+  .wl { display: flex; flex-direction: column; gap: 2px; }
+  .wl b { color: #4FC3F7; font-size: 14px; }
+  .wl span { color: #a4abb3; font-size: 12px; }
+  .wr { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 110px; }
+  .wm { font-size: 12px; color: #8b939c; white-space: nowrap; }
+  .wm.ok { color: #7ee0a8; font-weight: 700; }
+  .wbar { display: block; width: 110px; height: 6px; border-radius: 3px; background: #2a2f35; overflow: hidden; }
+  .wbar i { display: block; height: 100%; background: #4FC3F7; }
+  .wt { font-size: 11px; color: #a4abb3; }
 </style>
 <link rel="stylesheet" href="../../v2/theme.css">
 <script src="../../v2/theme.js"></script>
@@ -75,6 +87,29 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     if (r.type === "frame") return '<span>' + S.avatarHtml("x", "A", 26).replace('<span class="gg-av"', '<span class="gg-av" data-frame="' + r.v + '"') + ' ' + esc(r.label) + '</span>';
     return '<span>Title <span class="ttl">' + esc(r.v) + '</span>' + (r.frame ? " + Legend frame" : "") + '</span>';
   }
+  function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function waysHtml(p, season) {
+    var day = GrokAuth.etDay();
+    var logged = !!(p && p.season === season && p.day === day);
+    var pages = ["Tour Sim", "City Sim", "Link Player", "Grok Casino", "Grok Blast", "Grok Snake", "2048", "Grok Asylum", "MLB GM Mode", "hillio", "tankio", "pong", "Hill.io", "Tank.io", "Pong 1v1", "Pong"];
+    var played = 0;
+    pages.forEach(function (pg) { if (ls("gg-xp-" + day + "-" + pg)) played++; });
+    var tank = Math.min(400, +(ls("gg-tankio-xp-" + day) || 0) || 0);
+    function mark(ok) { return '<span class="wm' + (ok ? " ok" : "") + '">' + (ok ? "&#10003; Done today" : "Not yet today") + '</span>'; }
+    function bar(v, max) { return '<span class="wbar"><i style="width:' + Math.round(100 * Math.min(1, v / max)) + '%"></i></span><span class="wt">' + v + " / " + max + ' XP today</span>'; }
+    var rows = [
+      ["Daily login", "+100 per day", mark(logged)],
+      ["Daily play time", "+25 per game, once a day, after 2 minutes", played ? '<span class="wm ok">&#10003; ' + played + ' game' + (played === 1 ? "" : "s") + ' today</span>' : '<span class="wm">Not yet today</span>'],
+      ["City Sim online wins", "+50 per online duel win", ""],
+      ["Hill.io online wins", "+50 per online match win", ""],
+      ["Tour Sim online rounds", "+50 per online round finished", ""],
+      ["Tank.io score", "Score / 150 per life, max 100 per life, 400 per day", bar(tank, 400)],
+      ["Casino XP games", "Bet Season XP. Wins add XP, losses subtract XP", ""]
+    ];
+    return '<h2>Ways to earn XP</h2><div class="ways">' + rows.map(function (r) {
+      return '<div class="way"><div class="wl"><b>' + r[0] + '</b><span>' + r[1] + '</span></div><div class="wr">' + r[2] + '</div></div>';
+    }).join("") + '<div class="way note"><div class="wl"><span>No daily limit on total XP. Season XP is the one balance used everywhere, including the Season leaderboard.</span></div></div></div>';
+  }
   function render() {
     var p = pass || { xp: 0, top: 0, n: 0, best: 0, days: 0, dayXp: 0, season: GrokAuth.etSeason() };
     var season = GrokAuth.etSeason();
@@ -93,12 +128,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
       '<div class="s">Season ends ' + esc(MONTHS[m - 1]) + ' ' + last + ' (' + daysLeft + ' day' + (daysLeft === 1 ? "" : "s") + ' left). Free for everyone. Rewards are cosmetic and stay yours.</div></div>';
     h += '<div class="stats"><div class="stat"><b>' + (p.n || 0) + '</b><span>Day login streak</span></div><div class="stat"><b>' + (p.best || 0) +
       '</b><span>Best streak</span></div><div class="stat"><b>' + (p.season === season ? (p.dayXp || 0) : 0) + '</b><span>XP today · no daily limit</span></div></div>';
-    h += '<h2>How to earn XP</h2><div class="earn">' +
-      '<div><span>Log in each day</span><b>+100</b></div>' +
-      '<div><span>Play a game for 2 minutes (each game, once a day)</span><b>+25</b></div>' +
-      '<div><span>Win an online City Sim duel</span><b>+50</b></div>' +
-      '<div><span>Finish an online Tour Sim round</span><b>+50</b></div>' +
-      '<div><span>Daily limit</span><b>None</b></div></div>';
+    h += waysHtml(p, season);
     h += '<h2>Rewards</h2><div class="track">' + S.REWARDS.map(function (r) {
       var need = r.tier * S.TIER_XP, got = (p.top || 0) >= need;
       return '<div class="tier' + (got ? " got" : "") + (r.tier === tier + 1 ? " next" : "") + '"><span class="n">TIER ' + r.tier + '</span><span class="r">' + rewardHtml(r) + '</span>' +

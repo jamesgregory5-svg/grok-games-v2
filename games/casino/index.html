@@ -659,6 +659,7 @@ const Casino = (function () {
     },
     on(fn) { listeners.push(fn); },
     money(n) {
+      return Math.floor(n || 0).toLocaleString("en-US") + " XP";
       const r = Math.round((n || 0) * 100) / 100;
       const opts = r % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {};
       return "$" + r.toLocaleString("en-US", opts);
@@ -686,9 +687,8 @@ window.Casino = Casino;
 /* Currency toggle: fake money (local bankroll) or Season XP (RTDB casinoplay/<uid>/adj offset). */
 const CasinoWallet = (function () {
   const KEY = "gg-casino-currency";
-  // v2.3.3: everything is XP except multiplayer poker, which may toggle to fake money.
+  // v2.3.3 / v2.4.25: everything in the Casino is XP. No fake-money mode.
   let cur = "xp";
-  try { cur = localStorage.getItem(KEY) === "cash" ? "cash" : "xp"; } catch (e) {}
   let db = null, uid = null, adj = 0, seasonXp = 0, readyP = null, listening = false;
   let fdb = null, passDoc = null, syncing = null, syncAgain = false;
   const listeners = [];
@@ -722,7 +722,7 @@ const CasinoWallet = (function () {
   const api = {
     ready,
     currency() { return cur; },
-    setCurrency(c) { cur = c === "xp" ? "xp" : "cash"; try { localStorage.setItem(KEY, cur); } catch (e) {} emit(); },
+    setCurrency(c) { cur = "xp"; },
     seasonXp() { return seasonXp; },
     adj() { return adj; },
     xpBalance() { return Math.max(0, Math.floor(seasonXp + adj)); },
@@ -784,7 +784,7 @@ window.CasinoWallet = CasinoWallet;
   const W = CasinoWallet, cashGet = Casino.get.bind(Casino), cashSet = Casino.set.bind(Casino);
   const xpPending = { n: 0 };
   const inMpPoker = () => Casino.room === "holdem" && !!window.__pkOnline;
-  Casino.currency = () => (inMpPoker() && W.currency() === "cash" ? "cash" : "xp");
+  Casino.currency = () => "xp";
   Casino.cashBalance = cashGet;
   Casino.cashAdd = (n) => cashSet(cashGet() + (n || 0));
   Casino.xpBalance = () => W.xpBalance();
@@ -808,9 +808,7 @@ function casinoChrome(extra) {
     + '<a class="back" href="#lobby" id="to-lobby">Casino lobby</a>'
     + '<div class="word">GROK CASINO</div>'
     + '<div class="stats">'
-    + (Casino.room === "holdem" && window.__pkOnline ? '<span class="cur-toggle" id="cur-toggle" role="group" aria-label="Currency"><button type="button" data-cur="cash">Fake money</button><button type="button" data-cur="xp">XP</button></span>' : "")
-    + '<span class="you-stack"><span id="bank-label">Bankroll</span> <strong id="bank-now">' + Casino.money(Casino.get()) + "</strong></span>"
-    + '<span>Best <strong id="bank-best">' + Casino.money(Casino.best()) + "</strong></span>"
+    + '<span class="you-stack"><span id="bank-label">XP balance</span> <strong id="bank-now">' + Casino.money(Casino.get()) + "</strong></span>"
     + "</div></header>" + (extra || "");
 }
 function paintXpSpend() {
@@ -823,10 +821,9 @@ function paintXpSpend() {
   }
   const app = document.getElementById("app");
   el.hidden = !(app && app.querySelector("header.casino-bar"));
-  const cash = !!(Casino.currency && Casino.currency() === "cash");
-  const n = cash ? Casino.cashBalance() : (Casino.get ? Casino.get() : 0);
-  document.getElementById("xp-spend-l").textContent = cash ? "Fake money to spend:" : "XP to spend:";
-  document.getElementById("xp-spend-n").textContent = cash ? Casino.money(n) : Number(n).toLocaleString() + " XP";
+  const n = Casino.get ? Casino.get() : 0;
+  document.getElementById("xp-spend-l").textContent = "XP to spend:";
+  document.getElementById("xp-spend-n").textContent = Math.floor(Number(n) || 0).toLocaleString() + " XP";
 }
 function refreshChrome() {
   paintXpSpend();
@@ -846,16 +843,6 @@ function paintCurrency() {
   const c = Casino.currency();
   Array.prototype.forEach.call(t.children, (b) => b.classList.toggle("on", b.getAttribute("data-cur") === c));
 }
-document.addEventListener("click", (e) => {
-  const b = e.target.closest && e.target.closest("#cur-toggle [data-cur]");
-  if (!b) return;
-  const c = b.getAttribute("data-cur");
-  if (c === Casino.currency()) return;
-  if (!(Casino.room === "holdem" && window.__pkOnline)) return;
-  if (c === "xp" && !(window.CasinoWallet && CasinoWallet.online())) { CasinoWallet.ready().then((d) => { if (!d) alert("XP play needs the live site and a signed-in account."); }); }
-  CasinoWallet.setCurrency(c);
-  refreshChrome();
-});
 
 function showRebuy(onYes) {
   let ov = document.getElementById("rebuy-ov");
@@ -869,7 +856,7 @@ function showRebuy(onYes) {
   ov.innerHTML = '<div class="panel"><h2>Bankroll is $0</h2><p>Rebuy $1,000 play money and keep going? Your best score stays.</p>'
     + '<button class="btn primary" id="rebuy-yes">Rebuy $1,000</button> '
     + '<button class="btn" id="rebuy-lobby">Lobby</button>'
-    + '<p class="fine">Play money only. No real money.</p></div>';
+    + '<p class="fine">XP only. No real money.</p></div>';
   document.getElementById("rebuy-yes").onclick = () => {
     Casino.rebuy();
     ov.hidden = true;
@@ -888,16 +875,16 @@ function renderLobby() {
   el.innerHTML = casinoChrome()
     + '<div class="screen title-screen lobby">'
     + "<h1>GROK CASINO</h1>"
-    + '<p class="lead">Play-money tables. One shared bankroll. Your highest bankroll is your score.</p>'
-    + '<p class="best">Bankroll <strong>' + Casino.money(Casino.get()) + "</strong> · Best <strong>" + Casino.money(Casino.best()) + "</strong></p>"
+    + '<p class="lead">XP tables. Every game uses your Season XP.</p>'
+    + '<p class="best">XP balance <strong>' + Casino.money(Casino.get()) + "</strong></p>"
     + '<div class="rooms">'
     + roomCard("holdem", "Hold'em", "Texas Hold'em with AI opponents, side pots, and a hand-result panel.")
     + roomCard("blackjack", "Blackjack", "S17, 3:2 blackjack, double, split, insurance, and surrender.")
     + roomCard("roulette", "Roulette", "European wheel. All the standard bets, with a spinning wheel.")
     + roomCard("slots", "Slots", "Original five-reel game with paylines and a spinning reel animation.")
-    + roomCard("sports", "Live Sports Betting", "Bet XP or fake money on real live games from ESPN: NFL, NBA, NHL, college, MLB and Premier League.")
+    + roomCard("sports", "Live Sports Betting", "Bet XP on real live games from ESPN: NFL, NBA, NHL, college, MLB and Premier League.")
     + "</div>"
-    + '<p class="fine">Play money only. No real money.</p>'
+    + '<p class="fine">XP only. No real money.</p>'
     + '<p class="fine muted">Fan-made game. Not an official xAI or Grok product.</p>'
     + "</div>";
   if (Casino.get() <= 0 && !(Casino.currency && Casino.currency() === "xp")) showRebuy(() => renderLobby());
@@ -1356,7 +1343,7 @@ function selfTest() {
   function saveBest(n) { return Casino.note(n); }
   function money(n) {
     n = Math.round(n || 0);
-    return "$" + n.toLocaleString("en-US");
+    return n.toLocaleString("en-US") + (online ? " chips" : " XP");
   }
   function delay(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
@@ -1890,6 +1877,7 @@ function selfTest() {
     }
     updatePeak();
     if (human && !online) Casino.set(human.stack);
+    if (human && online && handOver) pkXpSync();
     handOver = true;
     actingId = null;
     humanWait = null;
@@ -1911,7 +1899,7 @@ function selfTest() {
     screen = "playing";
     busy = true;
     best = saveBest(peak);
-    log("Play money only. Highest bankroll is your score.");
+    log("XP only. Wins and losses change your Season XP.");
     render();
     try {
       while (human && human.stack > 0 && !cancelled) {
@@ -1964,7 +1952,7 @@ function selfTest() {
           <button class="btn" id="pk-create">Create online table</button>
           <div class="pk-err" id="pk-err">${pkEsc(err || "")}</div>
         </div>
-        <p class="fine">Online tables use 1,000 table chips each and don't change your casino bankroll. Play money only.</p>
+        <p class="fine">Each player brings their own XP to the table. Wins and losses change your Season XP.</p>
       </div>`;
     el("pk-cpu").onclick = () => playRun();
     el("pk-create").onclick = () => onlineCreate().catch((e) => renderModes(e.message || String(e)));
@@ -1982,7 +1970,7 @@ function selfTest() {
     for (let k = 0; k < 5 && !rid; k++) {
       const c = pkCode();
       try {
-        await db.ref(PK_ROOT + c).set({ host: uid, status: "lobby", createdAt: firebase.database.ServerValue.TIMESTAMP, members: { [uid]: { name, at: Date.now() } } });
+        await db.ref(PK_ROOT + c).set({ host: uid, status: "lobby", createdAt: firebase.database.ServerValue.TIMESTAMP, members: { [uid]: { name, at: Date.now(), xp: pkBuyIn() } } });
         rid = c;
       } catch (e) { /* code taken, try another */ }
     }
@@ -2001,7 +1989,7 @@ function selfTest() {
     if (st !== "lobby") throw new Error(st === "playing" ? "That table already started." : "That table is closed.");
     const mem = (await db.ref(PK_ROOT + code + "/members").get()).val() || {};
     if (!mem[uid] && Object.keys(mem).length >= 6) throw new Error("That table is full (6 players).");
-    await db.ref(PK_ROOT + code + "/members/" + uid).set({ name, at: Date.now() });
+    await db.ref(PK_ROOT + code + "/members/" + uid).set({ name, at: Date.now(), xp: pkBuyIn() });
     online = { db, uid, name, rid: code, host: false, base: PK_ROOT + code, members: {}, offs: [] };
     window.__pkOnline = true;
     db.ref(online.base + "/members/" + uid).onDisconnect().remove();
@@ -2099,6 +2087,21 @@ function selfTest() {
   if (window.GrokAuth && GrokAuth.whenReady) GrokAuth.whenReady().then(pkStartWatch); else pkStartWatch();
   if (pkJoinRid && location.hash !== "#holdem") { try { history.replaceState(null, "", location.pathname + location.search + "#holdem"); } catch (e) {} }
 
+  // v2.4.25: online poker plays for each player own XP. Buy-in = XP balance at join; stack changes settle into Season XP.
+  const pkXp = { synced: null };
+  function pkBuyIn() { try { return Math.max(0, Math.floor(Casino.get() || 0)); } catch (e) { return 0; } }
+  function pkXpSync() {
+    try {
+      if (!online || !human || pkXp.synced === null) return;
+      const st = Math.max(0, Math.round(human.stack || 0));
+      const d = st - pkXp.synced;
+      pkXp.synced = st;
+      if (d) Casino.set(Math.max(0, Casino.get() + d));
+    } catch (e) {}
+  }
+  function pkXpBegin(stack) { pkXp.synced = Math.max(0, Math.round(stack || 0)); }
+  addEventListener("pagehide", () => { if (online) pkXpSync(); });
+
   function onlineLeave(goModes) {
     if (!online) return;
     const o = online;
@@ -2110,6 +2113,8 @@ function selfTest() {
       if (o.host) { o.db.ref(o.base + "/status").onDisconnect().cancel(); o.db.ref(o.base).remove().catch(() => {}); }
       else { o.db.ref(o.base + "/members/" + o.uid).onDisconnect().cancel(); o.db.ref(o.base + "/members/" + o.uid).remove().catch(() => {}); }
     } catch (e) {}
+    pkXpSync();
+    pkXp.synced = null;
     online = null;
     window.__pkOnline = false;
     sessionLive = false;
@@ -2122,6 +2127,8 @@ function selfTest() {
     const o = online;
     players = ids.map((id) => ({ id, uid: id, name: String(o.members[id].name || "Player").slice(0, 20), human: id === o.uid, remote: id !== o.uid, style: null, stack: START_STACK, hole: [], folded: false, allIn: false, streetBet: 0, contrib: 0, hasActed: false, raiseLocked: false }));
     human = players.find((p) => p.human);
+    players.forEach((p) => { const m = o.members[p.uid]; p.stack = m && typeof m.xp === "number" ? Math.max(0, Math.floor(m.xp)) : START_STACK; });
+    if (human) pkXpBegin(human.stack);
     if (o.cpus) { const used = players.map((p) => p.name); while (players.length < 5) { const a = makeAI(used); a.stack = START_STACK; players.push(a); } }
     button = randInt(players.length);
     handNo = 0; logLines = []; board = []; revealed = false; resultText = ""; bubbles = {};
@@ -2296,6 +2303,8 @@ function selfTest() {
       return { id: q.id, uid: q.cpu ? null : q.id, name: q.name, human: mine, stack: q.stack, folded: !!q.folded, allIn: !!q.allIn, streetBet: q.streetBet || 0, contrib: q.contrib || 0, raiseLocked: !!q.raiseLocked, hasActed: true, hole, gone: !!q.gone };
     });
     human = players.find((p) => p.human) || players[0];
+    if (pkXp.synced === null && human) { const m = o.members && o.members[o.uid]; pkXpBegin(m && typeof m.xp === "number" ? m.xp : human.stack); }
+    else if (human && v.handOver) pkXpSync();
     handNo = v.hand || 0; sb = v.sb; bb = v.bb; button = v.button || 0; street = v.street; currentBet = v.currentBet || 0; minRaise = v.minRaise || bb;
     board = cardsOf(v.board);
     const nowBoard = board.map((c) => c.code).join(" ");
@@ -2412,10 +2421,10 @@ function selfTest() {
       <div class="screen title-screen">
         <a class="back" href="../../index.html">Back to Grok Games</a>
         <div class="brand-row"><span class="mark" aria-hidden="true"></span><h1>HOLD'EM</h1></div>
-        <p class="lead">Play-money Texas Hold'em. Climb as high as you can — your highest bankroll is your score.</p>
-        <p class="best">Best ${money(best) || "$0"}</p>
+        <p class="lead">Texas Hold'em for XP. Climb as high as you can — your Season XP is your score.</p>
+        <p class="best">Best ${money(best)}</p>
         <button class="btn primary" id="play">Play</button>
-        <p class="fine">Play money only. No real money.</p>
+        <p class="fine">XP only. No real money.</p>
         <p class="fine muted">Fan-made game. Not an official xAI or Grok product.</p>
       </div>`;
     el("play").onclick = () => { playRun(); };
@@ -2430,7 +2439,7 @@ function selfTest() {
         <p class="score-line">This run <strong>${money(runScore)}</strong></p>
         <p class="best">Best ${money(best)}</p>
         <button class="btn primary" id="play">Play again</button>
-        <p class="fine">Play money only. No real money.</p>
+        <p class="fine">XP only. No real money.</p>
       </div>`;
     el("play").onclick = () => { playRun(); };
   }
@@ -2565,7 +2574,7 @@ function selfTest() {
           <div class="your-cards">${holeHTML(human, handOver && lastWinners.indexOf(human) >= 0 ? wb : null)}</div>
           <div class="actions pk-big">${actions}</div>
         </div>
-        <p class="fine dock-fine">Play money only. No real money.</p>
+        <p class="fine dock-fine">XP only. No real money.</p>
       </div>`;
 
     const nextBtn = el("nextround");
@@ -2820,9 +2829,7 @@ function selfTest() {
   function loadBest() { return Casino.best(); }
   function saveBest(n) { return Casino.note(n); }
   function money(n) {
-    const r = Math.round((n || 0) * 100) / 100;
-    const opts = r % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : {};
-    return "$" + r.toLocaleString("en-US", opts);
+    return Math.floor(n || 0).toLocaleString("en-US") + " XP";
   }
   function cardHTML(c, hidden) {
     if (!c) return '<div class="card empty"></div>';
@@ -2882,7 +2889,7 @@ function selfTest() {
       Casino.set(stack);
       return true;
     };
-    log("Play money only. Highest bankroll is your score. New 6-deck shoe.");
+    log("XP only. Wins and losses change your Season XP. New 6-deck shoe.");
     updatePeak();
     render();
   }
@@ -3104,10 +3111,10 @@ function selfTest() {
       <div class="screen title-screen">
         <a class="back" href="../../index.html">Back to Grok Games</a>
         <div class="brand-row"><span class="mark" aria-hidden="true"></span><h1>BLACKJACK</h1></div>
-        <p class="lead">Play-money blackjack. Climb as high as you can — your highest bankroll is your score.</p>
+        <p class="lead">Blackjack for XP. Climb as high as you can — your Season XP is your score.</p>
         <p class="best">Best ${money(best)}</p>
         <button class="btn primary" id="play">Play</button>
-        <p class="fine">Play money only. No real money. Dealer stands on soft 17. Blackjack pays 3:2.</p>
+        <p class="fine">XP only. No real money. Dealer stands on soft 17. Blackjack pays 3:2.</p>
         <p class="fine muted">Fan-made game. Not an official xAI or Grok product.</p>
       </div>`;
     el("play").onclick = resetRun;
@@ -3122,7 +3129,7 @@ function selfTest() {
         <p class="score-line">This run <strong>${money(peak)}</strong></p>
         <p class="best">Best ${money(best)}</p>
         <button class="btn primary" id="play">Play again</button>
-        <p class="fine">Play money only. No real money.</p>
+        <p class="fine">XP only. No real money.</p>
       </div>`;
     el("play").onclick = resetRun;
   }
@@ -3213,7 +3220,7 @@ function selfTest() {
         </div>
         <div class="log">${logLines.slice(-4).map((l) => "<div>" + l + "</div>").join("")}</div>
         <div class="dock"><div class="actions">${actions}</div></div>
-        <p class="fine dock-fine">Play money only. No real money. Dealer stands on soft 17.</p>
+        <p class="fine dock-fine">XP only. No real money. Dealer stands on soft 17.</p>
       </div>`;
 
     if (el("deal")) el("deal").onclick = startRound;
@@ -3451,7 +3458,7 @@ const Roulette = (function () {
       actions = '<div class="result-panel">'
         + '<div class="result-title">' + word + " — " + result.win + " " + result.color + "</div>"
         + '<div class="result-potline">' + list + "</div>"
-        + '<div class="result-pot">Net ' + (result.net >= 0 ? "+" : "") + Casino.money(result.net) + " · Bankroll " + Casino.money(Casino.get()) + "</div>"
+        + '<div class="result-pot">Net ' + (result.net >= 0 ? "+" : "") + Casino.money(result.net) + " · XP " + Casino.money(Casino.get()) + "</div>"
         + '</div><div class="btn-row"><button class="btn primary" id="nextround">Next Round</button></div>';
     } else {
       actions = '<div class="bet-row kind-row">'
@@ -3490,7 +3497,7 @@ const Roulette = (function () {
       + ["low", "even", "red", "black", "odd", "high"].map((k) => outsideBtn(evenMoney(k), k)).join("")
       + "</div></div></div>"
       + '<div class="dock"><div class="actions">' + actions + "</div></div>"
-      + '<p class="fine dock-fine">European wheel (single zero). Play money only. No real money.</p>'
+      + '<p class="fine dock-fine">European wheel (single zero). XP only. No real money.</p>'
       + "</div>";
 
     const w = document.getElementById("wheel");
@@ -3659,7 +3666,7 @@ const Slots = (function () {
         : "Nothing hit this spin.";
       actions = '<div class="result-panel"><div class="result-title">' + word + "</div>"
         + '<div class="result-potline">' + lines + "</div>"
-        + '<div class="result-pot">Net ' + (result.net >= 0 ? "+" : "") + Casino.money(result.net) + " · Bankroll " + Casino.money(Casino.get()) + "</div></div>";
+        + '<div class="result-pot">Net ' + (result.net >= 0 ? "+" : "") + Casino.money(result.net) + " · XP " + Casino.money(Casino.get()) + "</div></div>";
     }
     actions += '<div class="bet-row">'
       + LINE_BET_OPTS.map((n) => '<button class="chip' + (lineBet === n ? " on" : "") + '" data-lb="' + n + '"' + (anim ? " disabled" : "") + ">" + Casino.money(n) + "/line</button>").join("")
@@ -3671,7 +3678,7 @@ const Slots = (function () {
       + '<div class="screen play-screen">'
       + '<div class="felt bj slots-felt"><div class="reels">' + reels + "</div></div>"
       + '<div class="dock"><div class="actions">' + actions + "</div></div>"
-      + '<p class="fine dock-fine">Original paytable. Play money only. No real money.</p>'
+      + '<p class="fine dock-fine">Original paytable. XP only. No real money.</p>'
       + "</div>";
     document.querySelectorAll("[data-lb]").forEach((b) => {
       b.onclick = () => { if (!spinning) { lineBet = +b.getAttribute("data-lb"); result = null; render(false); } };

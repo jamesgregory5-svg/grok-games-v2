@@ -163,7 +163,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
       else if (src === "streak") q2 = db.collection("pass").orderBy("n", "desc").limit(80);
       else q2 = db.collection("pass").orderBy("best", "desc").limit(50);
       var today = GrokAuth.etDay();
-      q2.get().then(function (snap) {
+      var onSnap = function (snap) {
         var rows = [];
         snap.forEach(function (d) {
           var v = d.data() || {};
@@ -172,7 +172,14 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
           if (s > 0) rows.push({ uid: d.id, name: v.name || "Player", s: s, sub: src === "season" || src === "top" ? "Tier " + Math.min(20, Math.floor(s / (S.TIER_XP || 250))) : "" });
         });
         done(rows);
-      }).catch(function () { done([], "Nobody is on this board yet. Be the first!"); });
+      };
+      // v2.4.25: Season XP boards update live through one listener; other boards load once.
+      if (window.__lbUnsub) { try { window.__lbUnsub(); } catch (e) {} window.__lbUnsub = null; }
+      if (src === "season" || src === "top") {
+        window.__lbUnsub = q2.onSnapshot(onSnap, function () { done([], "Nobody is on this board yet. Be the first!"); });
+      } else {
+        q2.get().then(onSnap).catch(function () { done([], "Nobody is on this board yet. Be the first!"); });
+      }
     }
   }
   $("span").addEventListener("click", function (e) {

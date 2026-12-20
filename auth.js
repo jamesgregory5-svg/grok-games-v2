@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.25</b> Unified XP: live XP pill and +XP pop-ups everywhere, live Season leaderboard, Ways to earn XP board, and Casino is all XP with no fake-money toggle</li>' +
       '<li><b style="color:#f4f6f8">2.4.24</b> Hill.io: cleaner start screen with big Play vs CPUs and Play Online buttons at the top, a Fight button at the bottom and Enter to start</li>' +
       '<li><b style="color:#f4f6f8">2.4.23</b> Hill.io: 3 new fighters, Q special moves, random maps, faster kills, snappier online hits and a cleaner lobby</li>' +
       '<li><b style="color:#f4f6f8">2.4.22</b> Tank.io: bots are easier with slower aim, slower reactions, less firing and slower upgrades</li>' +
@@ -1822,7 +1823,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.24";
+    var LOADED = "2.4.25";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -1856,4 +1857,107 @@
     setInterval(consider, 15000);
     document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") consider(); else check(); });
     setTimeout(check, 5000);
+  })();
+
+  // ---- v2.4.25: unified XP pill, +/-XP toasts, per-game "How to earn XP" strip ----
+  (function () {
+    if (window.__ggXpUi) return;
+    window.__ggXpUi = true;
+    var path = location.pathname || "";
+    if (/\/boss(\/|$)/.test(path)) return;
+    var gameM = path.match(/\/games\/([^/]+)/);
+    var game = gameM ? gameM[1] : null;
+    var STRIPS = {
+      "city-sim": "How to earn XP: win an online duel +50. Plus 25 for 2 minutes of play each day.",
+      "hillio": "How to earn XP: win an online match +50. Plus 25 for 2 minutes of play each day.",
+      "tour-sim": "How to earn XP: finish an online round +50. Plus 25 for 2 minutes of play each day.",
+      "tankio": "How to earn XP: score / 150 per life, up to 100 per life and 400 per day. Plus 25 for 2 minutes of play each day.",
+      "casino": "How to earn XP: bet your Season XP. Wins add XP and losses subtract XP on the Season leaderboard. Plus 25 for 2 minutes of play each day.",
+      "pong": "How to earn XP: 25 for 2 minutes of play each day.",
+      "grok-snake": "How to earn XP: 25 for 2 minutes of play each day.",
+      "2048": "How to earn XP: 25 for 2 minutes of play each day.",
+      "grok-blast": "How to earn XP: 25 for 2 minutes of play each day.",
+      "grok-asylum": "How to earn XP: 25 for 2 minutes of play each day.",
+      "mlb-gm": "How to earn XP: 25 for 2 minutes of play each day.",
+      "feed": "How to earn XP: 25 for 2 minutes of play each day."
+    };
+    var css = "#gg-xp-pill{position:fixed;right:10px;bottom:10px;z-index:2147482000;display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:rgba(10,12,14,.88);border:1.5px solid #4FC3F7;color:#f4f6f8;font:700 13px Arial,Helvetica,sans-serif;box-shadow:0 2px 10px rgba(0,0,0,.45);pointer-events:none;letter-spacing:.02em}"
+      + "#gg-xp-pill b{color:#4FC3F7;font-size:14px}"
+      + "#gg-xp-toasts{position:fixed;right:10px;bottom:44px;z-index:2147482000;display:flex;flex-direction:column-reverse;gap:4px;pointer-events:none;align-items:flex-end}"
+      + ".gg-xp-toast{padding:3px 10px;border-radius:999px;background:rgba(10,12,14,.9);font:800 13px Arial,Helvetica,sans-serif;animation:ggXpUp 2.2s ease-out forwards}"
+      + ".gg-xp-toast.up{color:#7ee0a8;border:1px solid rgba(126,224,168,.6)}.gg-xp-toast.down{color:#ff8a8a;border:1px solid rgba(255,138,138,.6)}"
+      + "@keyframes ggXpUp{0%{opacity:0;transform:translateY(8px)}12%{opacity:1;transform:translateY(0)}75%{opacity:1}100%{opacity:0;transform:translateY(-18px)}}"
+      + "#gg-xp-strip{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:2147481500;max-width:min(92vw,640px);padding:4px 30px 4px 12px;border-radius:999px;background:rgba(10,12,14,.86);border:1px solid rgba(79,195,247,.7);color:#e1f5fe;font:600 12px Arial,Helvetica,sans-serif;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.4)}"
+      + "#gg-xp-strip button{position:absolute;right:6px;top:50%;transform:translateY(-50%);background:none;border:0;color:#4FC3F7;font:700 14px Arial;cursor:pointer;padding:0 4px}"
+      + "body.gg-casino-play #gg-xp-strip{display:none}";
+    function addCss() { if (document.getElementById("gg-xp-css")) return; var st = document.createElement("style"); st.id = "gg-xp-css"; st.textContent = css; (document.head || document.documentElement).appendChild(st); }
+    function strip() {
+      if (!game || !STRIPS[game] || document.getElementById("gg-xp-strip")) return;
+      try { if (sessionStorage.getItem("gg-xp-strip-" + game)) return; } catch (e) {}
+      var d = document.createElement("div"); d.id = "gg-xp-strip";
+      var t = document.createElement("span"); t.textContent = STRIPS[game]; d.appendChild(t);
+      var x = document.createElement("button"); x.type = "button"; x.textContent = "\u00d7"; x.setAttribute("aria-label", "Hide");
+      x.addEventListener("click", function () { try { sessionStorage.setItem("gg-xp-strip-" + game, "1"); } catch (e) {} d.remove(); });
+      d.appendChild(x); document.body.appendChild(d);
+      if (game === "casino") setInterval(function () { document.body.classList.toggle("gg-casino-play", !!document.querySelector("header.casino-bar")); }, 1000);
+    }
+    var pill = null, toasts = null, last = null, passXp = null, adj = 0, season = null, started = false, pendT = null, pendSum = 0;
+    function balance() { return Math.max(0, Math.floor((passXp || 0) + (adj || 0))); }
+    function fmt(n) { return Math.round(n).toLocaleString("en-US"); }
+    function toast(d) {
+      if (!toasts) return;
+      var el = document.createElement("div");
+      el.className = "gg-xp-toast " + (d > 0 ? "up" : "down");
+      el.textContent = (d > 0 ? "+" : "-") + fmt(Math.abs(d)) + " XP";
+      toasts.appendChild(el);
+      setTimeout(function () { el.remove(); }, 2300);
+      while (toasts.children.length > 3) toasts.firstChild.remove();
+    }
+    function update() {
+      if (passXp === null || !pill) return;
+      var b = balance();
+      pill.querySelector("b").textContent = fmt(b);
+      if (last !== null && b !== last) {
+        pendSum += b - last;
+        clearTimeout(pendT);
+        pendT = setTimeout(function () { if (pendSum) toast(pendSum); pendSum = 0; }, 350);
+        try { window.dispatchEvent(new CustomEvent("gg-xp-change", { detail: { xp: b, delta: b - last } })); } catch (e) {}
+      }
+      last = b;
+    }
+    function start(GA) {
+      if (started) return;
+      var uid = GA.currentUid && GA.currentUid();
+      var fdb = GA.firestore && GA.firestore();
+      if (!uid || !fdb) return;
+      started = true;
+      addCss();
+      pill = document.createElement("div"); pill.id = "gg-xp-pill";
+      var lab = document.createElement("span"); lab.textContent = "XP"; pill.appendChild(lab);
+      pill.appendChild(document.createElement("b"));
+      toasts = document.createElement("div"); toasts.id = "gg-xp-toasts";
+      document.body.appendChild(pill); document.body.appendChild(toasts);
+      fdb.collection("pass").doc(uid).onSnapshot(function (s) {
+        var p = s.exists ? s.data() : null;
+        season = GA.etSeason();
+        passXp = p ? (p.season === season ? (Number(p.xp) || 0) : 0) : 0;
+        update();
+      }, function () {});
+      if (window.firebase && firebase.database && firebase.apps.length && firebase.app().options.databaseURL) {
+        try {
+          firebase.database().ref("casinoplay/" + uid + "/adj").on("value", function (s) { adj = Number(s.val()) || 0; update(); }, function () {});
+        } catch (e) {}
+      }
+      strip();
+    }
+    function boot() {
+      var GA = window.GrokAuth;
+      addCss();
+      if (!GA || !GA.whenReady) return;
+      GA.whenReady().then(function () {
+        start(GA);
+        if (!started) { var n = 0, iv = setInterval(function () { start(GA); if (started || ++n > 40) clearInterval(iv); }, 1500); }
+      });
+    }
+    if (document.body) boot(); else document.addEventListener("DOMContentLoaded", boot);
   })();
