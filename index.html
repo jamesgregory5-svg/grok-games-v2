@@ -326,7 +326,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.76";
+    const HUB_BUILD = "2.4.77";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -569,12 +569,12 @@
         a.innerHTML = '<span class="ic" style="background:' + g.accent + '"></span><b>' + g.title + '</b>' + '<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>';
         moreEl.appendChild(a);
       });
-      // v2.4.76: Fake Grok sits at the top of the Games list (ordered in v2/console.js)
+      // v2.4.77: Grok sits at the top of the Games list (ordered in v2/console.js)
       var fg = document.createElement("a");
       fg.className = "mini"; fg.id = "fake-grok-tile";
       fg.href = tileHref({ href: "games/fake-grok/index.html" });
-      fg.setAttribute("data-desc", "Chat back and forth with Fake Grok — a chill offline chat buddy that helps with homework: math with steps, science, essays, history, quizzes, and Spanish/French vocab.");
-      fg.innerHTML = '<span class="ic" style="background:#0a0c0e"></span><b>Fake Grok</b>' + '<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>';
+      fg.setAttribute("data-desc", "Chat back and forth with Grok — a chill offline chat buddy that helps with homework: math with steps, science, essays, history, quizzes, and Spanish/French vocab.");
+      fg.innerHTML = '<span class="ic" style="background:#0a0c0e"></span><b>Grok</b>' + '<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>';
       moreEl.appendChild(fg);
       var nav = document.getElementById("navlinks");
       var links = [["Home", "index.html", "on"], ["Games", "#tiles"], ["Friends", tileHref(gameById("friends"))], ["Messages", tileHref(gameById("messages"))], ["Leaderboard", tileHref(gameById("leaderboard"))], ["Season Pass", tileHref(gameById("pass"))]];

@@ -5,7 +5,7 @@
 <script>GrokAuth.requireSession();</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Fake Grok · Grok Games</title>
+<title>Grok · Grok Games</title>
 <link rel="icon" href="../../favicon.ico">
 <style>
   * { box-sizing: border-box; }
@@ -15,8 +15,8 @@
   .back { color: #f4f6f8; text-decoration: none; border: 1px solid #3a4049; border-radius: 3px; padding: 7px 12px; font-weight: 700; font-size: 13px; white-space: nowrap; }
   .back:hover { background: #f4f6f8; color: #0a0c0e; }
   .logo { display: flex; align-items: center; gap: 9px; font-size: 22px; font-weight: 700; letter-spacing: -.02em; margin-right: auto; }
-  .logo .orb { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #f4f6f8; position: relative; overflow: hidden; }
-  .logo .orb:after { content: ""; position: absolute; left: -4px; top: 11px; width: 34px; height: 3px; background: #f4f6f8; transform: rotate(-40deg); }
+  .logo .orb { width: 30px; height: 30px; display: inline-block; }
+  .logo .orb svg, .av svg { width: 100%; height: 100%; display: block; }
   .modes { display: flex; border: 1px solid #3a4049; border-radius: 20px; overflow: hidden; }
   .modes button { background: transparent; color: #aab1bb; border: 0; padding: 7px 14px; font-weight: 700; font-size: 13px; cursor: pointer; }
   .modes button.on { background: #f4f6f8; color: #0a0c0e; }
@@ -26,8 +26,7 @@
   .chat { max-width: 820px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
   .msg { display: flex; gap: 12px; max-width: 100%; }
   .msg.user { justify-content: flex-end; }
-  .av { flex: none; width: 32px; height: 32px; border-radius: 50%; border: 2px solid #f4f6f8; position: relative; overflow: hidden; margin-top: 2px; }
-  .av:after { content: ""; position: absolute; left: -4px; top: 14px; width: 40px; height: 3px; background: #f4f6f8; transform: rotate(-40deg); }
+  .av { flex: none; width: 32px; height: 32px; margin-top: 2px; }
   .bubble { padding: 11px 15px; border-radius: 14px; line-height: 1.5; font-size: 15px; max-width: min(680px, 88%); overflow-wrap: anywhere; }
   .bot .bubble { background: #12151a; border: 1px solid #262b33; border-top-left-radius: 4px; }
   .user .bubble { background: #f4f6f8; color: #0a0c0e; border-top-right-radius: 4px; white-space: pre-wrap; }
@@ -50,13 +49,37 @@
   .send { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #f4f6f8; color: #0a0c0e; font-size: 18px; font-weight: 700; cursor: pointer; }
   .send:disabled { opacity: .4; cursor: default; }
   .fine { text-align: center; font-size: 11px; color: #6b727c; margin-top: 8px; }
+  form { flex-wrap: wrap; }
+  .attach { width: 38px; height: 38px; border-radius: 50%; border: 1px solid #3a4049; background: transparent; color: #d5dae1; cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none; padding: 0; }
+  .attach:hover { border-color: #f4f6f8; color: #fff; }
+  .attach svg { width: 19px; height: 19px; }
+  form textarea { min-width: 0; }
+  .preview { order: -1; flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 4px 8px 0; border-bottom: 1px solid #262b33; margin-bottom: 4px; }
+  .preview[hidden] { display: none; }
+  .preview img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #3a4049; cursor: zoom-in; background: #fff; }
+  .preview .pmeta { flex: 1; font-size: 13px; color: #aab1bb; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .preview .pmeta b { display: block; color: #f4f6f8; font-size: 13px; }
+  .preview .px { width: 28px; height: 28px; border-radius: 50%; border: 1px solid #3a4049; background: #1a1e24; color: #f4f6f8; font-size: 16px; cursor: pointer; line-height: 1; }
+  .preview .px:hover { border-color: #f4f6f8; }
+  .shot { display: block; max-width: 100%; max-height: 300px; border-radius: 9px; cursor: zoom-in; background: #fff; }
+  .shot.gone { padding: 10px 12px; background: #e3e6ea; color: #444; font-size: 13px; cursor: default; }
+  .bubble .shot + .cap { margin-top: 8px; }
+  .ocr { margin-top: 10px; border-top: 1px solid #262b33; padding-top: 6px; font-size: 13px; }
+  .ocr summary { cursor: pointer; color: #aab1bb; }
+  .ocr pre { margin-top: 6px; max-height: 180px; overflow: auto; }
+  .tlabel { font-size: 13px; color: #aab1bb; margin-right: 6px; vertical-align: 2px; }
+  .dropover { position: fixed; inset: 0; background: rgba(10,12,14,.82); z-index: 50; display: flex; align-items: center; justify-content: center; pointer-events: none; }
+  .dropover[hidden] { display: none; }
+  .dropover div { border: 2px dashed #f4f6f8; border-radius: 16px; padding: 28px 40px; font-size: 20px; font-weight: 700; background: #12151a; }
+  .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.88); z-index: 60; display: flex; align-items: center; justify-content: center; cursor: zoom-out; padding: 20px; }
+  .lightbox img { max-width: 96vw; max-height: 92vh; border-radius: 6px; background: #fff; }
   @media (max-width: 560px) { .logo { font-size: 18px; } header { gap: 8px; padding: 8px 10px; } }
 </style>
 </head>
 <body>
 <header>
   <a class="back" href="../../">&larr; Back to Hub</a>
-  <div class="logo"><span class="orb"></span>Fake Grok</div>
+  <div class="logo"><span class="orb"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="gg1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1a1f28"/><stop offset="1" stop-color="#050608"/></linearGradient></defs><rect width="32" height="32" rx="8" fill="url(#gg1)" stroke="#3a414c"/><path d="M20.6 11.1 A5.8 5.8 0 1 0 21.6 15.7" fill="none" stroke="#f4f6f8" stroke-width="2.6"/><path d="M16.4 15.6 H21.8 V19.6" fill="none" stroke="#f4f6f8" stroke-width="2.6"/></svg></span>Grok</div>
   <div class="modes" id="modes">
     <button type="button" data-mode="grok">Grok</button>
     <button type="button" data-mode="homework">Homework</button>
@@ -69,18 +92,23 @@
   <div class="foot">
     <div class="chips" id="chips"></div>
     <form id="form">
-      <textarea id="input" rows="1" placeholder="Ask Fake Grok anything — math, science, essays, history, or just chat" autocomplete="off"></textarea>
+      <div class="preview" id="preview" hidden><img id="previmg" alt="Screenshot to send"><div class="pmeta"><b>Screenshot attached</b>Add a question like "solve this", or just press Enter</div><button type="button" class="px" id="prevx" aria-label="Remove screenshot">&times;</button></div>
+      <button type="button" class="attach" id="attach" aria-label="Attach a screenshot or image" title="Attach a screenshot or image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.8"/><path d="M21 16l-5-5-8 8"/></svg></button>
+      <input type="file" id="filepick" accept="image/*" hidden>
+      <textarea id="input" rows="1" placeholder="Ask Grok anything — math, science, essays, history, or just chat" autocomplete="off"></textarea>
       <button class="send" id="send" type="submit" aria-label="Send">&#8593;</button>
     </form>
-    <div class="fine">Fake Grok runs fully offline in your browser. Always double-check important answers.</div>
+    <div class="fine">Grok runs fully offline in your browser. Always double-check important answers.</div>
   </div>
 </footer>
+<div class="dropover" id="dropover" hidden><div>Drop your screenshot to send it to Grok</div></div>
 <script>
 (function () {
 "use strict";
-var VERSION = "2.4.76";
+var VERSION = "2.4.77";
 var LS = "gg_fakegrok_v1";
 
+var GBADGE = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><defs><linearGradient id=\"gg1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1a1f28\"/><stop offset=\"1\" stop-color=\"#050608\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"8\" fill=\"url(#gg1)\" stroke=\"#3a414c\"/><path d=\"M20.6 11.1 A5.8 5.8 0 1 0 21.6 15.7\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/><path d=\"M16.4 15.6 H21.8 V19.6\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/></svg>";
 /* ---------------- helpers ---------------- */
 function gcd(a, b) { a = Math.abs(a); b = Math.abs(b); while (b) { var t = b; b = a % b; a = t; } return a || 1; }
 function rnd(n, d) { d = d == null ? 4 : d; var p = Math.pow(10, d); var r = Math.round((n + Number.EPSILON) * p) / p; return Object.is(r, -0) ? 0 : r; }
@@ -94,7 +122,7 @@ function frac(n) {
   for (var d = 2; d <= 64; d++) { var k = n * d; if (Math.abs(k - Math.round(k)) < 1e-9) { var g = gcd(Math.round(k), d); return (Math.round(k) / g) + "/" + (d / g); } }
   return fmt(n);
 }
-function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "<", ">": ">", '"': "&quot;" }[c]; }); }
 function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
 function pickFresh(key, a) {
   var used = ctx.recent[key] || [];
@@ -1053,8 +1081,8 @@ function casual(text, l) {
   if (/\b(golf|golfer|pga|birdie|eagle|putt|putting|driving range|lookaway)\b/.test(l)) return pickFresh("golf", ["Golf's the best kind of frustrating. What's your go-to club off the tee?", "Nothing like striping a drive. You playing this weekend?", "Golf tip: tempo beats power. Smooth swing, better contact.", "If you want more golf, Tour Sim is on the Grok Games hub ⛳"]);
   if (/\b(baseball|homer|home run|pitcher|pitching|batting|mlb|fastball)\b/.test(l)) return pickFresh("bball", ["Baseball's a grind in the best way. What position do you play?", "Hitting is all timing. Power hitter or contact guy?", "Love it. Nothing beats a walk-off. How's the season been?", "Pro tip: keep your head still and watch the ball all the way in."]);
   if (/\b(city sim|tour sim|grok games|uno|impostor|fortnite|minecraft|video games?|gaming)\b/.test(l)) return pickFresh("games", ["Grok Games has some good ones — City Sim, Tour Sim, Uno, Impostor. What's your favorite?", "Gaming break? Respect. Maybe after the homework though 😄", "Nice. What are you playing lately?"]);
-  if (/\b(who are you|what are you|are you grok|are you real|are you an? ai|are you a bot)\b/.test(l)) return "I'm **Fake Grok** — a chat buddy built into Grok Games. I run entirely in your browser (no internet or API needed), I can hold a conversation, and I help with math, science, writing, history, and quizzes.";
-  if (/^(help|help me|what can you do|commands|what do you do)\b/.test(l) && l.split(" ").length < 6) return "**Here's what I can do:**\n- **Math:** \"solve 3x + 7 = 22\", \"x^2 - 5x + 6 = 0\", factoring, GCF/LCM, \"derivative of 3x^2\", \"mean of ...\", geometry, conversions\n- **Science:** \"molar mass of H2O\", \"element Fe\", \"explain mitosis\", physics (F = ma, KE, V = IR)\n- **English:** \"essay outline on climate change\", \"proofread: ...\", \"summarize: ...\", MLA citations, literary devices\n- **History:** \"tell me about the Civil War\"\n- **Quiz:** \"quiz me on history\"\n- **Languages:** \"how do you say dog in Spanish\"\nAnd you can just chat with me too.";
+  if (/\b(who are you|what are you|are you grok|are you real|are you an? ai|are you a bot)\b/.test(l)) return "I'm **Grok** — a chat buddy built into Grok Games. I run entirely in your browser (no internet or API needed), I can hold a conversation, and I help with math, science, writing, history, and quizzes.";
+  if (/^(help|help me|what can you do|commands|what do you do)\b/.test(l) && l.split(" ").length < 6) return "**Here's what I can do:**\n- **Math:** \"solve 3x + 7 = 22\", \"x^2 - 5x + 6 = 0\", factoring, GCF/LCM, \"derivative of 3x^2\", \"mean of ...\", geometry, conversions\n- **Science:** \"molar mass of H2O\", \"element Fe\", \"explain mitosis\", physics (F = ma, KE, V = IR)\n- **English:** \"essay outline on climate change\", \"proofread: ...\", \"summarize: ...\", MLA citations, literary devices\n- **History:** \"tell me about the Civil War\"\n- **Quiz:** \"quiz me on history\"\n- **Languages:** \"how do you say dog in Spanish\"\n- **Books:** \"themes of The Great Gatsby\", \"characters in Macbeth\"\n- **Lookups:** \"define ubiquitous\", \"who is Marie Curie\", \"where is Mount Everest\"\n- **Screenshots:** paste (Ctrl+V), drop, or attach a picture of your homework and I'll read it\nAnd you can just chat with me too.";
   if (/^(thanks|thank you|thx|ty|appreciate it|tysm)\b/.test(l)) return pickFresh("thanks", ["Anytime" + (nm() ? ", " + nm() : "") + "!", "No problem! What else you got?", "You got it. Glad it helped.", "Of course. Keep 'em coming."]);
   if (/^(bye|goodbye|see ya|see you|later|cya|gtg|good night|gn)\b/.test(l)) return pickFresh("bye", ["Later! Good luck with everything.", "See ya" + (nm() ? ", " + nm() : "") + "! Come back anytime.", "Bye! Go crush that homework."]);
   if (/^(bro|bruh|dude|lol|lmao|haha+|😂|💀|fr|ong)\b/.test(l)) {
@@ -1072,9 +1100,265 @@ function casual(text, l) {
   return null;
 }
 
+
+/* ---------------- v2.4.77: expanded offline knowledge ---------------- */
+var KB_SCIENCE = [
+  { k: ["organelle", "organelles", "nucleus", "ribosome", "ribosomes", "golgi", "endoplasmic reticulum", "lysosome", "vacuole", "cell membrane", "chloroplast", "cell wall", "cytoplasm"], t: "Cell organelles", a: "**Cell organelles** are the \"little organs\" inside a cell:\n- **Nucleus:** stores DNA and controls the cell.\n- **Ribosomes:** build proteins.\n- **Rough ER:** studded with ribosomes; makes and transports proteins. **Smooth ER:** makes lipids and detoxifies.\n- **Golgi apparatus:** packages and ships proteins (like a post office).\n- **Mitochondria:** cellular respiration → ATP (\"powerhouse of the cell\").\n- **Lysosomes:** break down waste with enzymes.\n- **Vacuole:** storage; big central vacuole in plant cells holds water.\n- **Cell membrane:** controls what enters and leaves (selectively permeable).\n- **Chloroplasts** (plants only): photosynthesis. **Cell wall** (plants, fungi, bacteria): support and shape.\n**Prokaryotes** (bacteria) have no nucleus; **eukaryotes** (plants, animals, fungi, protists) do." },
+  { k: ["genetics", "punnett", "punnett square", "genotype", "phenotype", "allele", "alleles", "dominant", "recessive", "heterozygous", "homozygous", "mendel", "heredity"], t: "Genetics & Punnett squares", a: "**Genetics** is the study of heredity.\n- **Gene:** a section of DNA that codes for a trait. **Allele:** a version of a gene (B or b).\n- **Dominant (B)** shows if at least one copy is present; **recessive (b)** shows only with two copies.\n- **Genotype:** the alleles (BB, Bb, bb). **Phenotype:** the physical trait you see.\n- **Homozygous:** BB or bb. **Heterozygous:** Bb.\n**Punnett square** for Bb × Bb:\n- BB, Bb, Bb, bb → genotype ratio **1:2:1**, phenotype ratio **3:1** (3 dominant : 1 recessive).\nGregor Mendel, the \"father of genetics,\" discovered these patterns with pea plants." },
+  { k: ["natural selection", "evolution", "darwin", "adaptation", "adaptations"], t: "Evolution & natural selection", a: "**Evolution** is change in the inherited traits of a population over generations.\n**Natural selection** (Charles Darwin, *On the Origin of Species*, 1859):\n1. Individuals in a population **vary**.\n2. More offspring are born than can survive, so they **compete**.\n3. Those with helpful **adaptations** survive and reproduce more (\"survival of the fittest\").\n4. Those traits get passed on and become more common.\nEvidence: fossils, homologous structures, DNA similarities, and observed changes (like antibiotic-resistant bacteria). **Speciation** happens when populations become reproductively isolated." },
+  { k: ["ecosystem", "ecosystems", "food web", "food chain", "food chains", "producer", "producers", "consumer", "consumers", "decomposer", "decomposers", "trophic", "ecology", "biome", "biomes"], t: "Ecosystems & food webs", a: "**Ecosystem:** all the living (biotic) and nonliving (abiotic) things in an area interacting.\n- **Producers (autotrophs):** make their own food, mostly by photosynthesis (plants, algae).\n- **Consumers (heterotrophs):** primary (herbivores), secondary and tertiary (carnivores/omnivores).\n- **Decomposers:** break down dead matter and recycle nutrients (bacteria, fungi).\n**Food chain:** producer → primary consumer → secondary consumer. **Food web:** many connected food chains.\nOnly about **10% of energy** passes to the next trophic level; the rest is lost mostly as heat.\n**Symbiosis:** mutualism (both benefit), commensalism (one benefits, other unaffected), parasitism (one benefits, other harmed)." },
+  { k: ["thermodynamics", "first law of thermodynamics", "second law of thermodynamics", "entropy", "heat transfer", "conduction", "convection", "specific heat"], t: "Thermodynamics", a: "**Thermodynamics** studies heat and energy.\n- **0th law:** if A is in thermal equilibrium with B and B with C, then A and C are too (basis of thermometers).\n- **1st law:** energy is conserved — ΔU = Q − W (heat added minus work done by the system).\n- **2nd law:** heat flows from hot to cold naturally; the **entropy** (disorder) of the universe increases.\n- **3rd law:** entropy approaches a minimum as temperature approaches absolute zero (0 K).\n**Heat transfer:** conduction (touching), convection (moving fluids), radiation (electromagnetic waves).\n**Temperature scales:** K = °C + 273; °F = °C × 9/5 + 32." },
+  { k: ["electricity", "circuit", "circuits", "series circuit", "parallel circuit", "ohm's law", "ohms law", "current", "voltage", "resistance", "electric charge"], t: "Electricity & circuits", a: "**Electricity** is the flow of electric charge (usually electrons).\n- **Current (I):** flow of charge, in amperes (A).\n- **Voltage (V):** electric potential difference, in volts (V).\n- **Resistance (R):** opposition to current, in ohms (Ω).\n**Ohm's law:** **V = IR**. **Power:** P = IV = I²R = V²/R.\n- **Series circuit:** one path; current is the same everywhere; resistances add (R = R₁ + R₂). One bulb breaks → all go out.\n- **Parallel circuit:** multiple paths; voltage is the same across each branch; 1/R = 1/R₁ + 1/R₂. One bulb breaks → others stay on." },
+  { k: ["optics", "reflection", "refraction", "lens", "lenses", "mirror", "mirrors", "light waves", "electromagnetic spectrum", "em spectrum"], t: "Optics (light)", a: "**Optics** is the study of light.\n- Light is an **electromagnetic wave** that travels at **c ≈ 3.0 × 10⁸ m/s** in a vacuum. Wave speed: **v = fλ**.\n- **Reflection:** light bounces off; angle in = angle out (law of reflection).\n- **Refraction:** light bends when it changes media (Snell's law: n₁ sin θ₁ = n₂ sin θ₂). That's why a straw looks bent in water.\n- **Mirrors:** plane (flat), concave (converge light), convex (diverge light).\n- **Lenses:** convex/converging (magnify, correct farsightedness), concave/diverging (correct nearsightedness).\n**EM spectrum** (low → high frequency): radio, microwave, infrared, visible (ROYGBIV), ultraviolet, X-ray, gamma." },
+  { k: ["stoichiometry", "mole", "moles", "avogadro", "avogadro's number", "avogadros number", "molar"], t: "Stoichiometry & moles", a: "**A mole** is 6.022 × 10²³ particles (**Avogadro's number**).\n- moles = mass (g) ÷ molar mass (g/mol)\n- At STP, 1 mole of gas = **22.4 L**.\n- particles = moles × 6.022 × 10²³\n**Stoichiometry** uses mole ratios from a balanced equation. Example: 2H₂ + O₂ → 2H₂O. If you have 4 mol H₂, you can make 4 mol H₂O (2:2 ratio).\nSteps: 1) balance the equation, 2) convert given amount to moles, 3) use the mole ratio, 4) convert to the units asked. The **limiting reactant** runs out first and limits the product." },
+  { k: ["chemical reaction", "chemical reactions", "types of reactions", "balance equations", "balancing equations", "balancing chemical equations", "balanced equation", "synthesis reaction", "decomposition reaction", "combustion", "single replacement", "double replacement"], t: "Chemical reactions", a: "**Chemical reactions** rearrange atoms; mass is conserved, so equations must be **balanced**.\n**Balancing steps:** 1) write correct formulas, 2) count atoms of each element on both sides, 3) add coefficients (never change subscripts), 4) recheck.\nExample: __H₂ + __O₂ → __H₂O becomes **2H₂ + O₂ → 2H₂O**.\n**Types:**\n- **Synthesis:** A + B → AB\n- **Decomposition:** AB → A + B\n- **Single replacement:** A + BC → AC + B\n- **Double replacement:** AB + CD → AD + CB\n- **Combustion:** fuel + O₂ → CO₂ + H₂O\nSigns a reaction happened: color change, gas/bubbles, temperature change, precipitate, light." },
+  { k: ["acids", "bases", "acid", "base", "acidic", "alkaline", "ph scale", "ph", "acids and bases", "neutralization"], t: "Acids, bases & pH", a: "**pH scale** runs 0–14: below 7 = **acid**, 7 = **neutral**, above 7 = **base (alkaline)**.\n- **Acids:** taste sour, turn litmus red, release H⁺ ions in water (e.g., lemon juice, vinegar, HCl).\n- **Bases:** taste bitter, feel slippery, turn litmus blue, release OH⁻ (e.g., soap, bleach, NaOH).\n- pH = −log[H⁺]; each pH unit is a 10× change in H⁺ concentration.\n- **Neutralization:** acid + base → salt + water (HCl + NaOH → NaCl + H₂O)." },
+  { k: ["gas laws", "gas law", "ideal gas", "ideal gas law", "pv=nrt", "boyle", "boyle's law", "boyles law", "charles", "charles's law", "charles law", "gay-lussac", "combined gas law"], t: "Gas laws", a: "**Gas laws** relate pressure (P), volume (V), temperature (T, in Kelvin) and moles (n).\n- **Ideal gas law:** **PV = nRT**, R = 0.0821 L·atm/(mol·K).\n- **Boyle's law** (T constant): P₁V₁ = P₂V₂ — pressure and volume are inversely related.\n- **Charles's law** (P constant): V₁/T₁ = V₂/T₂ — volume and temperature are directly related.\n- **Gay-Lussac's law** (V constant): P₁/T₁ = P₂/T₂.\n- **Combined gas law:** P₁V₁/T₁ = P₂V₂/T₂.\nAlways convert temperature to Kelvin: K = °C + 273." },
+  { k: ["periodic trends", "periodic trend", "atomic radius", "ionization energy", "electronegativity", "valence electrons", "valence"], t: "Periodic trends", a: "**Periodic trends:**\n- **Atomic radius:** decreases across a period (more protons pull electrons in), increases down a group (more energy levels).\n- **Ionization energy** (energy to remove an electron): increases across, decreases down.\n- **Electronegativity** (pull on shared electrons): increases across, decreases down. Fluorine is the most electronegative.\n- **Groups (columns):** elements in the same group have the same number of **valence electrons** and similar properties. Group 1 = alkali metals, Group 2 = alkaline earth metals, Group 17 = halogens, Group 18 = noble gases.\n- **Periods (rows):** same number of energy levels. Metals are on the left, nonmetals on the right, metalloids along the staircase." },
+  { k: ["water cycle", "rock cycle", "carbon cycle"], t: "Earth cycles", a: "**Water cycle:** evaporation → condensation (clouds) → precipitation (rain/snow) → collection/runoff; plants add transpiration.\n**Carbon cycle:** CO₂ taken in by photosynthesis, released by respiration, decomposition, and burning fossil fuels.\n**Rock cycle:** igneous (cooled magma/lava) → weathering/erosion → sediments → sedimentary → heat and pressure → metamorphic → melting → magma." }
+];
+var KB_HISTORY = [
+  { k: ["branches of government", "three branches", "3 branches", "legislative", "executive branch", "judicial", "congress", "separation of powers"], t: "Three branches of US government", a: "**The three branches of the US government** (separation of powers):\n- **Legislative — Congress** (Senate: 100 members, 2 per state; House of Representatives: 435). Makes laws, declares war, controls spending.\n- **Executive — President**, Vice President, Cabinet, federal agencies. Enforces laws, commander in chief, signs or vetoes bills.\n- **Judicial — Supreme Court** (9 justices) and federal courts. Interprets laws and decides if they're constitutional (judicial review, *Marbury v. Madison*, 1803).\nSee also: checks and balances." },
+  { k: ["checks and balances", "checks & balances", "check and balances"], t: "Checks and balances", a: "**Checks and balances** let each branch limit the others so no one gets too powerful:\n- The President can **veto** bills; Congress can **override a veto** with a 2/3 vote.\n- The Senate **confirms** presidential appointments and treaties.\n- Courts can declare laws or executive actions **unconstitutional**.\n- Congress can **impeach** and remove the President or federal judges.\n- The President nominates federal judges; the Senate confirms them.\n- Congress controls the budget (\"power of the purse\")." },
+  { k: ["bill of rights", "first amendment", "1st amendment", "second amendment", "2nd amendment", "amendments", "fourth amendment", "fifth amendment"], t: "Bill of Rights", a: "**The Bill of Rights** = the first 10 amendments to the Constitution (ratified 1791):\n1. Freedom of religion, speech, press, assembly, and petition.\n2. Right to bear arms.\n3. No quartering soldiers in homes without consent.\n4. No unreasonable searches and seizures (need a warrant).\n5. Due process, no double jeopardy, no self-incrimination, eminent domain.\n6. Right to a speedy, public trial by jury and a lawyer in criminal cases.\n7. Right to a jury trial in civil cases.\n8. No excessive bail or fines, no cruel and unusual punishment.\n9. People have rights beyond those listed.\n10. Powers not given to the federal government belong to the states or the people." },
+  { k: ["federalism", "federal system"], t: "Federalism", a: "**Federalism** divides power between the national government and state governments.\n- **Enumerated/delegated powers** (federal): coin money, declare war, regulate interstate commerce, treaties.\n- **Reserved powers** (states, 10th Amendment): schools, elections, licenses, local police.\n- **Concurrent powers** (both): taxes, courts, making and enforcing laws.\n- **Supremacy clause:** federal law wins when it conflicts with state law." },
+  { k: ["supply and demand", "supply & demand", "supply", "demand", "equilibrium price", "market economy"], t: "Supply and demand", a: "**Supply and demand** set prices in a market.\n- **Law of demand:** when price goes up, people buy less (demand curve slopes down).\n- **Law of supply:** when price goes up, producers make more (supply curve slopes up).\n- **Equilibrium:** where the curves cross — quantity supplied = quantity demanded.\n- Demand shifts with income, tastes, prices of related goods, expectations. Supply shifts with costs, technology, number of sellers.\n- Price above equilibrium → **surplus**; below → **shortage**." },
+  { k: ["gdp", "gross domestic product", "inflation", "unemployment", "recession", "economics"], t: "GDP, inflation & economics", a: "**Economics** studies how people use scarce resources.\n- **GDP (gross domestic product):** total value of all goods and services produced in a country in a year. GDP = C + I + G + (X − M).\n- **Inflation:** a general rise in prices, which lowers purchasing power. Measured by the CPI. The Federal Reserve fights it by raising interest rates.\n- **Unemployment rate:** percent of the labor force looking for work.\n- **Recession:** two quarters in a row of falling GDP.\n- **Opportunity cost:** the value of the next best option you give up.\n- **Scarcity:** unlimited wants, limited resources — the basic economic problem." },
+  { k: ["reconstruction"], t: "Reconstruction", a: "**Reconstruction (1865–1877):** rebuilding the South and bringing Confederate states back into the Union after the Civil War.\n- **13th Amendment** (1865): abolished slavery. **14th** (1868): citizenship and equal protection. **15th** (1870): voting rights for Black men.\n- Freedmen's Bureau helped formerly enslaved people with food, schools, and jobs.\n- **Radical Republicans** pushed for civil rights; President Andrew Johnson was impeached (acquitted by one vote).\n- Sharecropping, Black Codes, and the KKK limited freedom. Ended with the Compromise of 1877; Jim Crow segregation followed." },
+  { k: ["gilded age"], t: "Gilded Age", a: "**Gilded Age (~1870s–1900):** \"gilded\" means gold-covered — rich on the surface, problems underneath.\n- Rapid industrial growth: railroads, steel (Carnegie), oil (Rockefeller), monopolies/trusts.\n- Big immigration and crowded cities; political machines like Tammany Hall; corruption.\n- Labor struggles: Knights of Labor, AFL, Haymarket Riot (1886), Homestead Strike (1892), Pullman Strike (1894).\n- Westward expansion, transcontinental railroad (1869), conflicts with Native Americans." },
+  { k: ["progressive era", "progressives", "progressivism", "muckrakers", "muckraker"], t: "Progressive Era", a: "**Progressive Era (~1890s–1920):** reformers tried to fix Gilded Age problems.\n- **Muckrakers** exposed corruption: Upton Sinclair (*The Jungle*, meatpacking), Ida Tarbell (Standard Oil), Jacob Riis (*How the Other Half Lives*).\n- Reforms: trust-busting (Theodore Roosevelt), Pure Food and Drug Act (1906), conservation.\n- **16th Amendment** income tax, **17th** direct election of senators, **18th** Prohibition, **19th** women's suffrage (1920).\n- Presidents: Roosevelt, Taft, Wilson." },
+  { k: ["roaring twenties", "roaring 20s", "1920s", "prohibition", "harlem renaissance"], t: "Roaring Twenties", a: "**Roaring Twenties (1920s):** economic boom and cultural change.\n- Mass production (Henry Ford's assembly line), cars, radios, consumer credit, stock market speculation.\n- **Prohibition** (18th Amendment) → speakeasies and organized crime; ended by the 21st Amendment (1933).\n- **Harlem Renaissance:** flourishing of Black art, music (jazz — Louis Armstrong, Duke Ellington), and literature (Langston Hughes).\n- Flappers challenged traditional roles for women. The boom ended with the 1929 stock market crash." },
+  { k: ["middle ages", "medieval", "feudalism", "black death", "crusades"], t: "Middle Ages", a: "**Middle Ages (~500–1500)** in Europe, after the fall of Rome.\n- **Feudalism:** king → lords/nobles → knights → peasants/serfs, land exchanged for loyalty and service.\n- The Catholic Church was hugely powerful.\n- **Crusades (1096–1291):** religious wars for the Holy Land; increased trade with the East.\n- **Black Death (1347–1351):** plague killed about 1/3 of Europe; labor shortages weakened feudalism.\n- Hundred Years' War; Magna Carta (1215) limited the English king's power." },
+  { k: ["french revolution", "bastille", "robespierre"], t: "French Revolution", a: "**French Revolution (1789–1799)**\n**Causes:** unfair estates system (clergy, nobles, everyone else), debt and high taxes, food shortages, Enlightenment ideas, inspiration from the American Revolution.\n**Key events:** storming of the Bastille (July 14, 1789), Declaration of the Rights of Man, execution of Louis XVI (1793), Reign of Terror (Robespierre, guillotine).\n**Significance:** ended the monarchy temporarily, spread nationalism and ideas of liberty and equality; Napoleon rose to power in 1799." },
+  { k: ["ancient egypt", "egypt", "egyptian", "egyptians", "pyramids", "pharaoh"], t: "Ancient Egypt", a: "**Ancient Egypt (~3100–30 BCE)** grew along the **Nile River**, whose yearly floods made farming possible.\n- Ruled by **pharaohs** believed to be gods on Earth (Tutankhamun, Ramses II, Hatshepsut).\n- Built **pyramids** as tombs (Great Pyramid of Giza); mummification for the afterlife.\n- Writing: **hieroglyphics**, decoded using the Rosetta Stone (1799).\n- Contributions: calendar, geometry, medicine, papyrus. Ended when Rome conquered it after Cleopatra." },
+  { k: ["world war 1", "world war i", "wwi"], t: "World War I", a: null },
+  { k: ["imperialism", "spanish-american war", "spanish american war"], t: "Imperialism", a: "**Imperialism** is when a powerful country extends control over other lands for resources, markets, or power.\n- European powers carved up Africa (Berlin Conference, 1884–85) and colonized much of Asia.\n- US examples: annexation of Hawaii (1898), **Spanish-American War (1898)** → US gained Puerto Rico, Guam, the Philippines.\n- Motives: raw materials, naval bases, Social Darwinism, spreading culture/religion." }
+];
+var KB_BOOKS = [
+  { k: ["great gatsby", "gatsby"], t: "The Great Gatsby", a: "**The Great Gatsby** by F. Scott Fitzgerald (1925)\n**Plot:** Nick Carraway moves to Long Island in 1922 and gets to know his mysterious neighbor, Jay Gatsby, who throws huge parties and is in love with Nick's cousin Daisy Buchanan. Daisy is married to the rich, arrogant Tom, who has an affair with Myrtle Wilson. Gatsby's dream of winning Daisy back ends in tragedy: Daisy hits Myrtle with Gatsby's car, Myrtle's husband George kills Gatsby and then himself.\n**Characters:** Nick (narrator), Gatsby, Daisy, Tom, Jordan Baker, Myrtle and George Wilson.\n**Themes:** the American Dream (and its corruption), wealth vs. love, the past, appearance vs. reality.\n**Symbols:** the green light, the eyes of Dr. T.J. Eckleburg, the valley of ashes, Gatsby's parties." },
+  { k: ["to kill a mockingbird", "mockingbird", "atticus", "scout finch"], t: "To Kill a Mockingbird", a: "**To Kill a Mockingbird** by Harper Lee (1960)\n**Plot:** In 1930s Maycomb, Alabama, Scout Finch and her brother Jem grow up with their father Atticus, a lawyer who defends Tom Robinson, a Black man falsely accused of attacking Mayella Ewell. The kids are fascinated by the mysterious Boo Radley. Tom is convicted despite evidence of innocence and is later shot. Bob Ewell attacks the children, and Boo saves them.\n**Characters:** Scout, Jem, Atticus, Dill, Boo Radley, Tom Robinson, Calpurnia, Bob Ewell.\n**Themes:** racial injustice, moral courage, innocence, growing up, empathy (\"walk around in someone else's skin\").\n**Symbols:** the mockingbird (innocents like Tom and Boo who are harmed), Boo's gifts in the tree." },
+  { k: ["romeo and juliet", "romeo & juliet", "romeo", "juliet"], t: "Romeo and Juliet", a: "**Romeo and Juliet** by William Shakespeare (~1597)\n**Plot:** In Verona, the Montagues and Capulets are feuding families. Romeo Montague meets Juliet Capulet at a party and they secretly marry with Friar Lawrence's help. Romeo kills Juliet's cousin Tybalt after Tybalt kills Mercutio, and Romeo is banished. To avoid marrying Paris, Juliet takes a sleeping potion; Romeo doesn't get the message, thinks she is dead, and poisons himself. Juliet wakes, finds him dead, and kills herself. The families finally make peace.\n**Characters:** Romeo, Juliet, Mercutio, Tybalt, Friar Lawrence, the Nurse, Benvolio, Paris.\n**Themes:** love vs. hate, fate, youth and impulsiveness, family conflict.\n**Symbols:** light/dark, poison, the balcony." },
+  { k: ["macbeth"], t: "Macbeth", a: "**Macbeth** by William Shakespeare (~1606)\n**Plot:** Scottish general Macbeth hears three witches prophesy he will be king. Encouraged by Lady Macbeth, he murders King Duncan. Guilt and paranoia drive him to kill Banquo and Macduff's family. Lady Macbeth goes mad and dies. Macduff kills Macbeth, and Malcolm becomes king.\n**Characters:** Macbeth, Lady Macbeth, the three witches, Banquo, Macduff, Duncan, Malcolm.\n**Themes:** ambition, guilt, fate vs. free will, appearance vs. reality (\"fair is foul, and foul is fair\").\n**Symbols:** blood, sleep, the dagger vision." },
+  { k: ["1984", "nineteen eighty-four", "nineteen eighty four", "orwell", "big brother"], t: "1984", a: "**1984** by George Orwell (1949)\n**Plot:** In Oceania, Winston Smith secretly hates the Party and Big Brother. He starts a forbidden relationship with Julia and contacts O'Brien, hoping to join the resistance, but O'Brien is a Party agent. They are arrested and tortured in the Ministry of Love; Winston is broken in Room 101 and ends up loving Big Brother.\n**Characters:** Winston, Julia, O'Brien, Big Brother, Mr. Charrington.\n**Themes:** totalitarianism, surveillance, control of truth and language, loss of individuality.\n**Symbols/terms:** telescreens, Room 101, Newspeak, doublethink, the Thought Police." },
+  { k: ["of mice and men", "lennie", "george milton"], t: "Of Mice and Men", a: "**Of Mice and Men** by John Steinbeck (1937)\n**Plot:** During the Great Depression, migrant workers George Milton and Lennie Small (big, strong, with a mental disability) dream of owning their own farm. On a ranch in California, the boss's wife flirts with Lennie; he accidentally kills her. To save Lennie from a lynch mob, George shoots him.\n**Characters:** George, Lennie, Candy, Crooks, Curley, Curley's wife, Slim.\n**Themes:** loneliness, friendship, dreams, the powerless and outcasts.\n**Symbols:** the farm dream, Candy's old dog, the rabbits." },
+  { k: ["lord of the flies", "lord of the flies", "golding"], t: "Lord of the Flies", a: "**Lord of the Flies** by William Golding (1954)\n**Plot:** British boys are stranded on an island after a plane crash. Ralph is chosen leader and tries to keep order with the conch. Jack leads the hunters, who become savage. Simon realizes the \"beast\" is within them but is killed by the boys in a frenzy. Piggy is killed by a boulder, and the hunters hunt Ralph until a naval officer rescues them.\n**Characters:** Ralph, Jack, Piggy, Simon, Roger, Samneric.\n**Themes:** civilization vs. savagery, human nature, power, fear.\n**Symbols:** the conch (order), Piggy's glasses (knowledge/fire), the beast, the Lord of the Flies (pig's head)." },
+  { k: ["odyssey", "odysseus"], t: "The Odyssey", a: "**The Odyssey** by Homer (ancient Greek epic)\n**Plot:** After the Trojan War, Odysseus tries to sail home to Ithaca, a journey of 10 years. He faces the Cyclops Polyphemus, the Lotus-Eaters, Circe, the Sirens, Scylla and Charybdis, and Calypso. Meanwhile his wife Penelope fends off suitors and his son Telemachus searches for him. Odysseus returns in disguise, wins the bow contest, and defeats the suitors.\n**Characters:** Odysseus, Penelope, Telemachus, Athena, Poseidon, Circe, Calypso.\n**Themes:** homecoming (nostos), cunning vs. strength, loyalty, hospitality (xenia).\n**Style:** epic simile, epithets, in medias res." },
+  { k: ["animal farm", "napoleon pig", "snowball"], t: "Animal Farm", a: "**Animal Farm** by George Orwell (1945)\n**Plot:** Farm animals, inspired by Old Major, rebel against farmer Jones. The pigs Snowball and Napoleon take charge; Napoleon drives Snowball out and becomes a dictator. The pigs change the commandments (\"All animals are equal, but some animals are more equal than others\"), exploit the hardworking horse Boxer, and eventually become indistinguishable from humans.\n**Characters:** Napoleon, Snowball, Boxer, Squealer, Old Major, Benjamin, Moses, Mr. Jones.\n**Themes:** corruption of power, propaganda, revolution betrayed. An **allegory** for the Russian Revolution and Stalinism." },
+  { k: ["frankenstein", "victor frankenstein"], t: "Frankenstein", a: "**Frankenstein** by Mary Shelley (1818)\n**Plot:** Scientist Victor Frankenstein creates a living creature from dead body parts, then abandons it in horror. The lonely Creature learns language and kindness by secretly watching a family, but is rejected everywhere because of his appearance. He asks Victor for a companion; Victor refuses and destroys the female creature. The Creature takes revenge by killing Victor's brother William, friend Clerval, and bride Elizabeth. Victor chases him to the Arctic and dies; the Creature mourns and disappears.\n**Characters:** Victor, the Creature, Elizabeth, Henry Clerval, Robert Walton (frame narrator).\n**Themes:** dangers of unchecked ambition, responsibility of creators, isolation, nature vs. nurture." },
+  { k: ["fahrenheit 451", "fahrenheit", "montag", "bradbury"], t: "Fahrenheit 451", a: "**Fahrenheit 451** by Ray Bradbury (1953)\n**Plot:** In a future where books are banned, fireman Guy Montag burns them. After meeting his curious neighbor Clarisse and seeing a woman die with her books, he begins hiding books. His wife Mildred betrays him; his boss Beatty forces him to burn his own house, and Montag kills Beatty. He escapes to the countryside and joins the \"book people,\" who memorize books, as the city is destroyed by war.\n**Characters:** Montag, Clarisse, Mildred, Beatty, Faber, Granger.\n**Themes:** censorship, technology and distraction, individualism, knowledge.\n**Symbols:** fire, the phoenix, the Mechanical Hound." }
+];
+var KB_MATH = [
+  { k: ["logarithm rules", "log rules", "logarithm", "logarithms", "log rule", "properties of logs", "properties of logarithms", "logs"], t: "Logarithm rules", a: "**Logarithms** are the inverse of exponents: log_b(a) = c means b^c = a.\n- **Product:** log(xy) = log x + log y\n- **Quotient:** log(x/y) = log x − log y\n- **Power:** log(x^n) = n·log x\n- **Change of base:** log_b(x) = log x / log b\n- log_b(b) = 1, log_b(1) = 0, log_b(b^x) = x\n- **ln** = natural log, base e ≈ 2.718\nExample: log₂(8) = 3 because 2³ = 8.\nTry \"log base 2 of 32\" and I'll compute it." },
+  { k: ["exponent rules", "exponent rule", "laws of exponents", "properties of exponents", "rules of exponents"], t: "Exponent rules", a: "**Exponent rules:**\n- **Product:** x^a · x^b = x^(a+b)\n- **Quotient:** x^a / x^b = x^(a−b)\n- **Power of a power:** (x^a)^b = x^(a·b)\n- **Power of a product:** (xy)^a = x^a · y^a\n- **Zero exponent:** x^0 = 1\n- **Negative exponent:** x^(−a) = 1/x^a\n- **Fractional exponent:** x^(1/n) = ⁿ√x, x^(m/n) = (ⁿ√x)^m\nExample: (2x³)² · x⁴ = 4x⁶ · x⁴ = 4x¹⁰." },
+  { k: ["unit circle"], t: "Unit circle", a: "**Unit circle values** (angle: cos, sin):\n- **0°:** cos = 1, sin = 0\n- **30° (π/6):** cos = √3/2, sin = 1/2\n- **45° (π/4):** cos = √2/2, sin = √2/2\n- **60° (π/3):** cos = 1/2, sin = √3/2\n- **90° (π/2):** cos = 0, sin = 1\n- 180°: (−1, 0); 270°: (0, −1); 360°: (1, 0)\ntan = sin/cos. **ASTC:** All positive in QI, Sin in QII, Tan in QIII, Cos in QIV.\nTry \"sin 60\" or \"cos 45\" and I'll give the exact value." },
+  { k: ["soh cah toa", "sohcahtoa", "soh-cah-toa", "trig ratios", "trigonometric ratios"], t: "SOH-CAH-TOA", a: "**SOH-CAH-TOA** — right triangle trig ratios:\n- **S**in = **O**pposite / **H**ypotenuse\n- **C**os = **A**djacent / **H**ypotenuse\n- **T**an = **O**pposite / **A**djacent\nTo find a missing side: pick the ratio that uses the sides you know/want, plug in, and solve. To find a missing angle, use inverse trig (sin⁻¹, cos⁻¹, tan⁻¹).\nExample: opposite = 3, hypotenuse = 5 → sin θ = 3/5 → θ ≈ 36.9°." },
+  { k: ["law of sines", "law of sine"], t: "Law of Sines", a: "**Law of Sines:** a/sin A = b/sin B = c/sin C.\nUse it for any triangle (not just right triangles) when you know:\n- two angles and one side (AAS or ASA), or\n- two sides and a non-included angle (SSA — the ambiguous case, which can have 0, 1, or 2 triangles).\nExample: A = 40°, B = 60°, a = 10 → b = 10 · sin 60° / sin 40° ≈ 13.47." },
+  { k: ["law of cosines", "law of cosine"], t: "Law of Cosines", a: "**Law of Cosines:** c² = a² + b² − 2ab·cos C.\nUse it when you know:\n- two sides and the included angle (SAS), or\n- all three sides (SSS) — to find an angle: cos C = (a² + b² − c²) / 2ab.\nIt's the Pythagorean theorem with an extra term (when C = 90°, cos 90° = 0, so it becomes c² = a² + b²)." },
+  { k: ["arithmetic sequence", "arithmetic sequences", "common difference"], t: "Arithmetic sequences", a: "**Arithmetic sequence:** each term differs from the previous by a constant **common difference d**.\n- **nth term:** aₙ = a₁ + (n − 1)d\n- **Sum of first n terms:** Sₙ = n/2 · (a₁ + aₙ)\nExample: 3, 7, 11, 15, ... → d = 4, 10th term = 3 + 9·4 = 39." },
+  { k: ["geometric sequence", "geometric sequences", "common ratio"], t: "Geometric sequences", a: "**Geometric sequence:** each term is the previous term multiplied by a constant **common ratio r**.\n- **nth term:** aₙ = a₁ · r^(n−1)\n- **Sum of first n terms:** Sₙ = a₁(1 − rⁿ)/(1 − r)\n- **Infinite sum** (only if |r| < 1): S = a₁/(1 − r)\nExample: 2, 6, 18, 54, ... → r = 3, 5th term = 2 · 3⁴ = 162." },
+  { k: ["sequence", "sequences", "series"], t: "Sequences & series", a: "**Sequences:**\n- **Arithmetic:** add the same number d each time. aₙ = a₁ + (n − 1)d.\n- **Geometric:** multiply by the same ratio r each time. aₙ = a₁ · r^(n−1).\nA **series** is the sum of a sequence's terms. Arithmetic sum: Sₙ = n/2·(a₁ + aₙ). Geometric sum: Sₙ = a₁(1 − rⁿ)/(1 − r)." },
+  { k: ["factoring quadratics", "how to factor", "factoring", "foil"], t: "Factoring quadratics", a: "**Factoring x² + bx + c:** find two numbers that **multiply to c** and **add to b**, then write (x + p)(x + q).\nExample: x² + 5x + 6 → 2 and 3 → (x + 2)(x + 3).\n**When a ≠ 1 (ax² + bx + c):** use the AC method — multiply a·c, find numbers that multiply to ac and add to b, split the middle term, factor by grouping.\n**Special patterns:** difference of squares a² − b² = (a + b)(a − b); perfect square trinomials x² + 2ax + a² = (x + a)².\nAlways check for a **GCF** first. Try \"factor x^2 - 5x + 6\" and I'll do it." },
+  { k: ["systems of equations", "system of equations", "systems of linear equations", "substitution method", "elimination method"], t: "Systems of equations", a: "**Systems of two linear equations** — find the (x, y) that satisfies both.\n- **Substitution:** solve one equation for a variable, plug into the other.\n- **Elimination:** add or subtract the equations (after multiplying if needed) to cancel a variable.\n- **Graphing:** the solution is where the lines cross.\nExample: 2x + y = 7 and x − y = 2 → add: 3x = 9 → x = 3 → y = 1.\nNo solution = parallel lines; infinitely many = same line.\nYou can type it like \"2x + y = 7 and x - y = 2\" and I'll solve it with steps." },
+  { k: ["inequality", "inequalities", "compound inequality"], t: "Inequalities", a: "**Inequalities** work like equations, with one big rule: **when you multiply or divide by a negative number, flip the inequality sign.**\nExample: −2x + 3 < 7 → −2x < 4 → x > −2 (flipped!).\nSymbols: < less than, > greater than, ≤ / ≥ include equal.\nOn a graph: open circle for < or >, closed circle for ≤ or ≥; shade left for < and right for >.\nTry \"solve 3x - 4 > 5\" and I'll solve it." },
+  { k: ["slope intercept", "slope-intercept", "point slope", "point-slope"], t: "Forms of linear equations", a: "**Linear equation forms:**\n- **Slope-intercept:** y = mx + b (m = slope, b = y-intercept).\n- **Point-slope:** y − y₁ = m(x − x₁).\n- **Standard:** Ax + By = C.\nSlope m = (y₂ − y₁)/(x₂ − x₁). Parallel lines have equal slopes; perpendicular lines have slopes that are negative reciprocals." },
+  { k: ["quadratic formula"], t: "Quadratic formula", a: "**Quadratic formula:** for ax² + bx + c = 0,\n**x = (−b ± √(b² − 4ac)) / 2a**\nThe **discriminant** b² − 4ac tells you: > 0 → two real solutions, = 0 → one, < 0 → no real solutions.\nTry \"solve x^2 - 5x + 6 = 0\" and I'll show every step." },
+  { k: ["pythagorean theorem"], t: "Pythagorean theorem", a: "**Pythagorean theorem:** in a right triangle, **a² + b² = c²**, where c is the hypotenuse (the side opposite the right angle).\nExample: legs 3 and 4 → c = √(9 + 16) = 5. Common triples: 3-4-5, 5-12-13, 8-15-17." }
+];
+var KB_CODE = [
+  { k: ["python"], t: "Python basics", a: "**Python basics:**\n- Print: print(\"Hello, world!\")\n- Variables: name = \"James\"; age = 16 (no type declarations)\n- Input: x = input(\"Name? \"); n = int(input(\"Number? \"))\n- If: if x > 5: ... elif x == 5: ... else: ... (indentation matters!)\n- Loops: for i in range(5): ...   /   while x < 10: ...\n- Functions: def add(a, b): return a + b\n- Lists: nums = [1, 2, 3]; nums.append(4); len(nums)\n- Dictionaries: d = {\"a\": 1}; d[\"a\"]\n- Comments start with #.\nExample loop: for i in range(1, 6): print(i) prints 1 through 5." },
+  { k: ["javascript", "js"], t: "JavaScript basics", a: "**JavaScript basics:**\n- Print to console: console.log(\"Hello!\");\n- Variables: let x = 5; const PI = 3.14; (var is older)\n- Functions: function add(a, b) { return a + b; } or const add = (a, b) => a + b;\n- If: if (x > 5) { ... } else if (x === 5) { ... } else { ... } (=== checks value and type)\n- Loops: for (let i = 0; i < 5; i++) { ... } / while (x < 10) { ... }\n- Arrays: let a = [1, 2, 3]; a.push(4); a.length\n- Objects: let p = { name: \"James\" }; p.name\n- DOM: document.getElementById(\"btn\").addEventListener(\"click\", () => alert(\"Hi\"));\nRuns in every browser — like this chat!" },
+  { k: ["html", "css", "html/css"], t: "HTML & CSS basics", a: "**HTML** gives a page structure; **CSS** styles it.\nHTML skeleton:\n\n<!DOCTYPE html>\n<html>\n  <head><title>My Page</title></head>\n  <body>\n    <h1>Hello</h1>\n    <p>A paragraph.</p>\n    <a href=\"https://example.com\">Link</a>\n    <img src=\"pic.png\" alt=\"pic\">\n    <button>Click</button>\n  </body>\n</html>\n\nCommon tags: h1–h6, p, a, img, div, span, ul/li, button, input, form.\nCSS: \nh1 { color: blue; font-size: 32px; }\n.card { border: 1px solid #ccc; padding: 10px; }\n#main { background: black; }\n\nSelectors: tag (h1), class (.card), id (#main). Link CSS with <link rel=\"stylesheet\" href=\"style.css\">." },
+  { k: ["coding", "programming", "code basics", "computer science basics"], t: "Coding basics", a: "**Coding basics** — every language has:\n- **Variables** to store data, **data types** (numbers, strings, booleans, lists)\n- **Conditionals** (if/else) to make decisions\n- **Loops** (for/while) to repeat\n- **Functions** to reuse code\n- **Input/output**\nAsk me about **Python**, **JavaScript**, or **HTML/CSS** for syntax examples." }
+];
+function kbFind(text) {
+  var l = norm(text), hit = null;
+  var conceptual = !/\d\s*[a-z]?\s*[+\-*/^=<>]|\bx\s*[+\-^=<>]|=\s*-?\d/.test(l) || /\b(rules?|properties|what (is|are)|explain|how (do|to)|define|tell me about)\b/.test(l) && !/\d\s*[+\-*/^]\s*\d/.test(l);
+  var banks = [[KB_BOOKS, "book"], [KB_CODE, "code"], [KB_MATH, "concept"], [KB_SCIENCE, "concept"], [KB_HISTORY, "history"]];
+  banks.forEach(function (bk) {
+    bk[0].forEach(function (e) {
+      if (!e.a) return;
+      if (bk[1] === "concept" && bk[0] === KB_MATH && !conceptual) return;
+      e.k.forEach(function (k) { if (kwHit(l, k) && (!hit || k.length > hit.len)) hit = { e: e, len: k.length, kind: bk[1] }; });
+    });
+  });
+  if (!hit) return null;
+  var a = hit.e.a, t = hit.e.t;
+  if (hit.kind === "book") {
+    var sec = null;
+    if (/\bthemes?\b/.test(l)) sec = "Themes"; else if (/\bcharacters?\b|\bwho is the main\b/.test(l)) sec = "Characters"; else if (/\bsymbols?\b|\bsymbolism\b/.test(l)) sec = "Symbols"; else if (/\bplot\b|\bsummary\b|\bwhat happens\b|\babout\b/.test(l)) sec = "Plot";
+    if (sec) { var m = a.match(new RegExp("\\*\\*" + sec + "[^\\n]*")); if (m) a = "**" + t + " — " + sec + ":** " + m[0].replace(/^\*\*[^*]+\*\*\s*/, "") + "\n\nAsk about the " + ["plot", "characters", "themes", "symbols"].filter(function (x) { return x !== sec.toLowerCase(); }).join(", ") + " too."; }
+    return done("book:" + t, "concept", a, null, t);
+  }
+  if (hit.kind === "history" && /\bcauses?\b/.test(l)) { var cm = a.match(/\*\*Causes:\*\*[^\n]*/); if (cm) a = "**Causes of the " + t + ":** " + cm[0].replace("**Causes:** ", ""); }
+  return done((hit.kind === "history" ? "history:" : "kb:") + t, hit.kind === "history" ? "history" : "concept", a, null, t);
+}
+
+/* ---- extra solvers: systems, inequalities, logs, unit-circle trig, sequences ---- */
+function linCoefs(eq) {
+  // parse "ax + by = c" -> {x: a, y: b, c: c} for variables x and y
+  var parts = eq.split("=");
+  if (parts.length !== 2) return null;
+  function side(s) {
+    s = s.replace(/\s+/g, "").replace(/−/g, "-");
+    if (!/^[-+]?(\d*\.?\d*\*?[xy]|\d+\.?\d*|\(.*\)|[-+])+|[xy]/i.test(s) && s !== "0") return null;
+    var out = { x: 0, y: 0, c: 0 }, re = /([+-]?)(\d*\.?\d*)\*?([xy]?)/gi, m, idx = 0, ok = true;
+    s = s.replace(/\)/g, "").replace(/\(/g, "");
+    while ((m = re.exec(s))) {
+      if (m[0] === "") { re.lastIndex++; continue; }
+      var sign = m[1] === "-" ? -1 : 1, num = m[2] === "" ? (m[3] ? 1 : NaN) : parseFloat(m[2]);
+      if (isNaN(num)) { ok = false; break; }
+      if (m[3]) out[m[3].toLowerCase()] += sign * num; else out.c += sign * num;
+      idx = re.lastIndex;
+    }
+    if (!ok || idx < s.length) return null;
+    if (/[a-wz]/i.test(s)) return null;
+    return out;
+  }
+  var L = side(parts[0]), R = side(parts[1]);
+  if (!L || !R) return null;
+  return { x: L.x - R.x, y: L.y - R.y, c: R.c - L.c };
+}
+function term(c, v, first) {
+  if (Math.abs(c) < 1e-12) return "";
+  var mag = Math.abs(c) === 1 ? "" : frac(Math.abs(c));
+  return (first ? (c < 0 ? "-" : "") : (c < 0 ? " - " : " + ")) + mag + v;
+}
+function eqStr(e) { var s = term(e.x, "x", true) + term(e.y, "y", Math.abs(e.x) < 1e-12); return (s || "0") + " = " + frac(e.c); }
+function doSystem(text) {
+  var l = text.replace(/[?]/g, "").replace(/\band\b|[;,]|\n/gi, "|");
+  if ((l.match(/=/g) || []).length !== 2) return null;
+  var eqs = l.split("|").map(function (s) { return s.replace(/\b(solve|the|system|of|equations?|for|x|and y|using|substitution|elimination|please)\b(?![^=]*\d*[xy])/gi, " ").trim(); }).filter(function (s) { return s.indexOf("=") >= 0; });
+  if (eqs.length !== 2) return null;
+  if (!/x/i.test(eqs.join("")) || !/y/i.test(eqs.join(""))) return null;
+  var A = linCoefs(eqs[0].replace(/^[^-\d+(xy]*/i, "")), B = linCoefs(eqs[1].replace(/^[^-\d+(xy]*/i, ""));
+  if (!A || !B) return null;
+  var det = A.x * B.y - B.x * A.y, steps = ["Equation 1: " + eqStr(A), "Equation 2: " + eqStr(B)];
+  if (Math.abs(det) < 1e-12) {
+    var same = Math.abs(A.x * B.c - B.x * A.c) < 1e-9 && Math.abs(A.y * B.c - B.y * A.c) < 1e-9;
+    var out0 = same ? "**Infinitely many solutions** — the two equations describe the same line." : "**No solution** — the lines are parallel.";
+    remember("systems of equations", { kind: "system", topic: "systems of equations", answer: out0, text: out0, steps: steps });
+    return out0;
+  }
+  // elimination: multiply eq1 by B.y and eq2 by A.y
+  var m1 = B.y, m2 = A.y, useY = true;
+  if (Math.abs(A.y) < 1e-12 || Math.abs(B.y) < 1e-12) { m1 = B.x; m2 = A.x; useY = false; }
+  if (useY) {
+    m1 = Math.abs(B.y); m2 = Math.abs(A.y); var gg = gcd(Math.round(m1) || 1, Math.round(m2) || 1); if (gg > 1 && m1 === Math.round(m1) && m2 === Math.round(m2)) { m1 /= gg; m2 /= gg; }
+    steps.push("Eliminate y: multiply equation 1 by " + frac(m1) + " and equation 2 by " + frac(m2) + (Math.abs(m1 - 1) < 1e-12 && Math.abs(m2 - 1) < 1e-12 ? " (already lined up)" : "") + ".");
+    var s1 = { x: A.x * m1, y: A.y * m1, c: A.c * m1 }, s2 = { x: B.x * m2, y: B.y * m2, c: B.c * m2 };
+    var add = Math.abs(s1.y + s2.y) < 1e-9;
+    var res = add ? { x: s1.x + s2.x, c: s1.c + s2.c } : { x: s1.x - s2.x, c: s1.c - s2.c };
+    if (Math.abs(m1 - 1) > 1e-12 || Math.abs(m2 - 1) > 1e-12) { steps.push("→ " + eqStr(s1)); steps.push("→ " + eqStr(s2)); }
+    steps.push((add ? "Add" : "Subtract") + " the equations: " + (Math.abs(res.x - 1) < 1e-12 ? "" : frac(res.x)) + "x = " + frac(res.c));
+  } else {
+    steps.push("Eliminate x by combining the equations.");
+  }
+  var x = (A.c * B.y - B.c * A.y) / det, y = (A.x * B.c - B.x * A.c) / det;
+  steps.push("Solve: x = " + frac(x));
+  var src = Math.abs(A.y) > 1e-12 ? A : B;
+  if (Math.abs(src.y) > 1e-12) steps.push("Plug x = " + frac(x) + " into " + eqStr(src) + ": y = " + frac(y));
+  steps.push("Check in both equations: (" + frac(A.x * x) + ") + (" + frac(A.y * y) + ") = " + frac(A.c) + " ✓ and (" + frac(B.x * x) + ") + (" + frac(B.y * y) + ") = " + frac(B.c) + " ✓");
+  var out = "**x = " + frac(x) + ", y = " + frac(y) + "**  (the point (" + frac(x) + ", " + frac(y) + "))";
+  remember("systems of equations", { kind: "system", topic: "systems of equations", answer: "x = " + frac(x) + ", y = " + frac(y), text: out, steps: steps });
+  return out + "\n\n**Steps:**\n" + steps.map(function (s, i) { return (i + 1) + ". " + s; }).join("\n");
+}
+function doInequality(text) {
+  var t = text.replace(/≤/g, "<=").replace(/≥/g, ">=").replace(/−/g, "-");
+  var m = t.match(/^(.*?)(<=|>=|<|>)(.*)$/);
+  if (!m || /=/.test(m[1] + m[3]) || /[<>]/.test(m[1] + m[3])) return null;
+  var lhs = m[1].replace(/^.*?\b(solve|graph)\b/i, "").replace(/\b(the|inequality|for [a-z])\b/gi, "").trim(), rhs = m[3].replace(/[.?!]+$/, "").trim(), op = m[2];
+  if (!/[a-z]/i.test(lhs + rhs) || !/^[\d\s+\-*/^().a-z]+$/i.test(lhs + rhs)) return null;
+  var L, R;
+  try { L = polyParse(lhs); R = polyParse(rhs); } catch (e) { return null; }
+  var D = padd(L, R, -1); if (pdeg(D) !== 1) return null;
+  var v = L._v || R._v || "x", a = coef(D, 1), b = coef(D, 0);
+  var steps = ["Start with: " + lhs + " " + op + " " + rhs];
+  if (Math.abs(coef(R, 1)) > 1e-12 || Math.abs(b - (-coef(L, 0))) > 1e-12) if (Math.abs(coef(R, 1)) > 1e-12) steps.push("Move the " + v + " terms to the left and constants to the right: " + polyStr(D, v) + " " + op + " 0");
+  var lc = coef(L, 0);
+  if (Math.abs(coef(R, 1)) < 1e-12 && Math.abs(lc) > 1e-12) steps.push((lc > 0 ? "Subtract " : "Add ") + frac(Math.abs(lc)) + (lc > 0 ? " from" : " to") + " both sides: " + (Math.abs(a - 1) < 1e-12 ? "" : frac(a)) + v + " " + op + " " + frac(-b));
+  else if (Math.abs(b) > 1e-12) steps.push("Simplify: " + (Math.abs(a - 1) < 1e-12 ? "" : frac(a)) + v + " " + op + " " + frac(-b));
+  var flip = { "<": ">", ">": "<", "<=": ">=", ">=": "<=" };
+  var nop = op, val = -b / a;
+  if (Math.abs(a - 1) > 1e-12) { if (a < 0) { nop = flip[op]; } steps.push("Divide both sides by " + frac(a) + (a < 0 ? " and flip the inequality sign (dividing by a negative)" : "") + ": " + v + " " + nop + " " + frac(val)); }
+  var out = "**" + v + " " + nop + " " + frac(val) + "**";
+  var graph = (nop[0] === "<" ? "Shade to the left" : "Shade to the right") + " of " + frac(val) + " with " + (nop.length === 2 ? "a closed circle (includes " + frac(val) + ")" : "an open circle (does not include " + frac(val) + ")") + ".";
+  remember("inequalities", { kind: "inequality", topic: "inequalities", answer: v + " " + nop + " " + frac(val), text: out, steps: steps });
+  return out + "\n\n**Steps:**\n" + steps.map(function (s, i) { return (i + 1) + ". " + s; }).join("\n") + "\n\n" + graph;
+}
+function doLog(text) {
+  var l = norm(text), m;
+  if ((m = l.match(/\b(?:log|logarithm)\s*(?:_|base)?\s*\(?\s*(\d+(?:\.\d+)?)\s*\)?\s*(?:of\s*)?\(?\s*(\d+(?:\.\d+)?)\s*\)?/)) && /base|_|\blog\s*\(?\s*\d+\s*\)?\s*\(?\s*\d/.test(l)) {
+    var bb = +m[1], arg = +m[2];
+    if (/log\s*\(?\s*\d+(?:\.\d+)?\s*\)?\s*$/.test(l) && !/base/.test(l)) return null;
+    if (bb <= 0 || bb === 1 || arg <= 0) return "Logs need a positive base that's not 1, and a positive argument.";
+    var r = Math.log(arg) / Math.log(bb), exact = Math.abs(r - Math.round(r)) < 1e-9;
+    var out = "**log" + (bb === 10 ? "" : " base " + fmt(bb)) + "(" + fmt(arg) + ") = " + fmt(r) + "**";
+    var steps = ["Ask: " + fmt(bb) + " to what power equals " + fmt(arg) + "?"];
+    if (exact) { var p = Math.round(r), prod = []; for (var i = 0; i < Math.abs(p); i++) prod.push(fmt(bb)); if (p > 0) steps.push(fmt(bb) + "^" + p + " = " + prod.join(" × ") + " = " + fmt(arg)); }
+    else steps.push("Use change of base: log(" + fmt(arg) + ") / log(" + fmt(bb) + ") = " + fmt(r));
+    remember("logarithms", { kind: "log", topic: "logarithms", answer: fmt(r), text: out, steps: steps });
+    return out + "\n\n**Steps:**\n" + steps.map(function (s, i) { return (i + 1) + ". " + s; }).join("\n");
+  }
+  if ((m = l.match(/\b(log|ln)\s*\(?\s*(\d+(?:\.\d+)?)\s*\)?/)) && !/base/.test(l)) {
+    var x = +m[2]; if (x <= 0) return "You can only take the log of a positive number.";
+    var v2 = m[1] === "ln" ? Math.log(x) : Math.log10(x);
+    var o2 = "**" + m[1] + "(" + fmt(x) + ") = " + fmt(v2) + "**" + (m[1] === "log" ? " (common log, base 10)" : " (natural log, base e)");
+    remember("logarithms", { kind: "log", topic: "logarithms", answer: fmt(v2), text: o2 });
+    return o2;
+  }
+  return null;
+}
+var UC = { 0: ["1", "0", "0"], 30: ["√3/2", "1/2", "√3/3"], 45: ["√2/2", "√2/2", "1"], 60: ["1/2", "√3/2", "√3"], 90: ["0", "1", "undefined"], 180: ["-1", "0", "0"], 270: ["0", "-1", "undefined"], 360: ["1", "0", "0"] };
+function doUnitCircle(text) {
+  var l = norm(text), m = l.match(/\b(sin|cos|tan)\s*\(?\s*(-?\d+(?:\.\d+)?)\s*(?:°|degrees?|deg)?\s*\)?/);
+  if (!m || /law of|derivative|integral/.test(l)) return null;
+  var fn = m[1], ang = +m[2], a = ((ang % 360) + 360) % 360;
+  var names = { sin: "sin", cos: "cos", tan: "tan" }, idx = { cos: 0, sin: 1, tan: 2 }[fn];
+  var rad = ang * Math.PI / 180, val = fn === "sin" ? Math.sin(rad) : fn === "cos" ? Math.cos(rad) : Math.tan(rad);
+  var out;
+  if (UC[a] && Math.abs(ang) <= 360) {
+    var ex = UC[a][idx];
+    out = "**" + fn + " " + fmt(ang) + "° = " + ex + "**" + (ex !== "undefined" && /√/.test(ex) ? " (≈ " + fmt(val) + ")" : "");
+    if (a !== ang) out += "\n(" + fmt(ang) + "° is the same position on the unit circle as " + a + "°.)";
+  } else {
+    if (fn === "tan" && Math.abs(Math.cos(rad)) < 1e-12) return "**tan " + fmt(ang) + "° is undefined.**";
+    out = "**" + fn + " " + fmt(ang) + "° ≈ " + fmt(val) + "**";
+  }
+  remember("unit circle", { kind: "trig", topic: "unit circle", answer: out, text: out });
+  return out;
+}
+function doSequence(text) {
+  var l = norm(text);
+  if (!/sequence|term|pattern/.test(l)) return null;
+  var mm = l.match(/-?\d+(?:\.\d+)?(?:\s*,\s*-?\d+(?:\.\d+)?){2,}/);
+  if (!mm) return null;
+  var arr = mm[0].split(",").map(function (x) { return parseFloat(x); });
+  var n = null, nm2 = l.match(/(\d+)\s*(?:st|nd|rd|th)\s*term/); if (nm2) n = +nm2[1];
+  var d = arr[1] - arr[0], arith = arr.every(function (v, i) { return i === 0 || Math.abs(v - arr[i - 1] - d) < 1e-9; });
+  var geo = arr.every(function (v) { return v !== 0; }) && arr.every(function (v, i) { return i === 0 || Math.abs(v / arr[i - 1] - arr[1] / arr[0]) < 1e-9; });
+  var out, steps = [];
+  if (arith) {
+    out = "**Arithmetic sequence** with common difference d = " + fmt(d) + ".\n**nth term:** aₙ = " + fmt(arr[0]) + " + (n − 1)·" + fmt(d) + " = " + fmt(d) + "n " + (arr[0] - d < 0 ? "− " + fmt(d - arr[0]) : "+ " + fmt(arr[0] - d));
+    if (n) out += "\n**Term " + n + ":** " + fmt(arr[0] + (n - 1) * d);
+    steps = ["Subtract consecutive terms: " + arr.slice(1).map(function (v, i) { return fmt(v) + " − " + fmt(arr[i]) + " = " + fmt(d); }).join("; ") + " → constant, so arithmetic."];
+  } else if (geo) {
+    var r = arr[1] / arr[0];
+    out = "**Geometric sequence** with common ratio r = " + fmt(r) + ".\n**nth term:** aₙ = " + fmt(arr[0]) + " · " + fmt(r) + "^(n−1)";
+    if (n) out += "\n**Term " + n + ":** " + fmt(arr[0] * Math.pow(r, n - 1));
+    steps = ["Divide consecutive terms: ratio = " + fmt(r) + " each time → geometric."];
+  } else return null;
+  remember("sequences", { kind: "sequence", topic: "sequences", answer: out, text: out, steps: steps });
+  return out;
+}
+
 /* ---------------- main responder ---------------- */
 function respondInner(text) {
   var r;
+  if ((r = doSystem(text))) return r;
+  if ((r = doInequality(text))) return r;
+  if ((r = doLog(text))) return r;
+  if ((r = doUnitCircle(text))) return r;
+  if ((r = doSequence(text))) return r;
   if ((r = doConvert(text))) return r;
   if ((r = doChem(text))) return r;
   if ((r = doTranslate(text))) return r;
@@ -1086,6 +1370,8 @@ function respondInner(text) {
   if ((r = doCoord(text))) return r;
   if ((r = doPhysics(text))) return r;
   if ((r = doEquation(text))) return r;
+  if (/\b(book|novel|play|characters?|themes?|plot)\b/i.test(text) || /gatsby|mockingbird|romeo|juliet|macbeth|1984|mice and men|lord of the flies|odyssey|animal farm|frankenstein|fahrenheit/i.test(text)) { if ((r = kbFind(text))) return r; }
+  if ((r = kbFind(text))) return r;
   if ((r = doHistory(text))) return r;
   if ((r = doScienceConcept(text))) return r;
   if ((r = doArith(text))) return r;
@@ -1114,6 +1400,7 @@ function respond(raw) {
     if (body.split(/\s+/).filter(Boolean).length < 2) return "Paste your writing after \"proofread:\" and I'll check it for common mistakes, count words and sentences, and flag repeated words.";
     return doProofread(body);
   }
+  if (/^(please\s+)?(summarize|summary|sum up|tl;?dr)\b/.test(l) && text.split(/\s+/).length <= 9) { var bkr = kbFind(text.replace(/^(please\s+)?(summarize|summary of|summary|sum up|tl;?dr)\s*(the\s+)?(book\s+)?/i, "plot of ")); if (bkr && /^book:/.test(ctx.topic || "")) return bkr; }
   if (/^(please\s+)?(summarize|summary|sum up|tl;?dr)\b/.test(l) && !/(that|it)$/.test(l)) {
     var body2 = text.replace(/^(please\s+)?(summarize|summary of|summary|sum up|tl;?dr)\s*(this|these notes)?\s*[:\-–]?\s*/i, "");
     if (body2.split(/\s+/).length < 8 && ctx.lastLongText) body2 = ctx.lastLongText;
@@ -1138,6 +1425,14 @@ function respond(raw) {
   if (last) {
     if (/^(why|but why|why is that|why tho|how come|why\?)\W*$/.test(l) || (/^(why|how come)\b/.test(l) && l.split(" ").length <= 4 && !/\d/.test(l) && !doHistory(text))) return whyText(last);
     if (/(show|give|what are|explain).*(steps|work)|^(steps|show work|show your work|show me the steps)\W*$/.test(l)) { var st = stepsText(last); return st || last.text || last.answer; }
+    if (last.kind === "wiki" && /(explain|tell) (me )?more|more detail|go deeper|elaborate|^expand|tell me more/.test(l)) {
+      return fetchJSON("https://en.wikipedia.org/w/api.php?action=query&origin=*&format=json&prop=extracts&explaintext=1&exchars=1800&redirects=1&titles=" + encodeURIComponent(last.topic), 4000).then(function (j) {
+        var pages = j && j.query && j.query.pages, pg = pages && pages[Object.keys(pages)[0]];
+        if (!pg || !pg.extract) throw new Error("none");
+        var out = "**More on " + last.topic + ":**\n\n" + pg.extract.trim() + "\n\n[Wikipedia: " + last.topic + "](" + last.url + ")";
+        last.text = out; return out;
+      }).catch(function () { return last.text; });
+    }
     if (/(explain|tell) (me )?more|more detail|go deeper|elaborate|^expand/.test(l)) { var st2 = stepsText(last); var base = last.text || last.answer; if (st2 && String(base).indexOf("Steps") < 0) return "Sure, here's more detail:\n\n" + base + (String(base).indexOf(last.steps[0]) < 0 ? "\n\n" + st2 : "");
     if (last.kind === "history" || last.kind === "concept") return "Here's the full rundown again, and if you want to go deeper, tell me which part (causes, key events, key figures, or significance):\n\n" + base;
     return "Sure, here's more:\n\n" + base; }
@@ -1151,7 +1446,7 @@ function respond(raw) {
       }
       return "Sure — send me a similar problem and I'll work it out, or pick one of the starter chips below.";
     }
-    if (/make it shorter|^shorter|tl;?dr|summarize (that|it)|in short|^brief/.test(l)) return shorter(last.text || last.answer || "");
+    if (/make it shorter|^shorter|tl;?dr|summarize (that|it)|in short|^brief/.test(l)) { if (last.kind === "wiki" && last.full) { var ss = last.full.match(/[^.!?]+[.!?]+(\s|$)/g) || [last.full]; return "**" + last.topic + " in short:** " + ss[0].trim(); } return shorter(last.text || last.answer || ""); }
     if (/simpler|simplify (that|it)|eli5|like i'?m 5|dumb it down|simple terms|^easier/.test(l)) return simpler(last);
     if (/^(next|next step)\b/.test(l)) {
       if (last.steps && last.steps.length) { ctx.stepI = (ctx.stepI || 0) + 1; if (ctx.stepI <= last.steps.length) return "**Step " + ctx.stepI + " of " + last.steps.length + ":** " + last.steps[ctx.stepI - 1] + (ctx.stepI < last.steps.length ? "\n\nSay \"next\" for the next step." : "\n\nThat's the last step. Final answer: **" + last.answer + "**"); ctx.stepI = 0; return "Final answer: **" + last.answer + "**. Send me another problem whenever you're ready."; }
@@ -1177,8 +1472,94 @@ function respond(raw) {
     return "That's a solid chunk of text. Want me to **summarize** it or **proofread** it? Just say \"summarize\" or \"proofread\".";
   }
   if (/\b(homework|assignment|study|test tomorrow|exam)\b/.test(l)) return "Let's get it done. What subject — math, science, English, or history? Paste the problem or tell me the topic.";
-  if (/\?$/.test(l)) return pick(["Hmm, I don't have that one in my offline brain. I can help with math (with steps), science, writing, history, vocab, and quizzes — try rephrasing, or ask \"what can you do?\".", "Not sure about that one. If it's school stuff, give me the exact problem or topic, like \"explain photosynthesis\" or \"solve 2x + 5 = 17\"."]);
+  if (/\?$/.test(l)) { ctx.unanswered = true; return pick(["Hmm, I don't have that one in my offline brain. I can help with math (with steps), science, writing, history, vocab, and quizzes — try rephrasing, or ask \"what can you do?\".", "Not sure about that one. If it's school stuff, give me the exact problem or topic, like \"explain photosynthesis\" or \"solve 2x + 5 = 17\"."]); }
+  ctx.unanswered = true;
   return pickFresh("fallback", ["Gotcha. Tell me more — or give me a homework problem to work on.", "Interesting! Want to dig into that, or should we tackle some schoolwork?", "I'm listening. What's the question?", "Okay! If that's a topic you want explained, try \"explain ...\" or \"tell me about ...\"."]);
+}
+
+
+/* ---------------- v2.4.77: live knowledge lookups (dictionary + Wikipedia), offline-safe ---------------- */
+function fetchJSON(url, ms) {
+  return new Promise(function (resolve, reject) {
+    if (!window.fetch) return reject(new Error("no fetch"));
+    var ctrl = window.AbortController ? new AbortController() : null, doneF = false;
+    var t = setTimeout(function () { if (!doneF) { doneF = true; try { ctrl && ctrl.abort(); } catch (e) {} reject(new Error("timeout")); } }, ms || 4000);
+    fetch(url, ctrl ? { signal: ctrl.signal } : undefined).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json();
+    }).then(function (j) { if (!doneF) { doneF = true; clearTimeout(t); resolve(j); } }, function (e) { if (!doneF) { doneF = true; clearTimeout(t); reject(e); } });
+  });
+}
+function defineWord(text) {
+  var l = norm(text).replace(/[?!.]+$/, ""), m;
+  if ((m = l.match(/^(?:please\s+)?(?:define|definition of|meaning of|what is the definition of|what's the definition of|what does)\s+(?:the word\s+|the term\s+)?["']?([a-z][a-z\-']*)["']?(?:\s+mean)?$/))) return m[1];
+  if ((m = l.match(/^(?:what is|what's)\s+(?:the meaning of\s+)?["']?([a-z][a-z\-']*)["']?\s+(?:mean|definition)$/))) return m[1];
+  return null;
+}
+function lookupDictionary(word) {
+  return fetchJSON("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(word), 4000).then(function (j) {
+    if (!Array.isArray(j) || !j[0] || !j[0].meanings) throw new Error("no entry");
+    var e = j[0], lines = ["**" + e.word + "**" + (e.phonetic ? "  " + e.phonetic : "")], syns = [], n = 0;
+    e.meanings.forEach(function (mn) {
+      (mn.definitions || []).slice(0, 2).forEach(function (d) {
+        if (n >= 4) return; n++;
+        lines.push("- *(" + mn.partOfSpeech + ")* " + d.definition + (d.example ? "\n  Example: \"" + d.example + "\"" : ""));
+      });
+      (mn.synonyms || []).forEach(function (x) { if (syns.indexOf(x) < 0) syns.push(x); });
+      (mn.definitions || []).forEach(function (d) { (d.synonyms || []).forEach(function (x) { if (syns.indexOf(x) < 0) syns.push(x); }); });
+    });
+    if (syns.length) lines.push("**Synonyms:** " + syns.slice(0, 6).join(", "));
+    var out = lines.join("\n");
+    remember("word:" + e.word, { kind: "concept", topic: "definition", answer: e.word, text: out });
+    return out;
+  });
+}
+function wikiTopic(text) {
+  var t = String(text).trim().replace(/[?!.]+$/, ""), m;
+  m = t.match(/^(?:please\s+|can you\s+|could you\s+)?(?:who|what|when|where)\s+(?:is|are|was|were|did|does|do)\s+(.+)$/i)
+    || t.match(/^(?:please\s+|can you\s+|could you\s+)?(?:tell me about|tell me more about|explain|describe|what about|info on|information about|facts about|history of)\s+(.+)$/i)
+    || t.match(/^(?:when|where)\s+(?:did|was|is)\s+(.+)$/i);
+  if (!m) return null;
+  var q = m[1].replace(/^(?:the|a|an)\s+/i, "").replace(/^(?:born|located|invented|discovered)\s+/i, "").replace(/\s+(?:born|invented|discovered|located|happen|founded)$/i, "").trim();
+  if (!q || q.split(/\s+/).length > 9) return null;
+  if (/^(you|your name|up|going on|this|that|it|he|she|they|my name|the answer|next|your favorite.*|wrong|time|date)$/i.test(q)) return null;
+  if (/^(do|can|are) you\b/i.test(q)) return null;
+  return q;
+}
+function lookupWiki(q) {
+  return fetchJSON("https://en.wikipedia.org/w/api.php?action=opensearch&origin=*&limit=3&namespace=0&format=json&search=" + encodeURIComponent(q), 4000).then(function (j) {
+    var titles = (j && j[1]) || [];
+    if (!titles.length) throw new Error("no results");
+    // prefer a title that contains the query words
+    var ql = q.toLowerCase(), title = titles[0];
+    for (var i = 0; i < titles.length; i++) if (titles[i].toLowerCase() === ql) { title = titles[i]; break; }
+    return fetchJSON("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(title.replace(/ /g, "_")), 4000);
+  }).then(function (sm) {
+    if (!sm || !sm.extract || sm.type === "disambiguation") throw new Error("no summary");
+    var ex = sm.extract.trim();
+    var sents = ex.match(/[^.!?]+[.!?]+(\s|$)/g) || [ex];
+    var short = sents.slice(0, 2).join("").trim();
+    var url = sm.content_urls && sm.content_urls.desktop ? sm.content_urls.desktop.page : "https://en.wikipedia.org/wiki/" + encodeURIComponent(sm.title.replace(/ /g, "_"));
+    var out = "**" + sm.title + "**" + (sm.description ? " — " + sm.description : "") + "\n\n" + ex + "\n\n**Key takeaway:** " + short + "\n\nWant more? Say \"tell me more\" or check [Wikipedia: " + sm.title + "](" + url + ").";
+    remember("wiki:" + sm.title, { kind: "wiki", topic: sm.title, answer: sm.title, text: out, full: ex, url: url });
+    ctx.lastWiki = sm.title;
+    return out;
+  });
+}
+function respondSmart(text) {
+  var local;
+  ctx.unanswered = false;
+  try { local = respond(text); } catch (e) { local = "Oops, something glitched on that one. Try rephrasing it?"; if (window.console) console.error(e); }
+  var w = defineWord(text);
+  if (w) {
+    return lookupDictionary(w).catch(function () { return local; });
+  }
+  if (local && typeof local.then === "function") return local;
+  if (!ctx.unanswered) return Promise.resolve(local);
+  var q = wikiTopic(text);
+  if (!q && /\?$/.test(String(text).trim()) && String(text).trim().split(/\s+/).length <= 7 && !/^(do|are|can|will|would|should) (you|i|we)\b/i.test(text.trim())) q = String(text).trim().replace(/[?!.]+$/, "");
+  if (!q) return Promise.resolve(local);
+  return lookupWiki(q).catch(function () { return local; });
 }
 
 /* ---------------- UI ---------------- */
@@ -1186,6 +1567,7 @@ var chatEl = document.getElementById("chat"), mainEl = document.getElementById("
 var busy = false;
 function md(s) {
   var h = esc(s);
+  h = h.replace(/\[([^\]\n]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener" style="color:#9cc4ff">$1</a>');
   h = h.replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, "$1<i>$2</i>");
   var lines = h.split("\n"), out = [], list = null;
   lines.forEach(function (ln) {
@@ -1198,8 +1580,14 @@ function md(s) {
 }
 function addMsg(role, text, save) {
   var d = document.createElement("div"); d.className = "msg " + role;
-  if (role === "bot") d.innerHTML = '<div class="av"></div><div class="bubble">' + md(text) + "</div>";
-  else d.innerHTML = '<div class="bubble">' + esc(text) + "</div>";
+  if (role === "bot") d.innerHTML = '<div class="av">' + GBADGE + '</div><div class="bubble">' + md(text) + "</div>";
+  else {
+    var img = arguments[3];
+    var ih = "";
+    if (img) ih = '<img class="shot" src="' + esc(img) + '" alt="Screenshot">';
+    else if (arguments[4]) ih = '<div class="shot gone">📷 Screenshot (only shown during the session it was sent)</div>';
+    d.innerHTML = '<div class="bubble">' + ih + (text ? '<div class="' + (ih ? "cap" : "") + '">' + esc(text) + "</div>" : "") + "</div>";
+  }
   chatEl.appendChild(d);
   mainEl.scrollTop = mainEl.scrollHeight;
   if (save !== false) { msgs.push({ r: role, t: text }); saveState(); }
@@ -1207,7 +1595,7 @@ function addMsg(role, text, save) {
 }
 function typing() {
   var d = document.createElement("div"); d.className = "msg bot";
-  d.innerHTML = '<div class="av"></div><div class="bubble typing"><span></span><span></span><span></span></div>';
+  d.innerHTML = '<div class="av">' + GBADGE + '</div><div class="bubble typing"><span></span><span></span><span></span></div>';
   chatEl.appendChild(d); mainEl.scrollTop = mainEl.scrollHeight; return d;
 }
 var CHIPS = {
@@ -1237,24 +1625,210 @@ function welcome() {
   var n = "";
   try { if (window.GrokAuth && GrokAuth.currentUser) n = GrokAuth.currentUser() || ""; } catch (e) {}
   if (n && !ctx.name) ctx.name = String(n).split(" ")[0];
-  addMsg("bot", "Hey" + (ctx.name ? " " + ctx.name : "") + "! I'm **Fake Grok**. I can chat, help with homework (math with steps, science, essays, history), quiz you, and translate Spanish/French vocab. What's up?");
+  addMsg("bot", "Hey" + (ctx.name ? " " + ctx.name : "") + "! I'm **Grok**. I can chat, help with homework (math with steps, science, essays, history), quiz you, and translate Spanish/French vocab. You can also paste a screenshot (Ctrl+V) of your homework and I'll read it. What's up?");
+}
+function finishReply(tp, reply, ocr) {
+  tp.remove();
+  var d = addMsg("bot", reply);
+  if (ocr != null) {
+    var det = document.createElement("details"); det.className = "ocr";
+    det.innerHTML = "<summary>Text read from screenshot</summary><pre>" + esc(ocr || "(no text found)") + "</pre>";
+    d.querySelector(".bubble").appendChild(det);
+    mainEl.scrollTop = mainEl.scrollHeight;
+  }
+  busy = false;
+  saveState();
+  inputEl.focus();
 }
 function send(text) {
   text = String(text || "").trim();
-  if (!text || busy) return;
+  if (busy) return;
+  if (pending) { sendImage(text); return; }
+  if (!text) return;
   addMsg("user", text);
   inputEl.value = ""; autosize();
   busy = true;
   var tp = typing();
-  var reply;
-  try { reply = respond(text); } catch (e) { reply = "Oops, something glitched on that one. Try rephrasing it?"; if (window.console) console.error(e); }
-  setTimeout(function () {
-    tp.remove();
-    addMsg("bot", reply);
-    busy = false;
-    saveState();
+  var started = Date.now();
+  respondSmart(text).then(function (reply) {
+    setTimeout(function () { finishReply(tp, reply); }, Math.max(0, 350 + Math.random() * 400 - (Date.now() - started)));
+  }, function () { finishReply(tp, "Oops, something glitched on that one. Try rephrasing it?"); });
+}
+
+/* ---------------- screenshots: paste / drop / pick + OCR ---------------- */
+var pending = null; // { full, thumb, name }
+var previewEl = document.getElementById("preview"), prevImg = document.getElementById("previmg");
+function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
+function shrink(im, maxSide, type, q, minSide) {
+  var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, maxSide / Math.max(w, h));
+  if (minSide && Math.max(w, h) * k < minSide) k = Math.min(3, minSide / Math.max(w, h));
+  var pad = minSide ? Math.round(24 * k) : 0;
+  var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)) + pad * 2; c.height = Math.max(1, Math.round(h * k)) + pad * 2;
+  var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, pad, pad, Math.round(w * k), Math.round(h * k));
+  if (minSide) { // grayscale helps OCR
+    try { var d = g.getImageData(0, 0, c.width, c.height), px = d.data; for (var i = 0; i < px.length; i += 4) { var v = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; px[i] = px[i + 1] = px[i + 2] = v; } g.putImageData(d, 0, 0); } catch (e) {}
+  }
+  return { url: c.toDataURL(type, q), w: c.width, h: c.height };
+}
+function readFile(file) {
+  return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(file); });
+}
+function attachFile(file) {
+  if (!file || !/^image\//.test(file.type || "image/")) return;
+  readFile(file).then(loadImg).then(function (im) {
+    var full = shrink(im, 1600, "image/png").url;   // session display
+    var thumb = shrink(im, 220, "image/jpeg", 0.55).url;   // small copy kept in localStorage
+    pending = { full: full, ocr: shrink(im, 2400, "image/png", undefined, 1400).url, thumb: thumb, name: file.name || "screenshot" };
+    prevImg.src = full; previewEl.hidden = false;
     inputEl.focus();
-  }, 350 + Math.random() * 400);
+  }).catch(function () { addMsg("bot", "Hmm, I couldn't open that image. Try a PNG or JPG screenshot."); });
+}
+function clearPending() { pending = null; previewEl.hidden = true; prevImg.removeAttribute("src"); }
+document.getElementById("prevx").onclick = function () { clearPending(); inputEl.focus(); };
+prevImg.onclick = function () { if (pending) lightbox(pending.full); };
+var filePick = document.getElementById("filepick");
+document.getElementById("attach").onclick = function () { filePick.click(); };
+filePick.onchange = function () { if (filePick.files && filePick.files[0]) attachFile(filePick.files[0]); filePick.value = ""; };
+function imagesFrom(dt) {
+  var out = [];
+  if (!dt) return out;
+  if (dt.items) for (var i = 0; i < dt.items.length; i++) { var it = dt.items[i]; if (it.kind === "file" && /^image\//.test(it.type)) { var f = it.getAsFile(); if (f) out.push(f); } }
+  if (!out.length && dt.files) for (var j = 0; j < dt.files.length; j++) if (/^image\//.test(dt.files[j].type)) out.push(dt.files[j]);
+  return out;
+}
+window.addEventListener("paste", function (e) {
+  var imgs = imagesFrom(e.clipboardData);
+  if (imgs.length) { e.preventDefault(); attachFile(imgs[0]); }
+});
+var dragDepth = 0, dropEl = document.getElementById("dropover");
+window.addEventListener("dragenter", function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") >= 0) { dragDepth++; dropEl.hidden = false; } });
+window.addEventListener("dragover", function (e) { if (e.dataTransfer) e.preventDefault(); });
+window.addEventListener("dragleave", function () { dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) dropEl.hidden = true; });
+window.addEventListener("drop", function (e) {
+  e.preventDefault(); dragDepth = 0; dropEl.hidden = true;
+  var imgs = imagesFrom(e.dataTransfer);
+  if (imgs.length) attachFile(imgs[0]);
+});
+function lightbox(src) {
+  var lb = document.createElement("div"); lb.className = "lightbox";
+  var im = document.createElement("img"); im.src = src; lb.appendChild(im);
+  lb.onclick = function () { lb.remove(); };
+  document.body.appendChild(lb);
+}
+chatEl.addEventListener("click", function (e) { if (e.target.classList && e.target.classList.contains("shot") && e.target.src) lightbox(e.target.src); });
+
+var tessPromise = null;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (tessPromise) return tessPromise;
+  tessPromise = new Promise(function (res, rej) {
+    var sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+    sc.onload = function () { window.Tesseract ? res(window.Tesseract) : rej(new Error("Tesseract missing")); };
+    sc.onerror = function () { tessPromise = null; rej(new Error("Could not load OCR")); };
+    document.head.appendChild(sc);
+    setTimeout(function () { if (!window.Tesseract) { tessPromise = null; rej(new Error("OCR load timeout")); } }, 30000);
+  });
+  return tessPromise;
+}
+function fixMathOCR(t) {
+  return String(t).split("\n").map(function (ln) {
+    var letters = (ln.match(/[a-z]/gi) || []).length, digits = (ln.match(/\d/g) || []).length;
+    var math = /=/.test(ln) ? letters <= 14 : (digits > 0 && letters <= 3 && /[+\-*/^()]/.test(ln));
+    if (/molar mass|formula|compound|molecule/i.test(t)) ln = ln.replace(/\b([A-Z][a-z]?\d*)0\b/g, "$1O").replace(/\(([A-Z][a-z]?)0\)/g, "($1O)");
+    if (!math) return ln;
+    ln = ln.replace(/Xx/g, "x").replace(/(\d)\s*[Il|](?=[xX])/g, "$1").replace(/(\d)\s*[xX×]\s*(?=\d)/g, "$1*");
+    ln = ln.replace(/X/g, "x");
+    ln = ln.replace(/([a-z0-9)])\s*\^?\s*["“”]\s*(?=\d)/g, "$1^").replace(/([a-z)])N(?=\d)/g, "$1^");
+    if (/molar mass|formula|compound|molecule/i.test(t)) ln = ln.replace(/([A-Z][a-z]?\d*)0\b/g, "$1O");
+    return ln;
+  }).join("\n");
+}
+function cleanOCR(t) {
+  t = fixMathOCR(String(t || ""));
+  t = t.replace(/[×✕✖⨯]/g, "*").replace(/[÷]/g, "/").replace(/[−–—]/g, "-")
+       .replace(/²/g, "^2").replace(/³/g, "^3").replace(/√\s*\(?\s*/g, "sqrt(")
+       .replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\u00a0/g, " ");
+  // balance sqrt( we opened
+  t = t.split("\n").map(function (ln) {
+    var opens = (ln.match(/sqrt\(/g) || []).length, bal = 0;
+    for (var i = 0; i < ln.length; i++) { if (ln[i] === "(") bal++; else if (ln[i] === ")") bal--; }
+    while (opens > 0 && bal > 0) { ln = ln.replace(/\s+$/, "") + ")"; bal--; opens--; }
+    return ln.replace(/[ \t]+$/, "");
+  }).join("\n");
+  return t.replace(/\n{3,}/g, "\n\n").trim();
+}
+function ocrImage(url) {
+  return loadTesseract().then(function (T) {
+    if (T.createWorker) {
+      return T.createWorker("eng").then(function (w) {
+        return w.setParameters({ tessedit_pageseg_mode: "11" }).catch(function () {}).then(function () { return w.recognize(url); }).then(function (r) {
+          try { w.terminate(); } catch (e) {}
+          return r;
+        }, function (e) { try { w.terminate(); } catch (e2) {} throw e; });
+      });
+    }
+    return T.recognize(url, "eng");
+  }).then(function (r) {
+    return cleanOCR(r && r.data ? r.data.text : "");
+  });
+}
+function respondScore(q) {
+  var r = null;
+  try { r = respondInner(q); } catch (e) { r = null; }
+  return r;
+}
+function combineCaption(caption, ocr) {
+  var c = String(caption || "").trim(), o = String(ocr || "").trim();
+  var lines = o.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
+  var cl = c.toLowerCase().replace(/[.!?]+$/, "");
+  var wantsSummary = /^(please\s+)?(summarize|summary|sum up|tl;?dr)( this| it)?$/.test(cl);
+  var wantsProof = /^(please\s+)?(proofread|check|grammar check|fix)( this| it| my writing| my essay)?$/.test(cl);
+  if (wantsSummary) return "summarize: " + o;
+  if (wantsProof) return "proofread: " + o;
+  var shortCap = !c || (c.split(/\s+/).length <= 7 && /\b(solve|answer|simplify|evaluate|calculate|factor|what('?s| is) (this|the answer)|help|do this|work( this)? out|explain|find)\b/.test(cl));
+  // whole text as-is (works for questions like "What is the molar mass of H2O?")
+  var whole = lines.join("\n");
+  if (shortCap && respondScore(whole) != null) return whole;
+  if (shortCap && lines.length > 1 && respondScore(lines.join(" ")) != null) return lines.join(" ");
+  // try each line (skip instruction lines like "Solve for x:") — prefer lines with math
+  if (shortCap) {
+    var order = lines.slice().sort(function (a, b) { return (/[=\d]/.test(b) ? 1 : 0) - (/[=\d]/.test(a) ? 1 : 0); });
+    for (var i = 0; i < order.length; i++) {
+      var ln = order[i];
+      if (/^(solve|find|evaluate|simplify)\b[^0-9]*:?$/i.test(ln)) continue;
+      if (respondScore(ln) != null) return ln;
+      if (/[=\d]/.test(ln) && !/^(solve|simplify|evaluate|factor)\b/i.test(ln) && respondScore("solve " + ln) != null) return "solve " + ln;
+    }
+    if (!c) return whole;
+    if (/\bexplain\b/.test(cl) && !/[=\d]/.test(o)) return "explain " + whole.replace(/\n+/g, " ");
+    return c + "\n" + whole;
+  }
+  return c + "\n" + whole;
+}
+function sendImage(caption) {
+  var img = pending; clearPending();
+  var ud = document.createElement("div"); ud.className = "msg user";
+  ud.innerHTML = '<div class="bubble"><img class="shot" src="' + esc(img.full) + '" alt="Screenshot">' + (caption ? '<div class="cap">' + esc(caption) + "</div>" : "") + "</div>";
+  chatEl.appendChild(ud); mainEl.scrollTop = mainEl.scrollHeight;
+  msgs.push({ r: "user", t: caption, thumb: img.thumb }); saveState();
+  inputEl.value = ""; autosize();
+  busy = true;
+  var tp = typing();
+  tp.querySelector(".bubble").innerHTML = '<span class="tlabel">Reading screenshot...</span><span></span><span></span><span></span>';
+  var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error("OCR timeout")); }, 60000); });
+  Promise.race([ocrImage(img.ocr || img.full), timeout]).then(function (ocr) {
+    if (!ocr || ocr.replace(/[^a-z0-9]/gi, "").length < 2) {
+      finishReply(tp, "Got your screenshot! 📷 I couldn't find any readable text in it, though. Could you type out the problem or question here? If it's a photo, a clearer or more zoomed-in screenshot usually reads better.", "");
+      return;
+    }
+    var query = combineCaption(caption, ocr);
+    return respondSmart(query).then(function (reply) { finishReply(tp, reply, ocr); });
+  }).catch(function (e) {
+    if (window.console) console.error(e);
+    var msg = "Got your screenshot! 📷 I couldn't read the text in it right now (the text reader needs an internet connection to load the first time). Type out the problem or question and I'll help" + (caption ? ", or tell me more about what you need" : "") + ".";
+    finishReply(tp, msg);
+  });
 }
 function autosize() { inputEl.style.height = "auto"; inputEl.style.height = Math.min(140, inputEl.scrollHeight) + "px"; }
 formEl.addEventListener("submit", function (e) { e.preventDefault(); send(inputEl.value); });
@@ -1263,10 +1837,10 @@ inputEl.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.s
 document.getElementById("modes").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) setMode(b.getAttribute("data-mode"), true); });
 document.getElementById("newchat").onclick = function () {
   msgs = []; ctx.last = null; ctx.topic = ""; ctx.quiz = null; ctx.lastUser = ""; ctx.lastLongText = ""; ctx.recent = {}; ctx.stepI = 0;
-  chatEl.innerHTML = ""; welcome(); saveState(); inputEl.focus();
+  chatEl.innerHTML = ""; clearPending(); welcome(); saveState(); inputEl.focus();
 };
 loadState();
-if (msgs.length) { msgs.forEach(function (m) { addMsg(m.r, m.t, false); }); } else welcome();
+if (msgs.length) { msgs.forEach(function (m) { addMsg(m.r, m.t, false, m.thumb || null, m.r === "user" && m.thumb === ""); }); } else welcome();
 setMode(ctx.mode || "grok", false);
 try { if (window.GrokAuth && GrokAuth.whenReady) GrokAuth.whenReady().then(function () { var n = GrokAuth.currentUser && GrokAuth.currentUser(); if (n && !ctx.name) { ctx.name = String(n).split(" ")[0]; saveState(); } }); } catch (e) {}
 window.FakeGrok = { respond: respond, ctx: ctx, version: VERSION };

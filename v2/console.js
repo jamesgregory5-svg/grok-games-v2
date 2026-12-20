@@ -86,7 +86,7 @@
     shelf.innerHTML = '<h3>Your games</h3><div class="cd-rowwrap"><button class="cd-arrow l" type="button" aria-label="Scroll left">&#8249;</button><div class="cd-row" id="cd-row"></div><button class="cd-arrow r" type="button" aria-label="Scroll right">&#8250;</button></div>';
     main.insertBefore(shelf, tiles);
     var row = shelf.querySelector("#cd-row");
-    // v2.4.76: Fake Grok first, then City Sim, then the rest in their existing order
+    // v2.4.77: Grok first, then City Sim, then the rest in their existing order
     els.sort(function (a, b) { return rank(a) - rank(b); });
     els.forEach(function (el) {
       var it = entry(el); items.push(it);
