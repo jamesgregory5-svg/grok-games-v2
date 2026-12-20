@@ -51,7 +51,7 @@
     return g;
   }
   async function fetchSport(sp) {
-    const r = await fetch("https://site.web.api.espn.com/apis/site/v2/sports/" + sp + "/scoreboard");
+    const r = await fetch("https://site.web.api.espn.com/apis/site/v2/sports/" + sp + "/scoreboard?_t=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error("ESPN " + r.status);
     const d = await r.json();
     return (d.events || []).map((e) => parseGame(e, sp)).filter(Boolean);
@@ -75,7 +75,7 @@
   async function summary(sp, eid) {
     const k = sp + "/" + eid;
     if (summaries[k] && Date.now() - summaries[k].t < 25000) return summaries[k].d;
-    const r = await fetch("https://site.web.api.espn.com/apis/site/v2/sports/" + sp + "/summary?event=" + encodeURIComponent(eid));
+    const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/" + sp + "/summary?event=" + encodeURIComponent(eid) + "&_t=" + Date.now(), { cache: "no-store" });
     if (!r.ok) throw new Error("ESPN " + r.status);
     const d = await r.json(); summaries[k] = { t: Date.now(), d }; return d;
   }
@@ -272,6 +272,30 @@
     render();
   }
 
+  // v2.4.42: build a game record from the ESPN event summary (works for games from any past date)
+  function gameFromSummary(d, sp, eid) {
+    const c = d && d.header && d.header.competitions && d.header.competitions[0];
+    if (!c) return null;
+    const st = c.status || {};
+    const team = (ha) => {
+      const t = (c.competitors || []).find((x) => x.homeAway === ha) || {};
+      const tm = t.team || {};
+      return { ab: tm.abbreviation || tm.shortDisplayName || "?", score: t.score != null ? String(t.score) : "", winner: !!t.winner };
+    };
+    const g = { id: String(eid), sport: sp, state: (st.type && st.type.completed) ? "post" : ((st.type && st.type.state) || "pre"), home: team("home"), away: team("away") };
+    g.draw = g.state === "post" && !g.home.winner && !g.away.winner;
+    return g;
+  }
+  const sumGames = {};
+  async function lookupSummary(sp, eid) {
+    const k = sp + "/" + eid;
+    if (sumGames[k] && sumGames[k].state === "post") return sumGames[k];
+    const d = await summary(sp, eid);
+    const g = gameFromSummary(d, sp, eid);
+    if (g) sumGames[k] = g;
+    return g;
+  }
+
   // Settle open bets whose games are final. Idempotent: the open→settled change happens inside a transaction.
   async function settle() {
     const open = Object.keys(bets).filter((k) => bets[k] && bets[k].status === "open");
@@ -287,10 +311,14 @@
       for (const k of bySport[sp]) {
         const b = bets[k];
         let g = idx[b.eid];
+        if (!g || g.state !== "post") {
+          // v2.4.42: not on today board (past days) -> ask ESPN for this event directly
+          try { const sg = await lookupSummary(sp, b.eid); if (sg) g = sg; } catch (e) {}
+        }
         if (!g) {
           try {
             const day = new Date(b.at).toISOString().slice(0, 10).replace(/-/g, "");
-            const r = await fetch("https://site.web.api.espn.com/apis/site/v2/sports/" + sp + "/scoreboard?dates=" + day);
+            const r = await fetch("https://site.web.api.espn.com/apis/site/v2/sports/" + sp + "/scoreboard?dates=" + day + "&_t=" + Date.now(), { cache: "no-store" });
             const dd = await r.json();
             (dd.events || []).forEach((e) => { const pg = parseGame(e, sp); if (pg) idx[pg.id] = pg; });
             g = idx[b.eid];
@@ -303,12 +331,12 @@
           try { d2 = await summary(sp, b.eid); } catch (e) { continue; }
           const bs = boxStat(d2, kindOf(sp), b.aid, b.stat);
           if (!bs.played) { status = "push"; payout = b.stake; propResult = "Didn't play — refunded"; }
-          else if (b.pick === "yes" || b.pick === "no") { const scored = bs.value >= 1; status = (b.pick === "yes") === scored ? "won" : "lost"; propResult = scored ? "Scored" : "No goal"; if (status === "won") payout = Math.round(b.stake * b.dec * 100) / 100; }
+          else if (b.pick === "yes" || b.pick === "no") { const scored = bs.value >= 1; status = (b.pick === "yes") === scored ? "won" : "lost"; propResult = scored ? "Scored" : "No goal"; if (status === "won") payout = Math.round(b.stake * b.dec); }
           else if (bs.value === b.line) { status = "push"; payout = b.stake; propResult = bs.value + " " + (b.statLabel || ""); }
-          else { status = (bs.value > b.line) === (b.pick === "over") ? "won" : "lost"; propResult = bs.value + " " + (b.statLabel || ""); if (status === "won") payout = Math.round(b.stake * b.dec * 100) / 100; }
+          else { status = (bs.value > b.line) === (b.pick === "over") ? "won" : "lost"; propResult = bs.value + " " + (b.statLabel || ""); if (status === "won") payout = Math.round(b.stake * b.dec); }
         }
         else if (g.draw) { status = "push"; payout = b.stake; }
-        else if ((b.pick === "home" && g.home.winner) || (b.pick === "away" && g.away.winner)) { status = "won"; payout = Math.round(b.stake * b.dec * 100) / 100; }
+        else if ((b.pick === "home" && g.home.winner) || (b.pick === "away" && g.away.winner)) { status = "won"; payout = Math.round(b.stake * b.dec); }
         else status = "lost";
         const result = (propResult ? propResult + " · " : "") + g.away.ab + " " + g.away.score + " - " + g.home.ab + " " + g.home.score;
         let won = false;
@@ -380,6 +408,10 @@
         + "<div>" + fmt(b.stake, b.cur) + " @ " + Number(b.dec).toFixed(2) + "x<small>" + esc(st) + "</small></div></div>";
     }).join("") + "</div>";
   }
+  let lastUpd = 0;
+  function updText() { if (!lastUpd) return ""; const s = Math.round((Date.now() - lastUpd) / 1000); return s < 10 ? "Updated just now" : s < 60 ? "Updated " + s + "s ago" : "Updated " + Math.round(s / 60) + "m ago"; }
+  setInterval(() => { const e = document.getElementById("sb-upd"); if (e && Casino.room === "sports") e.textContent = updText(); }, 5000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && window.Casino && Casino.room === "sports") refresh(); });
   function render() {
     if (Casino.room !== "sports") return;
     const cur = Casino.currency();
@@ -397,7 +429,8 @@
       + '<div class="screen sb-screen"><div class="sb-head"><a class="back" href="#lobby">Casino lobby</a><h1>LIVE SPORTS BETTING</h1>'
       + '<div class="sb-bal">Playing with <b>' + (cur === "xp" ? "XP" : "Fake money") + "</b> · " + fmt(Casino.get(), cur) + "</div></div>"
       + '<div class="sb-tabs">' + SPORTS.map((s) => '<button type="button" data-sp="' + s[0] + '" class="' + (sport === s[0] && view === "games" ? "on" : "") + '">' + s[1] + "</button>").join("")
-      + '<button type="button" data-view="mybets" class="sb-my' + (view === "mybets" ? " on" : "") + '">My Bets</button></div>'
+      + '<button type="button" data-view="mybets" class="sb-my' + (view === "mybets" ? " on" : "") + '">My Bets</button>'
+      + '<button type="button" id="sb-refresh" class="sb-my">Refresh</button><span class="sb-upd" id="sb-upd" style="align-self:center;font-size:12px;opacity:.8;margin-left:6px">' + updText() + "</span></div>"
       + (msg ? '<p class="sb-msg">' + esc(msg) + "</p>" : "")
       + '<p class="sb-note">Pick a team to win (moneyline). You can bet on upcoming and live games until they go final. Play money / XP only.</p>'
       + body + "</div>";
@@ -410,6 +443,7 @@
     loading = false;
     await loadBets();
     if (settleToo !== false) await settle();
+    lastUpd = Date.now();
     render();
   }
   function start() {
@@ -431,6 +465,7 @@
     if (t.classList.contains("sb-pp")) { propPick = { gid: t.dataset.pg, aid: t.dataset.pa, stat: t.dataset.pk, side: t.dataset.ps }; pick = null; msg = ""; render(); const s = document.getElementById("sb-stake"); if (s) s.focus(); return; }
     if (t.id === "sb-prop-cancel") { propPick = null; render(); return; }
     if (t.id === "sb-prop-place" && propPick) { const g = events.find((x) => x.id === propPick.gid); if (g) { t.disabled = true; placeProp(g); } return; }
+    if (t.id === "sb-refresh") { t.disabled = true; refresh(); return; }
     if (t.dataset.sp) { sport = t.dataset.sp; view = "games"; events = []; pick = null; propPick = null; msg = ""; render(); refresh(); return; }
     if (t.dataset.view === "mybets") { view = "mybets"; render(); settle().then(render); return; }
     if (t.classList.contains("sb-pick")) { propPick = null; pick = { id: t.dataset.g, side: t.dataset.s }; msg = ""; render(); const s = document.getElementById("sb-stake"); if (s) s.focus(); return; }
