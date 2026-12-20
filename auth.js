@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.41</b> Chess: clean SVG pieces, even board squares, bot difficulty levels, smooth piece moves, sounds and end of game banner. Cleaner Chess thumbnail, no hover tooltip on tiles, live Season XP in the top right badge</li>' +
       '<li><b style="color:#f4f6f8">2.4.40</b> New game: Multiplayer Chess with online matches, room codes, open tables, bot and local play, plus Season XP for wins</li>' +
       '<li><b style="color:#f4f6f8">2.4.39</b> Casino: the out of XP popup no longer offers a free rebuy, it says You are out of XP with Lobby and Back to Hub buttons</li>'
       '<li><b style="color:#f4f6f8">2.4.38</b> Removed the shared top bar from the Pong game page</li>'
@@ -1838,7 +1839,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.40";
+    var LOADED = "2.4.41";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {

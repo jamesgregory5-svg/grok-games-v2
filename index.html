@@ -325,7 +325,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.40";
+    const HUB_BUILD = "2.4.41";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -513,7 +513,7 @@
         var a = document.createElement("a");
         a.className = "tile";
         a.href = tileHref(g);
-        a.title = g.description;
+        a.setAttribute("data-desc", g.description || "");
         a.innerHTML = '<h3>' + g.title.replace("Grok ", "").replace(" GM Mode", " GM") + '</h3><div class="d"></div><div class="art" style="background-image:url(' + g.art + ')"></div><span class="go">Play</span>' + '<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>' + '<i class="hatch"></i>';
         tilesEl.appendChild(a);
       });
@@ -522,14 +522,14 @@
         var a = document.createElement("a");
         a.className = "mini";
         a.href = tileHref(g);
-        a.title = g.description;
+        a.setAttribute("data-desc", g.description || "");
         a.innerHTML = '<span class="ic" style="background:' + g.accent + '"></span><b>' + g.title + '</b>' + '<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>';
         moreEl.appendChild(a);
       });
       var cp = document.createElement("a");
       cp.className = "mini"; cp.id = "copilot-tile";
       cp.href = new URL("copilot/index.html", location.href).href;
-      cp.title = "Copilot";
+      cp.setAttribute("data-desc", "Copilot");
       cp.innerHTML = '<span class="ic" style="background:#0a0c0e;border:1px solid rgba(79,195,247,.6);display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9z" fill="#4FC3F7"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#81D4FA"/></svg></span><b>Copilot</b>' + '<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>';
       moreEl.appendChild(cp);
       var nav = document.getElementById("navlinks");

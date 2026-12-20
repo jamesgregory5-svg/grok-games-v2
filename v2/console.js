@@ -37,10 +37,10 @@
 
   function entry(el) {
     var id = el.id === "copilot-tile" ? "copilot" : "";
-    var name = (el.querySelector("h3, b") || {}).textContent || el.title || "Game";
+    var name = (el.querySelector("h3, b") || {}).textContent || el.getAttribute("data-desc") || el.title || "Game";
     var artEl = el.querySelector(".art, .ic");
     var bg = artEl ? (artEl.style.backgroundImage || artEl.style.background || "") : "";
-    return { el: el, id: id, name: name.trim(), desc: el.title || "", bg: bg, href: el.href, img: /url\(/.test(bg) };
+    return { el: el, id: id, name: name.trim(), desc: el.getAttribute("data-desc") || el.title || "", bg: bg, href: el.href, img: /url\(/.test(bg) };
   }
   function hero() {
     var h = document.createElement("section"); h.className = "cd-hero"; h.id = "cd-hero";
@@ -230,20 +230,29 @@
     var nav = document.getElementById("navlinks"); nav.querySelectorAll("button").forEach(function (x, i) { x.classList.toggle("on", i === 0); });
   }
   function xpBadge() {
-    var bar = document.getElementById("userbar");
+    // v2.4.41: badge + tier read live from Firestore pass/<uid> (same value as Season Pass / leaderboard) plus casino offset
+    var bar = document.getElementById("userbar"), live = null, adj = 0, subbed = false;
     var tick = function () {
       var card = bar && bar.querySelector(".mcard");
       if (!card) return;
+      var GA = window.GrokAuth;
+      if (!subbed && GA && GA.currentUid && GA.currentUid() && GA.firestore && GA.firestore()) {
+        subbed = true;
+        var uid = GA.currentUid();
+        try { GA.firestore().collection("pass").doc(uid).onSnapshot(function (s) { live = s.exists ? s.data() : null; tick(); }, function () {}); } catch (e) {}
+        try { if (window.firebase && firebase.database && firebase.apps.length) firebase.database().ref("casinoplay/" + uid + "/adj").on("value", function (s) { adj = Number(s.val()) || 0; tick(); }); } catch (e) {}
+      }
       var b = card.querySelector(".cd-xp");
       if (!b) { b = document.createElement("span"); b.className = "cd-xp"; var so = card.querySelector(".signout"); card.insertBefore(b, so); }
-      // v2.4.32: use the same unified balance as the auth.js XP pill (Season XP + casino offset)
-      var pb = document.querySelector("#gg-xp-pill b"), GA = window.GrokAuth, p = GA && GA.passInfo && GA.passInfo();
-      var txt = null;
-      if (pb && /\d/.test(pb.textContent || "")) txt = pb.textContent.trim();
-      else if (p) txt = (p.season === GA.etSeason() ? Math.max(0, Math.floor(Number(p.xp) || 0)) : 0).toLocaleString();
+      var p = live || (GA && GA.passInfo && GA.passInfo());
+      var txt = null, sx = 0;
+      if (p && GA) { sx = p.season === GA.etSeason() ? Math.max(0, Math.floor(Number(p.xp) || 0)) : 0; txt = Math.max(0, Math.floor(sx + adj)).toLocaleString(); }
+      else { var pb = document.querySelector("#gg-xp-pill b"); if (pb && /\d/.test(pb.textContent || "")) txt = pb.textContent.trim(); }
       if (txt === null) { if (!b.textContent) b.style.display = "none"; return; }
       b.textContent = txt + " XP";
       b.style.display = "";
+      var chip = document.getElementById("pass-chip");
+      if (chip && p && GA) chip.textContent = "Tier " + Math.min(20, Math.floor(Math.max(0, sx + adj) / 250)) + " \u00b7 " + (p.n || 0) + "-day streak";
     };
     tick(); setInterval(tick, 1500);
     if (window.GrokAuth && GrokAuth.onPass) GrokAuth.onPass(tick);

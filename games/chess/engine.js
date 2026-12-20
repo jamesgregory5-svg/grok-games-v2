@@ -206,8 +206,75 @@
     }
     return best.length ? best[Math.floor(Math.random() * best.length)] : null;
   }
+  // v2.4.41 difficulty levels
+  var abortSearch = false;
+  function mvv(ms) { return ms.slice().sort(function (a, b) { var sa = a.cap ? VAL[typeOf(a.cap)] * 10 - VAL[typeOf(a.piece)] + 1000 : 0, sb = b.cap ? VAL[typeOf(b.cap)] * 10 - VAL[typeOf(b.piece)] + 1000 : 0; return (sb + (b.promo ? 800 : 0)) - (sa + (a.promo ? 800 : 0)); }); }
+  function qs(s, a, be, qd) {
+    var stand = evaluate(s);
+    if (stand >= be) return be;
+    if (stand > a) a = stand;
+    if (qd <= 0) return a;
+    var ms = mvv(legal(s).filter(function (m) { return m.cap || m.promo; }));
+    for (var i = 0; i < ms.length; i++) {
+      var v = -qs(apply(s, ms[i]), -be, -a, qd - 1);
+      if (v >= be) return be;
+      if (v > a) a = v;
+    }
+    return a;
+  }
+  var deadline = 0;
+  function abq(s, d, a, be) {
+    if (deadline && Date.now() > deadline) { abortSearch = true; return 0; }
+    var ms = legal(s);
+    if (!ms.length) return inCheck(s) ? -100000 - d : 0;
+    if (d === 0) return qs(s, a, be, 4);
+    var best = -Infinity;
+    ms = mvv(ms);
+    for (var i = 0; i < ms.length; i++) {
+      var v = -abq(apply(s, ms[i]), d - 1, -be, -a);
+      if (abortSearch) return 0;
+      if (v > best) best = v;
+      if (best > a) a = best;
+      if (a >= be) break;
+    }
+    return best;
+  }
+  function searchRoot(s, depth, noise, master) {
+    var ms = (master ? mvv : order)(legal(s)), scored = [];
+    abortSearch = false;
+    for (var i = 0; i < ms.length; i++) {
+      var n = apply(s, ms[i]);
+      var v = master ? -abq(n, depth - 1, -Infinity, Infinity) : -ab(n, depth - 1, -Infinity, Infinity);
+      if (abortSearch) return null;
+      scored.push({ m: ms[i], v: v + Math.random() * noise });
+    }
+    return scored;
+  }
+  function chooseMove(s, level) {
+    var ms = legal(s);
+    if (!ms.length) return null;
+    level = level || "hard";
+    if (level === "easy") {
+      if (Math.random() < 0.45) return ms[Math.floor(Math.random() * ms.length)];
+      var sc = searchRoot(s, 1, 60, false); sc.sort(function (a, b) { return b.v - a.v; });
+      var k = Math.min(sc.length, 1 + Math.floor(Math.random() * 3));
+      return sc[Math.floor(Math.random() * k)].m;
+    }
+    if (level === "medium") { var s2 = searchRoot(s, 2, 25, false); s2.sort(function (a, b) { return b.v - a.v; }); return Math.random() < 0.15 && s2.length > 1 ? s2[1].m : s2[0].m; }
+    if (level === "master") {
+      deadline = Date.now() + 500;
+      var bestSc = null;
+      for (var d = 2; d <= 4; d++) { var r = searchRoot(s, d, 0, true); if (!r) break; bestSc = r; if (Date.now() > deadline) break; }
+      deadline = 0; abortSearch = false;
+      if (!bestSc) bestSc = searchRoot(s, 2, 0, false);
+      bestSc.sort(function (a, b) { return b.v - a.v; });
+      return bestSc[0].m;
+    }
+    var s3 = searchRoot(s, 3, 4, false); s3.sort(function (a, b) { return b.v - a.v; });
+    return s3[0].m;
+  }
   function perft(s, d) { if (d === 0) return 1; var ms = legal(s), n = 0; for (var i = 0; i < ms.length; i++) n += perft(apply(s, ms[i]), d - 1); return n; }
-  var api = { initial: initial, legal: legal, apply: apply, play: play, status: status, inCheck: inCheck, serialize: serialize, parse: parse, bestMove: bestMove, perft: perft, alg: alg, fromAlg: fromAlg, key: key, colorOf: colorOf, typeOf: typeOf };
+  var api = { initial: initial, legal: legal, apply: apply, play: play, status: status, inCheck: inCheck, serialize: serialize, parse: parse, bestMove: bestMove, chooseMove: chooseMove, perft: perft, alg: alg, fromAlg: fromAlg, key: key, colorOf: colorOf, typeOf: typeOf };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.ChessEngine = api;
 })(typeof window !== "undefined" ? window : globalThis);
