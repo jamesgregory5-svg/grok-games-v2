@@ -41,11 +41,11 @@
     else if (r > cur + row.clientWidth - 40) glideTo(row, r - row.clientWidth + 60);
   }
 
-  var THUMBS = { plague: "plague.jpg", impostor: "impostor.jpg", uno: "uno.jpg", deeeepio: "deeeepio.svg", holeio: "holeio.svg", slitherio: "slitherio.svg", chess: "chess.svg", hillio: "hillio.jpg", tankio: "tankio.svg", "grok-snake": "grok-snake.svg", g2048: "g2048.svg", "2048": "g2048.svg", "mlb-gm": "../img/mlb.jpg", "grok-blast": "grok-blast.svg", "grok-asylum": "grok-asylum.svg", feed: "feed.svg", copilot: "copilot.svg" };
+  var THUMBS = { plague: "plague.jpg", impostor: "impostor.jpg", uno: "uno.jpg", deeeepio: "deeeepio.svg", holeio: "holeio.svg", slitherio: "slitherio.svg", chess: "chess.svg", hillio: "hillio.jpg", tankio: "tankio.svg", "grok-snake": "grok-snake.svg", g2048: "g2048.svg", "2048": "g2048.svg", "mlb-gm": "../img/mlb.jpg", "grok-blast": "grok-blast.svg", "grok-asylum": "grok-asylum.svg", feed: "feed.svg", "fake-grok": "fake-grok.svg" };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
 
   function entry(el) {
-    var id = el.id === "copilot-tile" ? "copilot" : "";
+    var id = el.id === "fake-grok-tile" ? "fake-grok" : "";
     var name = (el.querySelector("h3, b") || {}).textContent || el.getAttribute("data-desc") || el.title || "Game";
     var artEl = el.querySelector(".art, .ic");
     var bg = artEl ? (artEl.style.backgroundImage || artEl.style.background || "") : "";
@@ -86,12 +86,12 @@
     shelf.innerHTML = '<h3>Your games</h3><div class="cd-rowwrap"><button class="cd-arrow l" type="button" aria-label="Scroll left">&#8249;</button><div class="cd-row" id="cd-row"></div><button class="cd-arrow r" type="button" aria-label="Scroll right">&#8250;</button></div>';
     main.insertBefore(shelf, tiles);
     var row = shelf.querySelector("#cd-row");
-    // City Sim first, then the rest in their existing order
-    els.sort(function (a, b) { return (isCity(b) ? 1 : 0) - (isCity(a) ? 1 : 0); });
+    // v2.4.76: Fake Grok first, then City Sim, then the rest in their existing order
+    els.sort(function (a, b) { return rank(a) - rank(b); });
     els.forEach(function (el) {
       var it = entry(el); items.push(it);
       if (el.classList.contains("tile")) el.setAttribute("data-name", it.name);
-      var gid0 = it.id === "copilot" ? "copilot" : ((el.getAttribute("href") || "").match(/games\/([a-z0-9-]+)\//) || [])[1];
+      var gid0 = it.id === "fake-grok" ? "fake-grok" : ((el.getAttribute("href") || "").match(/games\/([a-z0-9-]+)\//) || [])[1];
       if (THUMBS[gid0]) { var ae = el.querySelector(".art, .ic"); if (ae) { ae.style.backgroundImage = 'url("v2/thumbs/' + THUMBS[gid0] + '")'; it.bg = 'url("' + new URL(ae.style.backgroundImage.slice(5, -2).replace(/"/g, ""), location.href).href + '")'; it.img = true; } }
       if (!it.img) { var a = el.querySelector(".art"); if (a && !a.style.backgroundImage) a.style.background = a.style.background || ""; }
       row.appendChild(el);
@@ -124,6 +124,8 @@
     select(c >= 0 ? c : 0, false);
   }
   function isCity(el) { return /games\/city-sim\//.test(el.getAttribute("href") || ""); }
+  function isFakeGrok(el) { return el.id === "fake-grok-tile" || /games\/fake-grok\//.test(el.getAttribute("href") || ""); }
+  function rank(el) { return isFakeGrok(el) ? 0 : isCity(el) ? 1 : 2; }
 
 
   /* v2.4.29 XP Shop overlay */
@@ -172,7 +174,7 @@
     ov.querySelector(".x").onclick = closeOv;
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !ov.hidden) closeOv(); });
     var nav = document.getElementById("navlinks");
-    var tabs = [["Games", "games"], ["Season Pass", "games/pass/index.html"], ["Leaderboard", "games/leaderboard/index.html"], ["Online", "online"], ["Friends", "games/friends/index.html"], ["Messages", "games/messages/index.html"], ["Copilot", "copilot/index.html"], ["Shop", "shop"]];
+    var tabs = [["Games", "games"], ["Season Pass", "games/pass/index.html"], ["Leaderboard", "games/leaderboard/index.html"], ["Online", "online"], ["Friends", "games/friends/index.html"], ["Messages", "games/messages/index.html"], ["Shop", "shop"]];
     var GA = window.GrokAuth, uid = GA && GA.currentUid && GA.currentUid();
     var email = ""; try { email = (firebase.auth().currentUser || {}).email || ""; } catch (e) {}
     nav.innerHTML = tabs.map(function (t, i) { return '<button type="button" data-tab="' + esc(t[1]) + '"' + (i === 0 ? ' class="on"' : "") + '>' + t[0] + "</button>"; }).join("");
