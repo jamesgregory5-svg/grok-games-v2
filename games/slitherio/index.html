@@ -206,12 +206,11 @@ Snake.prototype.segCount = function () { return Math.max(6, Math.floor(this.len)
 // rebuild segment positions from path (called once per update)
 Snake.prototype.buildSegs = function () {
   var n = this.segCount(), s = this.segs; s.length = n * 2;
-  var idx = this.head, cx = this.px[idx], cy = this.py[idx];
-  var need = 0, seg = 0, step = SEG_STEP;
-  s[0] = this.x; s[1] = this.y; seg = 1;
-  var dist = 0;
-  need = step;
-  for (var k = 1; k < this.count && seg < n; k++) {
+  var cx = this.x, cy = this.y;
+  var seg = 1, step = SEG_STEP;
+  s[0] = this.x; s[1] = this.y;
+  var dist = 0, need = step;
+  for (var k = 0; k < this.count && seg < n; k++) {
     var j = (this.head - k + PATH_MAX) % PATH_MAX, nx = this.px[j], ny = this.py[j];
     var d = Math.hypot(nx - cx, ny - cy);
     while (d > 0 && dist + d >= need && seg < n) {
