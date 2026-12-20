@@ -599,6 +599,215 @@ function botVote(id) {
   }
   castVote(id, target || "skip");
 }
+
+let lastBotReplyAt = 0;
+function playerLastClue(id) {
+  const cs = (S.clues || []).filter(c => c.by === id && !c.skip && c.text);
+  return cs.length ? cs[cs.length - 1].text : "";
+}
+function scheduleBotReplies(senderId, rawText) {
+  const tNow = now();
+  if (tNow - lastBotReplyAt < 1100) return;
+  const sender = P(senderId);
+  const sName = sender.name || "you";
+  const low = String(rawText || "").toLowerCase();
+  const living = S.status === "playing" ? alive() : plist().map(p => p.id);
+  const bots = living.filter(id => P(id).bot && id !== senderId);
+  if (!bots.length) return;
+  lastBotReplyAt = tNow;
+
+  // Find mentioned player(s)
+  const mentioned = living.filter(id => {
+    const nm = (P(id).name || "").toLowerCase();
+    return nm && low.includes(nm);
+  });
+  const mentionedBot = mentioned.find(id => P(id).bot);
+  const mentionedTarget = mentioned.find(id => id !== senderId) || null;
+
+  // Find mentioned clue from clue board
+  const mentionedClue = (S.clues || []).find(c => !c.skip && c.text && c.text.length >= 3 && low.includes(c.text.toLowerCase()));
+
+  // Compute top suspect for crewmate bots
+  const sc = S.status === "playing" ? suspicion(bots[0]) : {};
+  function topSusFor(botId) {
+    const others = living.filter(id => id !== botId);
+    if (!others.length) return null;
+    if (isImp(botId)) {
+      const crew = others.filter(id => !isImp(id));
+      return pick(crew.length ? crew : others);
+    }
+    return others.slice().sort((a, b) => (sc[b] || 0) - (sc[a] || 0))[0];
+  }
+
+  const isAccuse = /\b(sus|imp|impostor|imposter|vote|fake|faker|lying|liar|cap|guilty|kick|out|def|definitely|100%|its|it's|has to be)\b/.test(low);
+  const isSkip = /\b(skip|nobody|no one|no vote|pass|wait)\b/.test(low);
+  const isDefend = /\b(not me|im crew|i'm crew|trust me|i swear|innocent|why me|i know the word|wasn't me|wasnt me)\b/.test(low);
+  const isAsk = /\?|\b(who|why|what did|explain|thoughts|think|opinion|suspect)\b/.test(low);
+  const isGreet = /\b(hi|hey|yo|sup|hello|waddup)\b/.test(low);
+  const isGG = /\b(gg|good game|rematch|again|run it back|nice|wp)\b/.test(low);
+  const isReact = /\b(lol|lmao|bruh|bro|wtf|cap|nah|fr|facts|true|bet|crazy|wild)\b/.test(low);
+
+  const replies = [];
+  function queueReply(botId, delayMs, msg, maybeVoteTarget) {
+    const key = "chat_" + botId + "_" + Math.random().toString(36).slice(2, 6);
+    botPlan[key] = {
+      at: tNow + delayMs,
+      fn: () => {
+        if (!S || !S.players[botId]) return;
+        addChat(P(botId).name, msg);
+        if (maybeVoteTarget && S.phase === "vote" && alive().includes(botId) && !(S.votes && S.votes[botId])) {
+          castVote(botId, maybeVoteTarget);
+        } else {
+          publish();
+        }
+      }
+    };
+  }
+
+  if (S.phase === "lobby") {
+    const b = pick(bots);
+    const msg = isGreet ? pick(["yo " + sName + "! ready when you are", "hey " + sName + ", let's run it"])
+      : /\b(start|ready|go|play)\b/.test(low) ? pick(["I'm ready, hit Start!", "let's gooo"])
+      : pick(["ready to catch the impostor " + sName, "bet, start it up whenever"]);
+    queueReply(b, 800 + Math.random() * 600, msg);
+    return;
+  }
+
+  if (S.phase === "over") {
+    const b = pick(bots);
+    const msg = isGG ? pick(["gg " + sName + "! run it back", "good round " + sName + ", that was close"])
+      : pick(["that round was wild lol", "play again? I want a rematch " + sName]);
+    queueReply(b, 800 + Math.random() * 600, msg);
+    return;
+  }
+
+  // Playing phases (reveal / clue / vote / elim / guess)
+  if (isAccuse && mentionedTarget) {
+    const tName = P(mentionedTarget).name;
+    const tClue = playerLastClue(mentionedTarget);
+    if (mentionedBot) {
+      const alt = topSusFor(mentionedBot);
+      const altName = alt ? P(alt).name : "someone else";
+      const altClue = alt ? playerLastClue(alt) : "";
+      const def = tClue
+        ? pick([
+            "bro how is '" + tClue + "' sus?? it literally fits",
+            "nah " + sName + ", '" + tClue + "' makes total sense—look at " + altName + (altClue ? " saying '" + altClue + "'" : ""),
+            "you're reaching " + sName + ", I'm crew! " + altName + " is way more sus"
+          ])
+        : pick(["nah not me " + sName + "!", "why me?? check " + altName + " instead", "you're guessing wrong " + sName + ", I'm crew"]);
+      queueReply(mentionedBot, 900 + Math.random() * 600, def);
+    }
+    const otherBots = bots.filter(id => id !== mentionedBot);
+    if (otherBots.length) {
+      const b2 = pick(otherBots);
+      const agree = isImp(b2) ? (mentionedTarget !== b2 && !isImp(mentionedTarget)) : ((sc[mentionedTarget] || 0) >= 0 || Math.random() < 0.55);
+      const msg2 = agree
+        ? pick([
+            "lowkey agree with " + sName + (tClue ? ", '" + tClue + "' was kinda off" : ""),
+            "bet, voting " + tName + " with you " + sName,
+            "yeah " + tName + " feels like the impostor"
+          ])
+        : pick([
+            "idk " + sName + ", " + tName + (tClue ? "'s clue '" + tClue + "'" : "") + " seemed fine to me",
+            "hold on, I'm not sure it's " + tName + " yet"
+          ]);
+      queueReply(b2, 1900 + Math.random() * 900, msg2, (agree && S.phase === "vote") ? mentionedTarget : null);
+    }
+    return;
+  }
+
+  if (mentionedClue && P(mentionedClue.by).bot && bots.includes(mentionedClue.by)) {
+    const b = mentionedClue.by;
+    const msg = pick([
+      "hey '" + mentionedClue.text + "' was a solid clue! didn't want to make it too obvious",
+      "wait what's wrong with '" + mentionedClue.text + "' " + sName + "?",
+      "I said '" + mentionedClue.text + "' so the impostor wouldn't guess the word"
+    ]);
+    queueReply(b, 900 + Math.random() * 600, msg);
+    return;
+  }
+
+  if (isSkip) {
+    const b = pick(bots);
+    const sus = topSusFor(b);
+    const agreeSkip = S.phase === "vote" && Math.random() < 0.5;
+    const msg = agreeSkip
+      ? pick(["yeah let's skip and get another round of clues", "alright I'm down to skip " + sName])
+      : pick(["nah don't skip yet, " + (sus ? P(sus).name : "someone") + " is looking real sus", "I think we have enough info to vote " + (sus ? P(sus).name : "someone")]);
+    queueReply(b, 900 + Math.random() * 600, msg, agreeSkip ? "skip" : null);
+    return;
+  }
+
+  if (isDefend) {
+    const b = pick(bots);
+    const myC = playerLastClue(senderId);
+    const sus = topSusFor(b);
+    const msg = myC
+      ? pick([
+          "ok " + sName + " then what did you mean by '" + myC + "'? 🤨",
+          "everyone says that when they're impostor lol",
+          "fair, '" + myC + "' actually fit—I'll look at " + (sus ? P(sus).name : "someone else") + " instead"
+        ])
+      : pick(["that's exactly what an impostor would say " + sName + " 😭", "alright I'll trust you for now " + sName]);
+    queueReply(b, 900 + Math.random() * 600, msg);
+    return;
+  }
+
+  if (isAsk) {
+    if (mentionedBot) {
+      const mc = playerLastClue(mentionedBot);
+      const msg = mc
+        ? pick(["I picked '" + mc + "' because it's related without giving the word away", "my clue '" + mc + "' literally matches the word, trust"])
+        : pick(["haven't even given my clue yet " + sName + " lol", "I'm thinking carefully so I don't tip off the impostor"]);
+      queueReply(mentionedBot, 900 + Math.random() * 600, msg);
+      return;
+    }
+    const b = pick(bots);
+    const sus = topSusFor(b);
+    const susClue = sus ? playerLastClue(sus) : "";
+    const msg = sus
+      ? pick([
+          "I'm eyeing " + P(sus).name + (susClue ? " — '" + susClue + "' felt super vague" : ""),
+          "honestly " + P(sus).name + " seems the most sus to me right now",
+          "my vote's leaning " + P(sus).name + (susClue ? " because of '" + susClue + "'" : "")
+        ])
+      : pick(["still reading the clues, hard to tell yet", "wait for one more clue before we decide"]);
+    queueReply(b, 900 + Math.random() * 600, msg);
+    return;
+  }
+
+  if (mentionedBot) {
+    const mc = playerLastClue(mentionedBot);
+    const msg = pick([
+      "yeah " + sName + "? what's up",
+      "yo " + sName + (mc ? ", my clue '" + mc + "' was clean" : ", I'm locked in"),
+      "you talking to me " + sName + "? I'm 100% crew"
+    ]);
+    queueReply(mentionedBot, 850 + Math.random() * 600, msg);
+    return;
+  }
+
+  if (isGreet) {
+    queueReply(pick(bots), 800 + Math.random() * 500, pick(["yo " + sName + "!", "hey " + sName + ", who do you think it is?"]));
+    return;
+  }
+
+  // Smart fallback referencing current clues/suspects
+  const b = pick(bots);
+  const sus = topSusFor(b);
+  const susClue = sus ? playerLastClue(sus) : "";
+  const msg = S.phase === "clue"
+    ? pick(["shh let them cook " + sName, "watching these clues closely 👀", "facts " + sName])
+    : isReact
+      ? pick(["fr " + sName + " 😂", "no cap, what do you think of " + (sus ? P(sus).name : "everyone") + "?", "haha wait who are you voting " + sName + "?"])
+      : pick([
+          "good point " + sName + (sus && susClue ? ", what did you think of " + P(sus).name + "'s clue '" + susClue + "'?" : ", who's your suspect?"),
+          "interesting take " + sName + "—I'm still watching " + (sus ? P(sus).name : "everyone")
+        ]);
+  queueReply(b, 950 + Math.random() * 700, msg);
+}
+
 function botChat(id) {
   if (S.phase !== "vote" || !alive().includes(id)) return;
   const p = P(id);
@@ -700,7 +909,9 @@ function applyAction(uid, a) {
       const text = String(a.text || "").trim().slice(0, 140); if (!text) break;
       // during clue phase, block revealing the word in chat
       if (S.status === "playing" && S.phase !== "over" && !isImp(uid) && mentionsWord(text, S.word)) { notifyPlayer(uid, "Don't say the secret word!"); break; }
-      addChat(p.name, text); publish(); break;
+      addChat(p.name, text); publish();
+      if (!p.bot) scheduleBotReplies(uid, text);
+      break;
     }
   }
 }

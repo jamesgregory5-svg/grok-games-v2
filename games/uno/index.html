@@ -809,10 +809,25 @@ function sendChat(text) {
   text = String(text || "").trim().slice(0, 80); if (!text) return;
   if (mode === "online" && room) { room.child("chat").push({ uid: me, name: meName, text: text, at: firebase.database.ServerValue.TIMESTAMP }).catch(function () {}); return; }
   addChat(meName, text); SFX.chat(); showSelfBubble(text);
-  if (G && Math.random() < 0.6) {
-    var bots = G.players.map(function (p, i) { return i; }).filter(function (i) { return G.players[i].bot; }), bi = bots[Math.floor(Math.random() * bots.length)];
-    var rep = ["Nice!", "Nooo!", "GG", "lol", "+4 💀", "UNO!"];
-    setTimeout(function () { if (!G) return; var r = rep[Math.floor(Math.random() * rep.length)]; addChat(G.players[bi].name, r); bubble(bi, r); }, 900 + Math.random() * 900);
+  if (G) {
+    var bots = G.players.map(function (p, i) { return i; }).filter(function (i) { return G.players[i].bot; });
+    if (bots.length) {
+      var low = text.toLowerCase();
+      var bi = bots.find(function (i) { return low.indexOf(G.players[i].name.toLowerCase()) >= 0; });
+      if (bi == null) bi = bots[Math.floor(Math.random() * bots.length)];
+      var bCards = G.players[bi].hand.length;
+      var myI = myIndex(), myCards = myI >= 0 ? G.players[myI].hand.length : 0;
+      var rep;
+      if (/\+4|\+2|draw|stack/.test(low)) rep = ["sorry not sorry 💀", "had to hit you with it lol", "stack it back if you dare!"];
+      else if (/uno/.test(low)) rep = [myCards <= 2 ? "uh oh don't let " + meName + " win!" : "watching your card count 👀", "I'm ready to hit CATCH if you forget!"];
+      else if (/nooo|why|bruh|bro|stop|mean|rigged|cheat|luck/.test(low)) rep = ["haha all skill no luck 😤", "don't hate the player " + meName, "you'd do the same to me lol"];
+      else if (/gg|nice|good|rematch|again/.test(low)) rep = ["gg " + meName + "!", "good play!", "I'm down for another round"];
+      else if (/skip|reverse/.test(low)) rep = ["Uno reverse card energy ⇄", "skipped! 😂"];
+      else if (/hi|hey|yo|sup/.test(low)) rep = ["yo " + meName + "!", "hey! ready to lose? 😏"];
+      else if (/\?/.test(low)) rep = [bCards <= 2 ? "I'm about to win, that's what!" : "just trying to stay alive with " + bCards + " cards", "focus on the cards " + meName + " lol"];
+      else rep = ["haha facts " + meName, "we'll see who wins 👀", bCards <= 3 ? "watch out, I only have " + bCards + " left!" : "bold talk with " + myCards + " cards left lol"];
+      setTimeout(function () { if (!G || !G.players[bi]) return; var r = rep[Math.floor(Math.random() * rep.length)]; addChat(G.players[bi].name, r); bubble(bi, r); }, 800 + Math.random() * 700);
+    }
   }
 }
 $("reacts").onclick = function (e) { var b = e.target.closest("button"); if (b) sendChat(b.getAttribute("data-t")); };
