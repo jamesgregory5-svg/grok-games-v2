@@ -1245,6 +1245,23 @@
           }
         }
       }
+    },
+    "deeeepio": {
+      "arena": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      },
+      "hits": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$hid": {
+            ".write": "auth != null",
+            ".validate": "!newData.exists() || (newData.hasChildren(['f']) && newData.child('f').val() === auth.uid)"
+          }
+        }
+      }
     }
   }
 }
