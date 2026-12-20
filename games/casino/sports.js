@@ -305,7 +305,7 @@
     const d = await dbReady();
     for (const sp of Object.keys(bySport)) {
       let list;
-      try { list = sp === sport && events.length ? events : await fetchSport(sp); } catch (e) { continue; }
+      try { list = sp === sport && events.length ? events : await fetchSport(sp); } catch (e) { list = []; } // v2.4.43: still settle via summary if the scoreboard fails
       const idx = {}; list.forEach((g) => { idx[g.id] = g; });
       // games not on the current scoreboard: look them up by date
       for (const k of bySport[sp]) {
@@ -346,13 +346,13 @@
         } else if (d) {
           const base = d.db.ref("casinoplay/" + d.uid);
           if (b.cur === "xp") {
-            const res = await base.transaction((v) => {
-              if (!v || !v.bets || !v.bets[k] || v.bets[k].status !== "open") return; // already settled
-              Object.assign(v.bets[k], { status, payout, result, settledAt: Date.now() });
-              if (payout > 0) v.adj = (Number(v.adj) || 0) + payout;
-              return v;
+            // v2.4.43: settle the bet itself (claim once), then credit the payout
+            const res = await base.child("bets/" + k).transaction((v) => {
+              if (!v || v.status !== "open") return;
+              return Object.assign(v, { status, payout, result, settledAt: Date.now() });
             });
-            won = !!res.committed;
+            won = !!res.committed && res.snapshot && res.snapshot.val() && res.snapshot.val().status === status;
+            if (won && payout > 0) await base.child("adj").transaction((v) => (Number(v) || 0) + payout);
             try { if (won && window.CasinoWallet && CasinoWallet.syncSeason) await CasinoWallet.syncSeason(); } catch (e) {}
           } else {
             const res = await base.child("bets/" + k).transaction((v) => {
@@ -374,7 +374,12 @@
       const ref = d.db.ref("casinoplay/" + d.uid + "/bets");
       if (!loadBets.listening) {
         loadBets.listening = true;
-        ref.on("value", (s) => { bets = s.val() || {}; if (Casino.room === "sports") render(); });
+        // v2.4.43: wait for the first snapshot so settle sees the open bets, then settle whenever bets change
+        await new Promise((done) => { let first = true; ref.on("value", (s) => {
+          bets = s.val() || {};
+          if (first) { first = false; done(); return; }
+          if (Casino.room === "sports") { render(); clearTimeout(loadBets.t); loadBets.t = setTimeout(() => { if (Casino.room === "sports") settle().then(render); }, 400); }
+        }, () => done()); });
       } else bets = (await ref.get()).val() || {};
     } else bets = JSON.parse(localStorage.getItem("gg-sports-bets") || "{}");
   }
@@ -465,9 +470,9 @@
     if (t.classList.contains("sb-pp")) { propPick = { gid: t.dataset.pg, aid: t.dataset.pa, stat: t.dataset.pk, side: t.dataset.ps }; pick = null; msg = ""; render(); const s = document.getElementById("sb-stake"); if (s) s.focus(); return; }
     if (t.id === "sb-prop-cancel") { propPick = null; render(); return; }
     if (t.id === "sb-prop-place" && propPick) { const g = events.find((x) => x.id === propPick.gid); if (g) { t.disabled = true; placeProp(g); } return; }
-    if (t.id === "sb-refresh") { t.disabled = true; refresh(); return; }
+    if (t.id === "sb-refresh") { t.disabled = true; loadBets().then(() => refresh()); return; }
     if (t.dataset.sp) { sport = t.dataset.sp; view = "games"; events = []; pick = null; propPick = null; msg = ""; render(); refresh(); return; }
-    if (t.dataset.view === "mybets") { view = "mybets"; render(); settle().then(render); return; }
+    if (t.dataset.view === "mybets") { view = "mybets"; render(); loadBets().then(settle).then(render); return; }
     if (t.classList.contains("sb-pick")) { propPick = null; pick = { id: t.dataset.g, side: t.dataset.s }; msg = ""; render(); const s = document.getElementById("sb-stake"); if (s) s.focus(); return; }
     if (t.id === "sb-cancel") { pick = null; render(); return; }
     if (t.id === "sb-place" && pick) { const g = events.find((x) => x.id === pick.id); if (g) { t.disabled = true; placeBet(g, pick.side); } }

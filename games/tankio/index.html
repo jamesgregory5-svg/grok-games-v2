@@ -182,14 +182,15 @@
 (function () {
 "use strict";
 /* ---------- constants ---------- */
-var MAP = 5000, NSHAPE = 260, SEND_MS = 80, STALE = 10000, INTERP = 110, MAXLVL = 45;
+var MAP = 5000, NSHAPE = 260, SEND_MS = 80, STALE = 10000, INTERP = 110, MAXLVL = 100; // v2.4.43: level cap 45 -> 100
 var COL = { me: "#00B2E1", meO: "#0085A8", foe: "#F14E54", foeO: "#B4393E", barrel: "#999999", barrelO: "#727272",
   sq: "#FFE869", sqO: "#BFAE4E", tri: "#FC7677", triO: "#BD5858", pent: "#768DFC", pentO: "#5869BD", bg: "#15181c", grid: "#1f2328", out: "#0c0e10" };
 var STATN = ["Health Regen", "Max Health", "Body Damage", "Bullet Speed", "Bullet Penetration", "Bullet Damage", "Reload", "Movement Speed"];
 var STATC = ["#E8B18A", "#E666EA", "#9566EA", "#6690EA", "#E7D063", "#EA6666", "#92EA66", "#66EAE6"];
 function lvlScore(l) { return l <= 1 ? 0 : Math.round(Math.pow(l - 1, 2.6) * 1.25); }
 function levelFor(s) { var l = 1; while (l < MAXLVL && s >= lvlScore(l + 1)) l++; return l; }
-function pointsFor(l) { var p = Math.min(l, 28) - 1; for (var k = 30; k <= l; k += 3) p++; return p; }
+function pointsFor(l) { var p = Math.min(l, 28) - 1; for (var k = 30; k <= l; k += 3) p++; for (var q = 46; q <= l; q++) p++; return p; } // v2.4.43: +1 point every level past 45
+function statCap(l) { return l > 45 ? 10 : 7; }
 /* classes: barrels {l: length (×r), w: width (×r), y: side offset (×r), a: angle, d: fire delay (0..1 of reload), m: dmg mult, s: speed mult, z: bullet size mult, sp: spread, t: trapezoid width end, dr: drone spawner} */
 var CLASSES = {
   tank: { name: "Tank", tier: 1, b: [{ l: 1.9, w: .84, y: 0, a: 0, d: 0 }] },
@@ -200,10 +201,20 @@ var CLASSES = {
   triple: { name: "Triple Shot", tier: 3, rl: 1, b: [{ l: 1.9, w: .8, y: 0, a: -.5, d: 0, m: .7 }, { l: 1.9, w: .8, y: 0, a: .5, d: 0, m: .7 }, { l: 2, w: .8, y: 0, a: 0, d: 0, m: .7 }] },
   assassin: { name: "Assassin", tier: 3, rl: 2, view: 1.35, b: [{ l: 2.7, w: .84, y: 0, a: 0, d: 0, s: 1.75, m: 1.35 }] },
   destroyer: { name: "Destroyer", tier: 3, rl: 3.6, recoil: 6, b: [{ l: 1.9, w: 1.45, y: 0, a: 0, d: 0, s: .72, m: 3.4, z: 1.9 }] },
+  hyperocto: { name: "Hyper-Octo", tier: 4, desc: "Eight barrels, a storm of bullets", rl: .8, b: [0, 1, 2, 3, 4, 5, 6, 7].map(function (i) { return { l: 1.7, w: .76, y: 0, a: i * Math.PI / 4, d: (i % 2) * .5, m: .6 }; }) },
+  nova: { name: "Nova", tier: 4, desc: "Spins and sprays in every direction", rl: .45, spin: .9, b: [0, 1, 2, 3, 4, 5].map(function (i) { return { l: 1.6, w: .7, y: 0, a: i * Math.PI / 3, d: (i % 3) / 3, m: .55, sp: .15 }; }) },
+  titan: { name: "Titan Destroyer", tier: 4, desc: "Giant shells with huge damage", rl: 4, recoil: 8, b: [{ l: 2, w: 1.8, y: 0, a: 0, d: 0, s: .7, m: 4.6, z: 2.4 }] },
+  railcannon: { name: "Rail-Cannon", tier: 4, desc: "Very fast, very long range shots", rl: 2.6, view: 1.5, b: [{ l: 3.1, w: .8, y: 0, a: 0, d: 0, s: 2.3, m: 2.6, z: 1.1 }] },
+  vortex: { name: "Vortex Twin", tier: 4, desc: "Twin barrels plus rear thrusters", rl: .9, b: [{ l: 1.9, w: .76, y: -.48, a: 0, d: 0, m: .75 }, { l: 1.9, w: .76, y: .48, a: 0, d: .5, m: .75 }, { l: 1.4, w: .7, t: 1.3, y: 0, a: Math.PI, d: .25, m: .5 }] },
+  bulletstorm: { name: "Bullet Storm", tier: 4, desc: "Rapid triple streams", rl: .42, b: [{ l: 1.9, w: .76, y: 0, a: -.5, d: 0, m: .6, sp: .1 }, { l: 1.9, w: .76, y: 0, a: .5, d: .66, m: .6, sp: .1 }, { l: 2, w: .76, y: 0, a: 0, d: .33, m: .7 }] },
+  mothership: { name: "Mothership", tier: 4, desc: "Commands a big swarm of drones", rl: .7, view: 1.15, drones: 14, b: [{ l: 1.35, w: .75, t: 1.5, y: 0, a: Math.PI / 2, d: 0, dr: 1 }, { l: 1.35, w: .75, t: 1.5, y: 0, a: -Math.PI / 2, d: .5, dr: 1 }, { l: 1.35, w: .75, t: 1.5, y: 0, a: Math.PI, d: .25, dr: 1 }] },
+  dreadnought: { name: "Dreadnought", tier: 4, desc: "Heavy drone ship with side guns", rl: .9, drones: 8, b: [{ l: 1.35, w: .8, t: 1.5, y: 0, a: Math.PI, d: 0, dr: 1 }, { l: 1.35, w: .8, t: 1.5, y: 0, a: Math.PI, d: .5, dr: 1 }, { l: 1.8, w: .7, y: 0, a: -.35, d: .25, m: .7 }, { l: 1.8, w: .7, y: 0, a: .35, d: .75, m: .7 }] },
+  phantom: { name: "Phantom Sniper", tier: 4, desc: "Extreme range and bullet speed", rl: 2.2, view: 1.55, b: [{ l: 3, w: .84, y: 0, a: 0, d: 0, s: 2.1, m: 1.7 }] },
   overseer: { name: "Overseer", tier: 3, rl: 1, view: 1.12, drones: 8, b: [{ l: 1.35, w: .75, t: 1.5, y: 0, a: Math.PI / 2, d: 0, dr: 1 }, { l: 1.35, w: .75, t: 1.5, y: 0, a: -Math.PI / 2, d: .5, dr: 1 }] }
 };
-var CLIST = ["tank", "twin", "sniper", "machine", "flank", "triple", "assassin", "destroyer", "overseer"];
+var CLIST = ["tank", "twin", "sniper", "machine", "flank", "triple", "assassin", "destroyer", "overseer", "hyperocto", "nova", "titan", "railcannon", "vortex", "bulletstorm", "mothership", "dreadnought", "phantom"];
 var T2 = ["twin", "sniper", "machine", "flank"], T3 = ["triple", "assassin", "destroyer", "overseer"];
+var T5 = { triple: ["bulletstorm", "hyperocto"], assassin: ["phantom", "railcannon"], destroyer: ["titan", "railcannon"], overseer: ["mothership", "dreadnought"], twin: ["vortex", "bulletstorm"], sniper: ["phantom", "railcannon"], machine: ["bulletstorm", "nova"], flank: ["hyperocto", "nova"], tank: ["hyperocto", "nova"] };
 /* ---------- utils ---------- */
 function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -331,16 +342,17 @@ Tank.prototype.reset = function () {
   this.firing = false; this.killer = ""; this.fade = 0; this.dmgIn = {}; this.mz = []; this.glow = 0; this.skin = this.skin || 0;
 };
 Tank.prototype.rad = function () { return 24 * Math.pow(1.012, this.lvl - 1); };
-Tank.prototype.maxHp = function () { return 50 + 2 * (this.lvl - 1) + 20 * this.st[1]; };
+Tank.prototype.maxHp = function () { return (50 + 2 * (this.lvl - 1) + 20 * this.st[1]) * (this.bot ? .72 : 1); }; // v2.4.43: bots ~28% less HP
 Tank.prototype.pts = function () { var u = 0; for (var k = 0; k < 8; k++) u += this.st[k]; return pointsFor(this.lvl) - u; };
 Tank.prototype.view = function () { return (CLASSES[this.cls].view || 1) * (1 + (this.lvl - 1) * .006); };
 Tank.prototype.addScore = function (n) {
   if (this.dead) return;
   this.score += n; var nl = levelFor(this.score);
+  if (this.bot && nl > 45) nl = 45; // v2.4.43: bots stop at level 45
   if (nl !== this.lvl) { var f = this.hp / this.maxHp(); this.lvl = nl; this.hp = f * this.maxHp(); if (!this.bot) onLevel(); }
 };
-Tank.prototype.upgrade = function (k) { if (this.pts() > 0 && this.st[k] < 7) { var f = this.hp / this.maxHp(); this.st[k]++; if (k === 1) this.hp = f * this.maxHp(); return true; } return false; };
-Tank.prototype.canClass = function () { var t = CLASSES[this.cls].tier; return t === 1 && this.lvl >= 15 ? T2 : t === 2 && this.lvl >= 30 ? T3 : null; };
+Tank.prototype.upgrade = function (k) { if (this.pts() > 0 && this.st[k] < statCap(this.lvl)) { var f = this.hp / this.maxHp(); this.st[k]++; if (k === 1) this.hp = f * this.maxHp(); return true; } return false; };
+Tank.prototype.canClass = function () { var t = CLASSES[this.cls].tier; return t === 1 && this.lvl >= 15 ? T2 : t === 2 && this.lvl >= 30 ? T3 : (t === 3 || (t === 2 && this.lvl >= 60)) && this.lvl >= 60 ? (T5[this.cls] || null) : null; };
 Tank.prototype.bSpd = function () { return 540 + 70 * this.st[3]; };
 Tank.prototype.bDmg = function () { return 7 + 3 * this.st[5]; };
 Tank.prototype.bPen = function () { return 1 + .6 * this.st[4]; };
@@ -349,7 +361,7 @@ Tank.prototype.speed = function () { return 300 * (1 + .075 * this.st[7]) * Math
 Tank.prototype.bodyDps = function () { return 45 + 16 * this.st[2]; };
 Tank.prototype.hurt = function (d, by) {
   if (this.dead || this.shield > 0 || !(d > 0)) return;
-  this.hp -= d; this.flash = .12; this.lastHurt = performance.now(); fxHit(this, d);
+  this.hp -= d; this.flash = .18; this.lastHurt = performance.now(); fxHit(this, d);
   if (this.hp <= 0) { this.hp = 0; this.dead = true; this.deadAt = performance.now(); this.killer = by || ""; this.fade = 1; explosion(this.x, this.y, this.bot ? COL.foe : SK[this.skin || 0].c, this.rad()); this.drones.length = 0; onTankDeath(this, by); }
 };
 Tank.prototype.step = function (dt, input) {
@@ -366,7 +378,7 @@ Tank.prototype.step = function (dt, input) {
   this.x = clamp(this.x + this.vx * dt, r, MAP - r); this.y = clamp(this.y + this.vy * dt, r, MAP - r);
   this.a = input.a;
   var mh = this.maxHp(), idle = performance.now() - this.lastHurt;
-  this.hp = Math.min(mh, this.hp + mh * (.008 + .011 * this.st[0]) * dt * (idle > 20000 ? 4 : 1));
+  if (!(this.bot && idle < 4500)) this.hp = Math.min(mh, this.hp + mh * (.008 + .011 * this.st[0]) * dt * (idle > 20000 ? 4 : 1)); // v2.4.43: bots stop regen for 4.5s after damage
   /* firing */
   this.cool -= dt;
   var rl = this.reload() * (this.bot ? 1.35 : 1);
@@ -482,15 +494,15 @@ var toastT = 0;
 function toast(t) { var el = $("toast"); el.textContent = t; el.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(function () { el.style.opacity = 0; }, 1600); }
 var ICON = ["\u271A", "\u2665", "\u2716", "\u27A4", "\u21F6", "\u2739", "\u27F2", "\u26A1"];
 var BUILD_T = [3, 6, 2, 5, 4, 7, 7, 5], BUILD_W = [1, 1.1, .6, .9, .9, 1.2, 1.3, 1];
-function recommended(t) { var best = -1, bs = -1; for (var k = 0; k < 8; k++) { if (t.st[k] >= 7) continue; var sc = t.st[k] < BUILD_T[k] ? (BUILD_T[k] - t.st[k]) / BUILD_T[k] * BUILD_W[k] : .01; if (sc > bs) { bs = sc; best = k; } } return best; }
+function recommended(t) { var best = -1, bs = -1; for (var k = 0; k < 8; k++) { if (t.st[k] >= statCap(t.lvl)) continue; var sc = t.st[k] < BUILD_T[k] ? (BUILD_T[k] - t.st[k]) / BUILD_T[k] * BUILD_W[k] : .01; if (sc > bs) { bs = sc; best = k; } } return best; }
 var ptsSeen = 0, ptsHoldUntil = 0, ptsShown = 0;
 function autoSpend() { var n = 0; while (my.pts() > 0 && n < 60) { var k = recommended(my); if (k < 0 || !my.upgrade(k)) break; n++; } if (n) renderStats(); }
 function renderStats() {
   var p = my.pts(), rec = p > 0 ? recommended(my) : -1;
   var h = '<div class="pts">UPGRADES' + (p > 0 ? " \u00B7 " + p + " point" + (p > 1 ? "s" : "") + " to spend" : "") + "</div>";
   for (var k = 0; k < 8; k++) {
-    var seg = ""; for (var j = 0; j < 7; j++) seg += '<u style="' + (j < my.st[k] ? "background:" + STATC[k] : "") + '"></u>';
-    h += '<div class="st' + (k === rec ? " rec" : "") + '"><span class="ic" style="background:' + STATC[k] + '">' + ICON[k] + '</span><span class="lab">' + STATN[k] + (k === rec ? " \u2605" : "") + '</span><span class="seg">' + seg + '</span><span class="k">' + (k + 1) + '</span><button data-k="' + k + '" class="' + (p > 0 && my.st[k] < 7 ? "on" : "") + '">+1</button></div>';
+    var seg = ""; for (var j = 0; j < statCap(my.lvl); j++) seg += '<u style="' + (j < my.st[k] ? "background:" + STATC[k] : "") + '"></u>';
+    h += '<div class="st' + (k === rec ? " rec" : "") + '"><span class="ic" style="background:' + STATC[k] + '">' + ICON[k] + '</span><span class="lab">' + STATN[k] + (k === rec ? " \u2605" : "") + '</span><span class="seg">' + seg + '</span><span class="k">' + (k + 1) + '</span><button data-k="' + k + '" class="' + (p > 0 && my.st[k] < statCap(my.lvl) ? "on" : "") + '">+1</button></div>';
   }
   h += '<label class="au"><input type="checkbox" id="au-cb"' + (SET.autoUp ? " checked" : "") + '> Auto upgrade (smart build)</label>';
   $("stats").innerHTML = h;
@@ -503,7 +515,7 @@ function renderClasses() {
   var c = my.dead || !started ? null : my.canClass(), key = c ? c.join() : "";
   if (key === shownClasses) return; shownClasses = key; classT = performance.now();
   $("classes").style.display = c ? "block" : "none"; if (!c) return;
-  $("clh").textContent = "Level " + (CLASSES[my.cls].tier === 1 ? 15 : 30) + " \u2014 choose your class";
+  $("clh").textContent = "Level " + (CLASSES[my.cls].tier === 1 ? 15 : my.lvl >= 60 && CLASSES[my.cls].tier >= 2 && CLASSES[c[0]].tier === 4 ? 60 : 30) + " \u2014 choose your " + (CLASSES[c[0]].tier === 4 ? "Apex class" : "class");
   $("clg").innerHTML = c.map(function (k, i) { return '<button data-c="' + k + '"><canvas width="240" height="200"></canvas><b>' + CLASSES[k].name + "</b><span>" + CLASSES[k].desc + "</span>" + (i === 0 ? "<i>Recommended</i>" : "") + "</button>"; }).join("");
   [].forEach.call($("clg").querySelectorAll("button"), function (b) {
     var g = b.querySelector("canvas").getContext("2d"); g.scale(2, 2); g.translate(60, 50);
@@ -559,7 +571,8 @@ addEventListener("pagehide", function () { if (!my.dead) awardSeason(); if (db) 
 function nameOf(id) { if (id === me) return myName; if (bots[id]) return bots[id].name; var R = remotes[id] || rbots[id]; return R ? R.name : "a tank"; }
 function iKilled(vname) {
   streak++; feed("<b>You</b> destroyed <b>" + esc(vname) + "</b>"); Sfx.kill(); shake = Math.max(shake, 6);
-  var B = { 2: "DOUBLE KILL", 3: "TRIPLE KILL", 4: "MEGA KILL", 5: "RAMPAGE", 7: "UNSTOPPABLE" }; if (B[streak]) banner(B[streak] + " \u00D7" + streak);
+  burst(my.x, my.y, "#FFD27A", 18); // v2.4.43 kill burst
+  var B = { 2: "DOUBLE KILL", 3: "TRIPLE KILL", 4: "MEGA KILL", 5: "RAMPAGE", 7: "UNSTOPPABLE" }; banner(B[streak] ? B[streak] + " \u00D7" + streak : "DESTROYED " + String(vname).toUpperCase());
 }
 function onTankDeath(t, by) {
   var xp = Math.min(30000, Math.max(20, Math.floor(t.score * .5)));
@@ -591,7 +604,7 @@ function botUpgrade(t) {
   var pref = [5, 6, 3, 1, 4, 7, 0, 2], order = [];
   for (var j = 0; j < 8; j++) { var k = pref[Math.floor(Math.pow(Math.random(), 1.6) * 8)]; if (order.indexOf(k) < 0) order.push(k); }
   for (var q = 0; q < 8; q++) if (order.indexOf(q) < 0) order.push(q);
-  for (var i = 0; i < order.length; i++) if (t.st[order[i]] < BOT_STAT_CAP) { t.upgrade(order[i]); return; }
+  for (var i = 0; i < order.length; i++) { var kk = order[i], cap = (kk === 0 || kk === 1) ? 2 : BOT_STAT_CAP; if (t.st[kk] < cap) { t.upgrade(kk); return; } } // v2.4.43: bots max 2 in regen / max health
 }
 function botBuild(t, score) {
   t.addScore(score | 0);
