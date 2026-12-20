@@ -1784,6 +1784,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.59</b> Fixed Slither.io snake twitching and spinning when the cursor sits near the center of the screen</li>' +
       '<li><b style="color:#f4f6f8">2.4.58</b> City Sim Duel spin wheel now only shows your starter weapons and the ones you bought in the Shop</li>' +
       '<li><b style="color:#f4f6f8">2.4.57</b> City Sim weapons bought in the Shop now go straight to your weapon wheel and unowned ones stay hidden</li>' +
       '<li><b style="color:#f4f6f8">2.4.56</b> Faster boost sprint speed in Slither.io</li>' +
@@ -1857,7 +1858,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.58";
+    var LOADED = "2.4.59";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {

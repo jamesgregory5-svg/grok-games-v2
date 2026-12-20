@@ -405,7 +405,7 @@ function update(dt) {
   if (me && !me.dead) {
     var kt = (keys.ArrowLeft || keys.KeyA ? -1 : 0) + (keys.ArrowRight || keys.KeyD ? 1 : 0);
     if (kt) { me.ta = me.a + kt * 1.4; }
-    else if (useMouse) { var wx = cam.x + (mouse.x - W / 2) / cam.z, wy = cam.y + (mouse.y - H / 2) / cam.z; if (Math.hypot(wx - me.x, wy - me.y) > 8) me.ta = Math.atan2(wy - me.y, wx - me.x); }
+    else if (useMouse) { var mdx = mouse.x - W / 2, mdy = mouse.y - H / 2; if (mdx * mdx + mdy * mdy > 324) me.ta = Math.atan2(mdy, mdx); }
     me.boost = mouse.down || keys.Space || keys.KeyW;
   }
   for (var i = 0; i < snakes.length; i++) {
