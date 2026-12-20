@@ -1868,7 +1868,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.78";
+    var LOADED = "2.4.79";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -2017,3 +2017,268 @@
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}
 })();
+
+  // ---- v2.4.79: site-wide Panic / Boss Key ----
+  (function () {
+    if (window.GGPanic) return;
+    var inFrame = false; try { inFrame = window.self !== window.top; } catch (e) { inFrame = true; }
+    var active = false, saved = null, ov = null, cur = "bio";
+    var MUTED = [];
+
+    // Track Web Audio contexts so they can be suspended while hidden.
+    var CTX = [], suspended = [];
+    ["AudioContext", "webkitAudioContext"].forEach(function (k) {
+      var Orig = window[k]; if (typeof Orig !== "function") return;
+      try {
+        var W = function () { var c = Reflect.construct(Orig, arguments, new.target || W); CTX.push(c); if (active) { try { if (c.state === "running") { suspended.push(c); c.suspend(); } } catch (e) {} } return c; };
+        W.prototype = Orig.prototype; Object.setPrototypeOf(W, Orig);
+        window[k] = W;
+      } catch (e) {}
+    });
+
+    var ICON = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M7 2h12l7 7v21H7z" fill="#1a73e8"/><path d="M19 2l7 7h-7z" fill="#a8c7fa"/><path d="M11 14h11M11 18h11M11 22h7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>');
+    var DOCI = '<svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M7 2h12l7 7v21H7z" fill="#1a73e8"/><path d="M19 2l7 7h-7z" fill="#a8c7fa"/><path d="M11 14h11M11 18h11M11 22h7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+    var NOTES = {
+      bio: { label: "Biology (Cellular Respiration & Mitosis)", title: "Biology Ch. 7 Study Notes", html:
+        "<h1>Biology Ch. 7 — Cellular Respiration &amp; the Cell Cycle</h1>" +
+        "<h3>1. Cellular Respiration</h3>" +
+        "<p><b>Equation:</b> C<sub>6</sub>H<sub>12</sub>O<sub>6</sub> + 6O<sub>2</sub> → 6CO<sub>2</sub> + 6H<sub>2</sub>O + ~36–38 ATP</p>" +
+        "<ul><li><b>Glycolysis</b> — cytoplasm; glucose → 2 pyruvate; net <b>2 ATP</b> + 2 NADH; no oxygen needed (anaerobic)</li>" +
+        "<li><b>Krebs (Citric Acid) Cycle</b> — mitochondrial matrix; pyruvate → CO<sub>2</sub>; makes 2 ATP, NADH, FADH<sub>2</sub></li>" +
+        "<li><b>Electron Transport Chain</b> — inner mitochondrial membrane; O<sub>2</sub> is the final electron acceptor → H<sub>2</sub>O; makes ~32–34 ATP by chemiosmosis</li></ul>" +
+        "<p><b>Fermentation:</b> happens when no O<sub>2</sub> is available. Lactic acid (muscles) or alcoholic (yeast → ethanol + CO<sub>2</sub>). Only 2 ATP total.</p>" +
+        "<h3>2. Photosynthesis vs. Respiration</h3>" +
+        "<p>Photosynthesis stores energy in glucose (chloroplast); respiration releases it (mitochondria). The products of one are the reactants of the other.</p>" +
+        "<h3>3. Mitosis — PMAT</h3>" +
+        "<ul><li><b>Prophase</b> — chromatin condenses into chromosomes, spindle forms, nuclear envelope breaks down</li>" +
+        "<li><b>Metaphase</b> — chromosomes line up at the metaphase plate (middle)</li>" +
+        "<li><b>Anaphase</b> — sister chromatids are pulled apart to opposite poles</li>" +
+        "<li><b>Telophase</b> — nuclei re-form; followed by <b>cytokinesis</b> (cell splits in two)</li></ul>" +
+        "<p><b>Interphase</b> (G1, S, G2): cell grows and copies its DNA. Result of mitosis: <b>2 identical diploid daughter cells</b>.</p>" +
+        "<p><i>Quiz tip:</i> compare mitosis vs. meiosis — meiosis makes 4 haploid, genetically different cells.</p>" },
+      hist: { label: "US History (Causes of the Civil War)", title: "US History - Causes of the Civil War", html:
+        "<h1>US History — Causes of the Civil War</h1>" +
+        "<h3>Long-term causes</h3>" +
+        "<ul><li><b>Slavery</b> — the central conflict; the South's economy depended on enslaved labor, the North was industrializing</li>" +
+        "<li><b>States' rights vs. federal power</b> — could states reject federal laws or leave the Union?</li>" +
+        "<li><b>Sectionalism</b> — North, South, and West developed different economies and cultures</li></ul>" +
+        "<h3>Key events (timeline)</h3>" +
+        "<ul><li><b>1820</b> — Missouri Compromise: Missouri slave state, Maine free; 36°30′ line</li>" +
+        "<li><b>1831</b> — Nat Turner's Rebellion; South tightens slave codes</li>" +
+        "<li><b>1850</b> — Compromise of 1850 &amp; Fugitive Slave Act</li>" +
+        "<li><b>1852</b> — <i>Uncle Tom's Cabin</i> by Harriet Beecher Stowe grows Northern opposition to slavery</li>" +
+        "<li><b>1854</b> — Kansas-Nebraska Act (popular sovereignty) → “Bleeding Kansas”</li>" +
+        "<li><b>1857</b> — Dred Scott decision: enslaved people are property, Missouri Compromise unconstitutional</li>" +
+        "<li><b>1859</b> — John Brown's raid on Harpers Ferry</li>" +
+        "<li><b>1860</b> — Lincoln elected; South Carolina secedes in December</li>" +
+        "<li><b>1861</b> — Confederacy formed; Fort Sumter attacked (April 12) — war begins</li></ul>" +
+        "<h3>Essay angle</h3><p>Thesis: Although economic and political differences divided the regions, the dispute over slavery was the fundamental cause of the Civil War.</p>" },
+      alg: { label: "Algebra II (Quadratics & Logs)", title: "Algebra II - Quadratics & Logs Notes", html:
+        "<h1>Algebra II — Quadratics &amp; Logarithms</h1>" +
+        "<h3>1. Quadratic functions</h3>" +
+        "<ul><li>Standard form: <b>y = ax² + bx + c</b>; vertex form: <b>y = a(x − h)² + k</b></li>" +
+        "<li>Axis of symmetry: <b>x = −b / 2a</b></li>" +
+        "<li>Quadratic formula: <b>x = (−b ± √(b² − 4ac)) / 2a</b></li>" +
+        "<li>Discriminant <b>b² − 4ac</b>: &gt; 0 → 2 real roots; = 0 → 1 real root; &lt; 0 → 2 complex roots</li></ul>" +
+        "<p><b>Example:</b> x² − 5x + 6 = 0 → (x − 2)(x − 3) = 0 → x = 2 or x = 3</p>" +
+        "<h3>2. Logarithms</h3>" +
+        "<ul><li><b>log<sub>b</sub>(x) = y</b> means <b>b<sup>y</sup> = x</b></li>" +
+        "<li>Product: log(mn) = log m + log n</li>" +
+        "<li>Quotient: log(m/n) = log m − log n</li>" +
+        "<li>Power: log(m<sup>k</sup>) = k · log m</li>" +
+        "<li>Change of base: log<sub>b</sub>(x) = log(x) / log(b)</li></ul>" +
+        "<p><b>Example:</b> log<sub>2</sub>(32) = 5 because 2<sup>5</sup> = 32. Solve 3<sup>x</sup> = 20 → x = log 20 / log 3 ≈ 2.727</p>" +
+        "<p><i>Remember:</i> logs and exponentials are inverses — use logs to “bring down” an exponent.</p>" },
+      eng: { label: "English (Great Gatsby Essay Outline)", title: "English - Great Gatsby Essay Outline", html:
+        "<h1>English — <i>The Great Gatsby</i> Essay Outline</h1>" +
+        "<p><b>Prompt:</b> How does Fitzgerald use the green light as a symbol in <i>The Great Gatsby</i>?</p>" +
+        "<h3>I. Introduction</h3>" +
+        "<ul><li>Hook: Gatsby reaches toward a green light across the bay.</li>" +
+        "<li>Context: 1920s, Long Island, the American Dream</li>" +
+        "<li><b>Thesis:</b> Fitzgerald uses the green light to symbolize Gatsby's hope, the unattainable past, and the illusion of the American Dream.</li></ul>" +
+        "<h3>II. Body Paragraph 1 — Hope and Daisy</h3>" +
+        "<ul><li>The light sits at the end of Daisy's dock (Ch. 1)</li><li>Evidence quote + explanation</li></ul>" +
+        "<h3>III. Body Paragraph 2 — The Past</h3>" +
+        "<ul><li>“Can't repeat the past? Why of course you can!” (Ch. 6)</li><li>Gatsby tries to recreate five years ago</li></ul>" +
+        "<h3>IV. Body Paragraph 3 — The American Dream</h3>" +
+        "<ul><li>Closing lines: “boats against the current, borne back ceaselessly into the past” (Ch. 9)</li><li>Dream is always just out of reach</li></ul>" +
+        "<h3>V. Conclusion</h3><ul><li>Restate thesis in new words; connect to today</li></ul>" }
+    };
+    var edits = {};
+    try { edits = JSON.parse(localStorage.getItem("gg_panic_notes") || "{}") || {}; } catch (e) { edits = {}; }
+    try { var cs = localStorage.getItem("gg_panic_subj"); if (cs && NOTES[cs]) cur = cs; } catch (e) {}
+
+    var CSS = "#gg-panic{position:fixed;inset:0;z-index:2147483647;background:#f8f9fa;color:#202124;font:14px Arial,Helvetica,sans-serif;display:flex;flex-direction:column;overflow:hidden;text-align:left;line-height:1.5;cursor:auto}"
+      + "#gg-panic *{box-sizing:border-box}"
+      + "#gg-panic .gp-top{display:flex;align-items:flex-start;gap:10px;padding:8px 16px 2px;background:#fff}"
+      + "#gg-panic .gp-meta{flex:1;min-width:0}"
+      + "#gg-panic .gp-title{font-size:18px;color:#202124;padding:2px 6px;border-radius:4px;display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}"
+      + "#gg-panic .gp-menus{display:flex;gap:2px;margin-top:1px}"
+      + "#gg-panic .gp-menus span{padding:3px 7px;border-radius:4px;font-size:14px;cursor:default}"
+      + "#gg-panic .gp-menus span:hover,#gg-panic .gp-tb button:hover,#gg-panic .gp-tb select:hover{background:#e8eaed}"
+      + "#gg-panic .gp-right{display:flex;align-items:center;gap:10px;padding-top:6px;color:#5f6368;font-size:13px}"
+      + "#gg-panic .gp-share{background:#c2e7ff;color:#001d35;border-radius:18px;padding:7px 18px;font-weight:700}"
+      + "#gg-panic .gp-tb{display:flex;align-items:center;gap:3px;margin:4px 16px 0;padding:4px 8px;background:#edf2fa;border-radius:24px;flex-wrap:wrap}"
+      + "#gg-panic .gp-tb button{border:0;background:none;min-width:28px;height:28px;border-radius:4px;font:14px Arial,Helvetica,sans-serif;color:#444746;cursor:pointer;padding:0 6px}"
+      + "#gg-panic .gp-tb select{border:0;background:transparent;height:28px;border-radius:4px;font:13px Arial,Helvetica,sans-serif;color:#444746;padding:0 4px;cursor:pointer;max-width:320px}"
+      + "#gg-panic .gp-tb .sep{width:1px;height:20px;background:#c7c9cc;margin:0 5px}"
+      + "#gg-panic .gp-scroll{flex:1;overflow:auto;padding:18px 12px 30px}"
+      + "#gg-panic .gp-page{background:#fff;max-width:816px;min-height:1000px;margin:0 auto;padding:72px 84px;border:1px solid #dadce0;box-shadow:0 1px 3px rgba(60,64,67,.15);outline:none;font:15px/1.6 Arial,Helvetica,sans-serif;color:#202124;cursor:text}"
+      + "#gg-panic .gp-page:focus{border-color:#c6dafc}"
+      + "#gg-panic .gp-page h1{font-size:24px;font-weight:400;margin:0 0 14px}"
+      + "#gg-panic .gp-page h3{font-size:17px;margin:18px 0 6px}"
+      + "#gg-panic .gp-page p{margin:6px 0}"
+      + "#gg-panic .gp-page ul{margin:4px 0 8px;padding-left:28px}"
+      + "#gg-panic .gp-foot{display:flex;justify-content:space-between;padding:3px 16px;background:#fff;border-top:1px solid #e0e0e0;color:#5f6368;font-size:12px;user-select:none}"
+      + "#gg-panic .gp-wc{cursor:default;padding:0 4px}"
+      + "@media (max-width:700px){#gg-panic .gp-page{padding:28px 22px}}";
+
+    function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+    function build() {
+      if (ov) return ov;
+      if (!document.getElementById("gg-panic-css")) { var st = el("style"); st.id = "gg-panic-css"; st.textContent = CSS; (document.head || document.documentElement).appendChild(st); }
+      ov = el("div"); ov.id = "gg-panic"; ov.setAttribute("aria-hidden", "true");
+      var top = el("div", "gp-top");
+      top.appendChild(el("div", "gp-ico", DOCI));
+      var meta = el("div", "gp-meta");
+      var ttl = el("div", "gp-title"); ttl.id = "gg-panic-title"; meta.appendChild(ttl);
+      meta.appendChild(el("div", "gp-menus", "<span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Tools</span><span>Help</span>"));
+      top.appendChild(meta);
+      top.appendChild(el("div", "gp-right", "<span>Saved to this device</span><span class=\"gp-share\">Share</span>"));
+      ov.appendChild(top);
+      var tb = el("div", "gp-tb");
+      var sel = el("select"); sel.id = "gg-panic-subj"; sel.title = "Switch notes";
+      Object.keys(NOTES).forEach(function (k) { var o = el("option"); o.value = k; o.textContent = NOTES[k].label; sel.appendChild(o); });
+      sel.value = cur;
+      sel.addEventListener("change", function () { setSubject(sel.value); });
+      tb.appendChild(sel);
+      tb.appendChild(el("span", "sep"));
+      [["↶", "undo"], ["↷", "redo"], ["<b>B</b>", "bold"], ["<i>I</i>", "italic"], ["<u>U</u>", "underline"], ["• List", "insertUnorderedList"], ["1. List", "insertOrderedList"]].forEach(function (b) {
+        var btn = el("button", "", b[0]); btn.type = "button"; btn.tabIndex = -1;
+        btn.addEventListener("mousedown", function (e) { e.preventDefault(); try { document.execCommand(b[1]); } catch (x) {} saveEdit(); });
+        tb.appendChild(btn);
+      });
+      ov.appendChild(tb);
+      var scroll = el("div", "gp-scroll");
+      var page = el("div", "gp-page"); page.id = "gg-panic-page"; page.contentEditable = "true"; page.spellcheck = false;
+      scroll.appendChild(page); ov.appendChild(scroll);
+      var foot = el("div", "gp-foot");
+      foot.appendChild(el("span", "", "Class Notes"));
+      var wc = el("span", "gp-wc", "Word count: 0"); wc.id = "gg-panic-wc";
+      foot.appendChild(wc);
+      ov.appendChild(foot);
+      page.addEventListener("input", function () { saveEdit(); updateWC(); });
+      // Double-click the word count to go back (typing never closes the notes).
+      wc.addEventListener("dblclick", function (e) { e.preventDefault(); off(); });
+      // Keep game/page shortcuts from reacting while hidden, but let typing work.
+      ["keyup", "keypress"].forEach(function (t) { ov.addEventListener(t, function (e) { e.stopPropagation(); }); });
+      ov.addEventListener("keydown", function (e) { if (!(e.shiftKey && e.key === "Escape") && !(e.altKey && e.code === "KeyP")) e.stopPropagation(); });
+      return ov;
+    }
+    function pageEl() { return ov && ov.querySelector("#gg-panic-page"); }
+    function saveEdit() { var p = pageEl(); if (!p) return; edits[cur] = p.innerHTML; try { localStorage.setItem("gg_panic_notes", JSON.stringify(edits)); } catch (e) {} }
+    function updateWC() { var p = pageEl(), w = ov && ov.querySelector("#gg-panic-wc"); if (!p || !w) return; var t = (p.innerText || "").trim(); w.textContent = "Word count: " + (t ? t.split(/\s+/).length : 0); }
+    function setSubject(k) {
+      if (!NOTES[k]) return;
+      if (ov && cur !== k) saveEdit();
+      cur = k;
+      try { localStorage.setItem("gg_panic_subj", cur); } catch (e) {}
+      var p = pageEl(); if (p) p.innerHTML = edits[cur] != null ? edits[cur] : NOTES[cur].html;
+      var t = ov && ov.querySelector("#gg-panic-title"); if (t) t.textContent = NOTES[cur].title;
+      var s = ov && ov.querySelector("#gg-panic-subj"); if (s) s.value = cur;
+      if (active) applyTab();
+      updateWC();
+    }
+    function applyTab() {
+      document.title = NOTES[cur].title;
+      var links = document.querySelectorAll('link[rel~="icon"]');
+      if (!links.length) { var l = document.createElement("link"); l.rel = "icon"; (document.head || document.documentElement).appendChild(l); links = [l]; }
+      for (var i = 0; i < links.length; i++) { links[i].setAttribute("type", "image/svg+xml"); links[i].setAttribute("href", ICON); }
+    }
+    function restoreTab() {
+      if (!saved) return;
+      document.title = saved.title;
+      var now = document.querySelectorAll('link[rel~="icon"]');
+      for (var i = 0; i < now.length; i++) { if (saved.icons.indexOf(now[i]) < 0 && now[i].parentNode) now[i].parentNode.removeChild(now[i]); }
+      saved.icons.forEach(function (l) { if (l._ggHref != null) l.setAttribute("href", l._ggHref); else l.removeAttribute("href"); if (l._ggType != null) l.setAttribute("type", l._ggType); else l.removeAttribute("type"); });
+    }
+    function muteAll() {
+      MUTED = [];
+      var m = document.querySelectorAll("audio,video");
+      for (var i = 0; i < m.length; i++) { MUTED.push([m[i], m[i].muted]); m[i].muted = true; }
+      suspended = [];
+      CTX.forEach(function (c) { try { if (c.state === "running") { suspended.push(c); c.suspend(); } } catch (e) {} });
+      try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {}
+    }
+    function unmuteAll() {
+      MUTED.forEach(function (p) { try { p[0].muted = p[1]; } catch (e) {} }); MUTED = [];
+      suspended.forEach(function (c) { try { c.resume(); } catch (e) {} }); suspended = [];
+    }
+
+    function on(propagate) {
+      if (active) return;
+      if (!document.body) { document.addEventListener("DOMContentLoaded", function () { on(propagate); }); return; }
+      active = true;
+      saved = { title: document.title, focus: document.activeElement, icons: [].slice.call(document.querySelectorAll('link[rel~="icon"]')) };
+      saved.icons.forEach(function (l) { l._ggHref = l.getAttribute("href"); l._ggType = l.getAttribute("type"); });
+      build();
+      setSubject(cur);
+      document.body.appendChild(ov);
+      applyTab();
+      muteAll();
+      try { if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); } catch (e) {}
+      try { ov.querySelector("#gg-panic-page").focus({ preventScroll: true }); } catch (e) {}
+      if (propagate !== false) relay(true, null);
+    }
+    function off(propagate) {
+      if (!active) return;
+      active = false;
+      saveEdit();
+      if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+      restoreTab();
+      unmuteAll();
+      try { if (saved && saved.focus && saved.focus.focus && document.contains(saved.focus)) saved.focus.focus({ preventScroll: true }); } catch (e) {}
+      saved = null;
+      if (propagate !== false) relay(false, null);
+    }
+    function toggle() { if (active) off(); else on(); }
+
+    // Relay to parent window and child iframes so the tab title/favicon/overlay change at the top level too.
+    function relay(state, except) {
+      try { if (inFrame && window.parent !== except) window.parent.postMessage({ ggPanic: state ? "on" : "off" }, "*"); } catch (e) {}
+      var fr = document.querySelectorAll("iframe");
+      for (var i = 0; i < fr.length; i++) { try { var w = fr[i].contentWindow; if (w && w !== except) w.postMessage({ ggPanic: state ? "on" : "off" }, "*"); } catch (e) {} }
+    }
+    window.addEventListener("message", function (e) {
+      var d = e.data; if (!d || typeof d !== "object" || (d.ggPanic !== "on" && d.ggPanic !== "off")) return;
+      var want = d.ggPanic === "on";
+      if (want !== active) { if (want) on(false); else off(false); }
+      relay(want, e.source);
+    });
+
+    function editable(t) {
+      if (!t || t === document.body || t === document.documentElement) return false;
+      var n = t.nodeName;
+      if (n === "INPUT" || n === "TEXTAREA" || n === "SELECT") return true;
+      if (t.isContentEditable) return true;
+      try { return !!(t.closest && t.closest("[contenteditable]")); } catch (e) { return false; }
+    }
+    window.addEventListener("keydown", function (e) {
+      var isShiftEsc = e.key === "Escape" && e.shiftKey;
+      var isAltP = e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyP";
+      var isTick = e.code === "Backquote" && !e.ctrlKey && !e.metaKey && !e.altKey;
+      if (isShiftEsc || isAltP) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) toggle(); return; }
+      if (!isTick) { if (active && !(ov && ov.contains(e.target))) e.stopImmediatePropagation(); return; }
+      if (active) {
+        // While hidden, the backtick only closes if you're not typing in the notes.
+        if (editable(e.target) && ov && ov.contains(e.target)) return;
+        e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) off(); return;
+      }
+      if (editable(e.target)) return;
+      e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) on();
+    }, true);
+    window.addEventListener("keyup", function (e) { if (active && !(ov && ov.contains(e.target))) e.stopImmediatePropagation(); }, true);
+
+    window.GGPanic = { toggle: toggle, on: function () { on(); }, off: function () { off(); }, isActive: function () { return active; } };
+  })();
