@@ -360,7 +360,7 @@ Tank.prototype.reload = function () { return .6 * Math.pow(.87, this.st[6]) * (C
 Tank.prototype.speed = function () { return 300 * (1 + .075 * this.st[7]) * Math.pow(.993, this.lvl - 1); };
 Tank.prototype.bodyDps = function () { return 45 + 16 * this.st[2]; };
 Tank.prototype.hurt = function (d, by) {
-  if (this.dead || this.shield > 0 || !(d > 0)) return;
+  if (this.dead || (this.shield > 0 && !this.bot) || !(d > 0)) return; // v2.4.44: bots never ignore hits
   this.hp -= d; this.flash = .18; this.lastHurt = performance.now(); fxHit(this, d);
   if (this.hp <= 0) { this.hp = 0; this.dead = true; this.deadAt = performance.now(); this.killer = by || ""; this.fade = 1; explosion(this.x, this.y, this.bot ? COL.foe : SK[this.skin || 0].c, this.rad()); this.drones.length = 0; onTankDeath(this, by); }
 };
@@ -587,7 +587,7 @@ function onTankDeath(t, by) {
   } else if (t.bot) {
     feed("<b>" + esc(t.name) + "</b> was destroyed");
     if (by && by !== "shape") creditKill(by, xp, t.name);
-    setTimeout(function () { if (bots[t.id] === t) { t.reset(); t.shield = 2; botBuild(t, Math.random() * 2500); } }, 4000);
+    setTimeout(function () { if (bots[t.id] === t) { t.reset(); t.shield = 0; botBuild(t, Math.random() * 2500); } }, 4000);
   }
 }
 function creditKill(by, xp, vname) {
@@ -619,7 +619,7 @@ function syncBots(humans) {
   for (var i = 0; i < 4; i++) {
     var id = "bot" + i;
     if (i < want && !bots[id]) {
-      var t = new Tank(id, BOTN[i] + " [BOT]", true), src = rbots[id];
+      var t = new Tank(id, BOTN[i] + " [BOT]", true), src = rbots[id]; t.shield = 0;
       if (src && !src.dead && src.snaps.length) { var l = src.snaps[src.snaps.length - 1]; t.x = l.x; t.y = l.y; botBuild(t, src.score * .6); t.cls = src.cls; t.hp = t.maxHp() * (src.hp || 1); t.shield = 0; }
       else botBuild(t, Math.random() * 1500);
       t.ai = { tx: t.x, ty: t.y, retarget: 0 }; bots[id] = t;
@@ -695,13 +695,18 @@ function targetsFor(owner) {
   if (owner !== my && !my.dead && started) out.push({ id: me, x: my.x, y: my.y, r: my.rad(), t: my });
   for (var b in bots) if (bots[b] !== owner && !bots[b].dead) out.push({ id: b, x: bots[b].x, y: bots[b].y, r: bots[b].rad(), t: bots[b] });
   for (var u in remotes) { var R = remotes[u]; if (R.alive && !R.dead && !R.sh && !(myParty && R.pc === myParty)) out.push({ id: u, x: R.rx, y: R.ry, r: R.lvlR || 24, t: null }); }
-  if (!isHost) for (var q in rbots) { var B = rbots[q]; if (B.alive && !B.dead && !B.sh) out.push({ id: q, x: B.rx, y: B.ry, r: B.lvlR || 24, t: null }); }
+  if (!isHost) for (var q in rbots) { var B = rbots[q]; if (B.alive && !B.dead) out.push({ id: q, x: B.rx, y: B.ry, r: B.lvlR || 24, t: null }); }
   return out;
+}
+function segDist(x1, y1, x2, y2, px, py) {
+  if (x1 === undefined) return Math.hypot(px - x2, py - y2);
+  var dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy, t = L ? clamp(((px - x1) * dx + (py - y1) * dy) / L, 0, 1) : 0;
+  return Math.hypot(px - (x1 + dx * t), py - (y1 + dy * t));
 }
 function physics(dt) {
   // bullets
   for (var i = bullets.length - 1; i >= 0; i--) {
-    var s = bullets[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
+    var s = bullets[i]; s.px = s.x; s.py = s.y; s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
     if (s.life <= 0 || s.hp <= 0 || s.x < -50 || s.y < -50 || s.x > MAP + 50 || s.y > MAP + 50 || (s.own.dead && s.own !== my && !s.own.bot)) { bullets.splice(i, 1); continue; }
     for (var j = 0; j < shapes.length && s.hp > 0; j++) {
       var sh = shapes[j]; if (s.hit["s" + sh.i] || Math.abs(sh.x - s.x) > sh.r + s.r || Math.abs(sh.y - s.y) > sh.r + s.r) continue;
@@ -714,7 +719,7 @@ function physics(dt) {
     var T = targetsFor(s.own);
     for (var k = 0; k < T.length && s.hp > 0; k++) {
       var tg = T[k]; if (s.hit[tg.id]) continue;
-      if (Math.hypot(tg.x - s.x, tg.y - s.y) < tg.r + s.r) {
+      if (segDist(s.px, s.py, s.x, s.y, tg.x, tg.y) < tg.r + s.r) { // v2.4.44: swept check so fast bullets cannot skip through a tank
         s.hit[tg.id] = 1; s.hp -= 1.5;
         if (tg.t) tg.t.hurt(s.dmg, s.own.id === "local" ? me : s.own.id); else { queueHit(tg.id, s.dmg, s.own === my ? me : s.own.id); hitFx(tg.id); dnum(tg.x, tg.y - tg.r, s.dmg, "#ffd37a"); spark(s.x, s.y, "#fff", 4); }
       }
@@ -819,7 +824,7 @@ function startNet() {
   });
   db.ref("tankio/h/" + me).on("child_added", function (s) { applyHit(my, s.val(), me); s.ref.remove().catch(function () {}); });
   for (var i = 0; i < 4; i++) (function (id) {
-    db.ref("tankio/h/" + id).on("child_added", function (s) { if (isHost && bots[id]) applyHit(bots[id], s.val(), id); if (isHost || !rbots[id] || snow() - botsAt > 4000) s.ref.remove().catch(function () {}); });
+    db.ref("tankio/h/" + id).on("child_added", function (s) { if (isHost && bots[id]) applyHit(bots[id], s.val(), id); if (isHost) s.ref.remove() /* v2.4.44: only the bot host removes bot hits, so other clients cannot delete a hit before the host applies it */.catch(function () {}); });
   })("bot" + i);
   db.ref("tankio/k/" + me).on("child_added", function (s) { var v = s.val(); if (v && typeof v.xp === "number" && remotes[v.f]) { my.addScore(Math.min(30000, v.xp)); iKilled(String(v.n || "a tank").slice(0, 24)); } s.ref.remove().catch(function () {}); });
   setInterval(netTick, SEND_MS);

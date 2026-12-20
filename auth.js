@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.44</b> Tank.io: every bullet that hits a bot now always does damage, including right after bots spawn and for players who are not the bot host</li>' +
       '<li><b style="color:#f4f6f8">2.4.43</b> Tank.io: easier to kill bots, levels up to 100 with bigger stat caps past 45, and Level 60 Apex classes. Sports Betting settles old open bets</li>' +
       '<li><b style="color:#f4f6f8">2.4.42</b> Casino Sports Betting now settles bets on games from earlier days, refreshes live scores every 30 seconds with a Refresh button and shows when it last updated</li>' +
       '<li><b style="color:#f4f6f8">2.4.41</b> Chess: clean SVG pieces, even board squares, bot difficulty levels, smooth piece moves, sounds and end of game banner. Cleaner Chess thumbnail, no hover tooltip on tiles, live Season XP in the top right badge</li>' +
@@ -1841,7 +1842,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.43";
+    var LOADED = "2.4.44";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
