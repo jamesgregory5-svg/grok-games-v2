@@ -86,6 +86,31 @@ a.back{color:#b3e5fc!important;border-bottom-color:rgba(79,195,247,.4)!important
 .pk-tbar.low i{background:#f87171}
 .pk-hs{ text-align:center;font-weight:800;color:#f2d27a;font-size:13px;letter-spacing:.06em;margin-top:2px}
 .pk-topup{margin-left:6px}
+
+/* v2.4.27 contrast and polish */
+#xp-spend{display:none!important}
+body,.screen{color:#f1f5f9}
+header.top,header.casino-bar,header.top .stats,.stats,.stats span,.stats strong,.stats a,header.top a.back{color:#e2e8f0!important}
+.stats a{color:#b3e5fc!important}
+.log,.result-panel,.panel,.sb-msg,.sb-bets,.sb-card,.modal,.overlay .box{background:#0f172a!important;color:#f1f5f9!important;border:1px solid rgba(79,195,247,.28)!important;border-radius:10px!important}
+.log div,.result-title,.result-pot,.result-potline,.result-who,.result-hand,.status,.fine,.lead,.best{color:#e2e8f0!important}
+.result-cards .mini-label{color:#94a3b8!important}
+.fine.muted,.muted{color:#94a3b8!important}
+#rebuy-ov .panel{background:#0f172a!important;color:#f1f5f9!important;border:1px solid rgba(79,195,247,.4)!important}
+#rebuy-ov .panel *{color:#f1f5f9}
+.btn{background:#111827!important;color:#f1f5f9!important;border:1px solid rgba(79,195,247,.55)!important}
+.btn.primary,.cf-btn:not(.alt){background:#4FC3F7!important;color:#06131f!important;border-color:#4FC3F7!important}
+.btn.danger{color:#fca5a5!important;border-color:#f87171!important}
+.btn:disabled{opacity:.45!important}
+.chip{background:#0d1b2e!important;color:#f1f5f9!important}
+.chip.on{background:#4FC3F7!important;color:#06131f!important}
+input,select,textarea{background:#0b1220!important;color:#f1f5f9!important;border-color:rgba(79,195,247,.5)!important}
+.felt,.table{border:1.5px solid rgba(255,213,79,.45)!important;box-shadow:0 0 0 6px rgba(6,10,18,.9),0 0 0 7px rgba(79,195,247,.25),0 12px 34px rgba(0,0,0,.55)!important}
+.table-wrap{padding:10px 0}
+.btn-row,.dock{gap:10px}
+.dock{border-top-color:rgba(79,195,247,.2)!important}
+.fg-stage{border-color:rgba(255,213,79,.35)!important}
+.room{background:#0f172a!important;color:#f1f5f9!important}
 `;
   const st = document.createElement("style"); st.id = "casino-plus-css"; st.textContent = css; document.head.appendChild(st);
 

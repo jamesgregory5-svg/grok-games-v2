@@ -813,6 +813,7 @@ function casinoChrome(extra) {
     + "</div></header>" + (extra || "");
 }
 function paintXpSpend() {
+  return; // v2.4.27: floating XP to spend pill removed
   let el = document.getElementById("xp-spend");
   if (!el) {
     el = document.createElement("div"); el.id = "xp-spend";
