@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chess · Grok Games</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { background: #070b14; color: #e6eef7; font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  button { font: inherit; cursor: pointer; }
+  a { color: #4FC3F7; }
+  .top { display: flex; align-items: center; gap: 14px; padding: 12px 20px; border-bottom: 1px solid rgba(79,195,247,.18); }
+  .top h1 { margin: 0; font-size: 22px; letter-spacing: 1px; color: #4FC3F7; }
+  .top .sp { flex: 1; }
+  .btn { background: rgba(79,195,247,.1); color: #e6eef7; border: 1px solid rgba(79,195,247,.4); border-radius: 8px; padding: 8px 14px; font-weight: 600; }
+  .btn:hover { background: rgba(79,195,247,.22); }
+  .btn.pri { background: #4FC3F7; color: #04121c; border-color: #4FC3F7; }
+  .btn.pri:hover { background: #7fd4fa; }
+  .btn.danger { border-color: rgba(255,110,110,.5); color: #ff9a9a; }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 18px; }
+  /* lobby */
+  #lobby { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+  .card { background: #0c1322; border: 1px solid rgba(79,195,247,.18); border-radius: 14px; padding: 18px; }
+  .card h2 { margin: 0 0 10px; font-size: 18px; color: #4FC3F7; }
+  .card p { margin: 0 0 12px; color: #9fb3c8; font-size: 14px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+  label.opt { font-size: 13px; color: #9fb3c8; }
+  select, input[type=text] { background: #070b14; color: #e6eef7; border: 1px solid rgba(79,195,247,.35); border-radius: 8px; padding: 7px 10px; font: inherit; }
+  input.code { text-transform: uppercase; width: 110px; letter-spacing: 3px; font-weight: 700; }
+  .tables { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow: auto; }
+  .tbl { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; background: rgba(79,195,247,.06); border: 1px solid rgba(79,195,247,.15); }
+  .tbl .nm { flex: 1; font-weight: 600; }
+  .muted { color: #7f93a8; font-size: 13px; }
+  .msg { min-height: 20px; color: #ffd27a; font-size: 14px; margin-top: 8px; }
+  /* game */
+  #game { display: none; gap: 18px; align-items: flex-start; justify-content: center; flex-wrap: wrap; }
+  .boardCol { display: flex; flex-direction: column; gap: 6px; }
+  .pbar { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 8px; border-radius: 8px; background: #0c1322; border: 1px solid rgba(79,195,247,.15); }
+  .pbar.active { border-color: #4FC3F7; box-shadow: 0 0 10px rgba(79,195,247,.25); }
+  .pbar .nm { font-weight: 700; }
+  .pbar .caps { font-size: 18px; color: #b9c9d9; letter-spacing: 1px; }
+  .pbar .adv { font-size: 13px; color: #4FC3F7; font-weight: 700; }
+  .pbar .clk { margin-left: auto; font: 700 20px ui-monospace, Menlo, Consolas, monospace; padding: 2px 10px; border-radius: 6px; background: #070b14; border: 1px solid rgba(79,195,247,.25); }
+  .pbar .clk.low { color: #ff8a8a; border-color: #ff8a8a; }
+  #board { display: grid; grid-template-columns: repeat(8, 1fr); width: min(80vw, 70vh, 600px); aspect-ratio: 1; border: 3px solid #1b2a40; border-radius: 6px; overflow: hidden; user-select: none; touch-action: none; }
+  .sq { position: relative; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+  .sq.l { background: #cfe6f5; }
+  .sq.d { background: #2f5d80; }
+  .sq.last::after { content: ""; position: absolute; inset: 0; background: rgba(79,195,247,.42); pointer-events: none; }
+  .sq.sel::after { content: ""; position: absolute; inset: 0; background: rgba(255,214,90,.5); pointer-events: none; }
+  .sq .pc { position: relative; z-index: 2; font-size: min(10vw, 8.6vh, 74px); line-height: 1; pointer-events: none; }
+  .sq .pc.w { color: #ffffff; text-shadow: 0 0 2px #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 0 2px 3px rgba(0,0,0,.5); }
+  .sq .pc.b { color: #0b0f16; text-shadow: 0 0 1px #fff, 1px 0 0 #9fb3c8, -1px 0 0 #9fb3c8, 0 1px 0 #9fb3c8, 0 -1px 0 #9fb3c8, 0 2px 3px rgba(0,0,0,.4); }
+  .sq.dot::before { content: ""; position: absolute; z-index: 3; width: 28%; height: 28%; border-radius: 50%; background: rgba(10,30,50,.35); pointer-events: none; }
+  .sq.ring::before { content: ""; position: absolute; z-index: 3; inset: 4%; border-radius: 50%; border: 5px solid rgba(10,30,50,.38); pointer-events: none; }
+  .sq.chk { box-shadow: inset 0 0 0 3px #ff3b3b, inset 0 0 26px 8px rgba(255,40,40,.75); }
+  .sq .co { position: absolute; z-index: 4; font-size: 11px; font-weight: 700; pointer-events: none; }
+  .sq.l .co { color: #2f5d80; } .sq.d .co { color: #cfe6f5; }
+  .sq .co.f { bottom: 1px; right: 3px; } .sq .co.r { top: 1px; left: 3px; }
+  .side { width: 320px; display: flex; flex-direction: column; gap: 10px; }
+  .status { padding: 10px 12px; border-radius: 10px; background: #0c1322; border: 1px solid rgba(79,195,247,.25); font-weight: 700; min-height: 44px; }
+  .status.over { color: #4FC3F7; border-color: #4FC3F7; }
+  #moves { height: 260px; overflow: auto; background: #0c1322; border: 1px solid rgba(79,195,247,.15); border-radius: 10px; padding: 6px 8px; font: 14px ui-monospace, Menlo, Consolas, monospace; }
+  #moves .mv { display: grid; grid-template-columns: 34px 1fr 1fr; padding: 2px 4px; border-radius: 4px; }
+  #moves .mv:nth-child(odd) { background: rgba(79,195,247,.05); }
+  #moves .n { color: #7f93a8; }
+  .codeBox { display: flex; gap: 6px; align-items: center; font-size: 14px; }
+  .codeBox b { letter-spacing: 3px; color: #4FC3F7; font-size: 18px; }
+  .offer { padding: 10px; border-radius: 10px; background: rgba(255,214,90,.1); border: 1px solid rgba(255,214,90,.5); display: none; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .offer.show { display: flex; }
+  /* modal */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 50; }
+  .modal.show { display: flex; }
+  .modal .box { background: #0c1322; border: 1px solid #4FC3F7; border-radius: 14px; padding: 18px; text-align: center; }
+  .modal .pcs { display: flex; gap: 10px; margin-top: 10px; }
+  .modal .pcs button { font-size: 48px; width: 76px; height: 76px; border-radius: 10px; background: #2f5d80; border: 1px solid rgba(79,195,247,.5); }
+  .modal .pcs button.w { color: #fff; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; }
+  .modal .pcs button.b { color: #0b0f16; }
+  #dragGhost { position: fixed; z-index: 99; pointer-events: none; font-size: 64px; line-height: 1; display: none; transform: translate(-50%, -50%); }
+  @media (max-width: 720px) { .side { width: min(92vw, 600px); } }
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>CHESS</h1>
+  <span class="muted" id="modeLbl"></span>
+  <span class="sp"></span>
+  <a class="btn" href="../../index.html">Back to Hub</a>
+</div>
+<div class="wrap">
+  <div id="lobby">
+    <div class="card">
+      <h2>Play</h2>
+      <p>Solo and local games work offline too.</p>
+      <div class="row"><label class="opt">Time</label>
+        <select id="soloTc"><option value="0">Untimed</option><option value="3">3 min</option><option value="5">5 min</option><option value="10">10 min</option></select>
+        <label class="opt">Bot color</label>
+        <select id="botColor"><option value="w">White</option><option value="b">Black</option><option value="r">Random</option></select>
+      </div>
+      <div class="row"><button class="btn pri" id="btnBot">Play vs Bot</button><button class="btn" id="btnLocal">Local 2-Player</button></div>
+      <p class="muted">Earn XP: Online win +50, Online draw +20, Bot win +20. Chess XP caps at 250 per day.</p>
+    </div>
+    <div class="card">
+      <h2>Online</h2>
+      <div class="row"><label class="opt">Your color</label>
+        <select id="crColor"><option value="r">Random</option><option value="w">White</option><option value="b">Black</option></select>
+        <label class="opt">Time</label>
+        <select id="crTc"><option value="0">Untimed</option><option value="3">3 min</option><option value="5" selected>5 min</option><option value="10">10 min</option></select>
+      </div>
+      <div class="row"><button class="btn pri" id="btnCreate">Create Room</button></div>
+      <div class="row"><input type="text" id="joinCode" class="code" maxlength="4" placeholder="CODE"><button class="btn" id="btnJoin">Join by Code</button></div>
+      <div class="row" id="myRoom" style="display:none"></div>
+      <div class="msg" id="lobbyMsg"></div>
+    </div>
+    <div class="card">
+      <h2>Open Tables</h2>
+      <p>Waiting for an opponent. Click Join to sit down.</p>
+      <div class="tables" id="tables"><div class="muted">Loading...</div></div>
+      <div class="row"><button class="btn" id="btnQuick">Quick Match</button></div>
+    </div>
+  </div>
+
+  <div id="game">
+    <div class="boardCol">
+      <div class="pbar" id="barTop"><span class="nm" id="topName"></span><span class="caps" id="topCaps"></span><span class="adv" id="topAdv"></span><span class="clk" id="topClk"></span></div>
+      <div id="board"></div>
+      <div class="pbar" id="barBot"><span class="nm" id="botName"></span><span class="caps" id="botCaps"></span><span class="adv" id="botAdv"></span><span class="clk" id="botClk"></span></div>
+    </div>
+    <div class="side">
+      <div class="codeBox" id="gameCode" style="display:none">Room <b id="gameCodeVal"></b> <button class="btn" id="btnCopy2">Copy link</button></div>
+      <div class="status" id="status"></div>
+      <div class="offer" id="offerBox"><span id="offerTxt"></span><button class="btn pri" id="btnAccDraw">Accept</button><button class="btn" id="btnDecDraw">Decline</button></div>
+      <div id="moves"></div>
+      <div class="row">
+        <button class="btn" id="btnFlip">Flip board</button>
+        <button class="btn" id="btnDraw">Offer draw</button>
+        <button class="btn danger" id="btnResign">Resign</button>
+      </div>
+      <div class="row">
+        <button class="btn pri" id="btnRematch" style="display:none">Rematch</button>
+        <button class="btn" id="btnNew" style="display:none">New game</button>
+        <button class="btn" id="btnLobby">Lobby</button>
+      </div>
+      <div class="msg" id="gameMsg"></div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="promoModal"><div class="box"><b>Promote to</b><div class="pcs" id="promoPcs"></div></div></div>
+<div id="dragGhost"></div>
+
+<script src="engine.js"></script>
+<script>
+(function () {
+  "use strict";
+  var E = window.ChessEngine, $ = function (id) { return document.getElementById(id); };
+  var GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
+  var PVAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+  var START_COUNT = { p: 8, n: 2, b: 2, r: 2, q: 1 };
+
+  // ---------- state ----------
+  var G = null; // {mode:'bot'|'local'|'online', st, moves:[{san,from,to,cap}], flip, tc, clocks, running, lastTick, over, result, reason, myColor, botColor, code, xpDone}
+  var sel = -1, legalCache = [], promoPending = null;
+
+  function newGameState(mode, tc) {
+    var st = E.initial(); st.hist = [E.key(st)];
+    return { mode: mode, st: st, moves: [], flip: false, tc: +tc || 0, clocks: { w: (+tc || 0) * 60000, b: (+tc || 0) * 60000 }, running: false, lastTick: 0, over: false, result: null, reason: "", myColor: null, botColor: "b", code: null, xpDone: false, drawOffer: null, rematch: {}, resigned: null, flagged: null, agreedDraw: false };
+  }
+
+  // ---------- rendering ----------
+  function viewSquares() { var a = []; for (var r = 0; r < 8; r++) for (var f = 0; f < 8; f++) { var rr = G.flip ? 7 - r : r, ff = G.flip ? 7 - f : f; a.push(rr * 16 + ff); } return a; }
+  function render() {
+    if (!G) return;
+    var bd = $("board"); bd.innerHTML = "";
+    var sqs = viewSquares(), last = G.moves.length ? G.moves[G.moves.length - 1] : null;
+    var chkSq = -1;
+    if (E.inCheck(G.st)) { for (var i = 0; i < 128; i++) if ((i & 0x88) === 0 && G.st.b[i] && G.st.b[i].toLowerCase() === "k" && ((G.st.b[i] === "K") === (G.st.turn === "w"))) chkSq = i; }
+    var targets = {};
+    if (sel >= 0) legalCache.filter(function (m) { return m.from === sel; }).forEach(function (m) { targets[m.to] = m.cap || m.ep ? "ring" : "dot"; });
+    sqs.forEach(function (sq, idx) {
+      var d = document.createElement("div");
+      var light = (((sq >> 4) + (sq & 7)) & 1) === 0;
+      d.className = "sq " + (light ? "l" : "d");
+      d.dataset.sq = sq;
+      if (last && (last.from === sq || last.to === sq)) d.classList.add("last");
+      if (sel === sq) d.classList.add("sel");
+      if (chkSq === sq) d.classList.add("chk");
+      if (targets[sq]) d.classList.add(targets[sq]);
+      var p = G.st.b[sq];
+      if (p) { var s = document.createElement("span"); s.className = "pc " + (p === p.toUpperCase() ? "w" : "b"); s.textContent = GLYPH[p.toLowerCase()] + "\uFE0E"; d.appendChild(s); }
+      if (idx % 8 === 0) { var c = document.createElement("span"); c.className = "co r"; c.textContent = 8 - (sq >> 4); d.appendChild(c); }
+      if (idx >= 56) { var c2 = document.createElement("span"); c2.className = "co f"; c2.textContent = "abcdefgh"[sq & 7]; d.appendChild(c2); }
+      bd.appendChild(d);
+    });
+    renderBars(); renderMoves(); renderStatus();
+  }
+  function captured() {
+    var cnt = { w: { p: 0, n: 0, b: 0, r: 0, q: 0 }, b: { p: 0, n: 0, b: 0, r: 0, q: 0 } }, mat = { w: 0, b: 0 };
+    for (var i = 0; i < 128; i++) { if (i & 0x88) continue; var p = G.st.b[i]; if (!p) continue; var t = p.toLowerCase(); if (t === "k") continue; var c = p === p.toUpperCase() ? "w" : "b"; cnt[c][t]++; mat[c] += PVAL[t]; }
+    var out = { w: "", b: "" };
+    ["q", "r", "b", "n", "p"].forEach(function (t) {
+      for (var k = cnt.w[t]; k < START_COUNT[t]; k++) out.w += GLYPH[t] + "\uFE0E"; // white pieces captured (shown by black)
+      for (var j = cnt.b[t]; j < START_COUNT[t]; j++) out.b += GLYPH[t] + "\uFE0E";
+    });
+    return { capsByWhite: out.b, capsByBlack: out.w, diff: mat.w - mat.b };
+  }
+  function names() {
+    if (G.mode === "bot") return { w: G.botColor === "w" ? "Bot" : meName, b: G.botColor === "b" ? "Bot" : meName };
+    if (G.mode === "local") return { w: "White", b: "Black" };
+    return { w: G.names ? G.names.w : "White", b: G.names ? G.names.b : "Black" };
+  }
+  function renderBars() {
+    var top = G.flip ? "w" : "b", bot = G.flip ? "b" : "w", n = names(), cap = captured();
+    [[top, "Top"], [bot, "Bot"]].forEach(function (x) {
+      var c = x[0], s = x[1];
+      $(s.toLowerCase() + "Name").textContent = n[c] + (G.mode === "online" && G.myColor === c ? " (you)" : "");
+      $(s.toLowerCase() + "Caps").textContent = c === "w" ? cap.capsByWhite : cap.capsByBlack;
+      var adv = c === "w" ? cap.diff : -cap.diff;
+      $(s.toLowerCase() + "Adv").textContent = adv > 0 ? "+" + adv : "";
+      var ck = $(s.toLowerCase() + "Clk");
+      if (G.tc) { ck.style.display = ""; ck.textContent = fmt(G.clocks[c]); ck.classList.toggle("low", G.clocks[c] < 20000); } else ck.style.display = "none";
+      $("bar" + s).classList.toggle("active", !G.over && G.st.turn === c);
+    });
+  }
+  function fmt(ms) { ms = Math.max(0, ms); var t = Math.ceil(ms / 1000), m = Math.floor(t / 60), s = t % 60; if (ms < 20000 && ms > 0) return m + ":" + (s < 10 ? "0" : "") + s + "." + Math.floor((ms % 1000) / 100); return m + ":" + (s < 10 ? "0" : "") + s; }
+  function renderMoves() {
+    var h = "";
+    for (var i = 0; i < G.moves.length; i += 2) h += '<div class="mv"><span class="n">' + (i / 2 + 1) + '.</span><span>' + G.moves[i].san + '</span><span>' + (G.moves[i + 1] ? G.moves[i + 1].san : "") + "</span></div>";
+    $("moves").innerHTML = h || '<div class="muted">No moves yet</div>';
+    $("moves").scrollTop = $("moves").scrollHeight;
+  }
+  function colorName(c) { return c === "w" ? "White" : "Black"; }
+  function renderStatus() {
+    var s = $("status"), txt;
+    s.classList.toggle("over", G.over);
+    if (G.over) {
+      if (G.result === "draw") txt = "Draw" + (G.reason ? " by " + G.reason : "");
+      else txt = colorName(G.result) + " wins" + (G.reason ? " by " + G.reason : "");
+      if (G.mode !== "local" && G.myColor) {
+        if (G.result === "draw") txt += " · You drew";
+        else txt += G.result === G.myColor ? " · You won!" : " · You lost";
+      }
+    } else if (G.mode === "online" && !G.oppJoined) txt = "Waiting for an opponent to join...";
+    else {
+      txt = colorName(G.st.turn) + " to move";
+      if (G.mode === "online") txt += G.st.turn === G.myColor ? " (your turn)" : " (opponent)";
+      if (G.mode === "bot") txt += G.st.turn === G.botColor ? " (Bot thinking...)" : " (your turn)";
+      if (E.inCheck(G.st)) txt += " · Check!";
+    }
+    s.textContent = txt;
+    var mine = canMove();
+    $("btnDraw").style.display = G.mode === "bot" ? "none" : "";
+    $("btnDraw").disabled = G.over || (G.mode === "online" && !G.oppJoined);
+    $("btnResign").disabled = G.over || (G.mode === "online" && !G.oppJoined);
+    var over = G.over;
+    $("btnRematch").style.display = over && G.mode === "online" ? "" : "none";
+    $("btnNew").style.display = over && G.mode !== "online" ? "" : "none";
+    if (G.mode === "online" && over) $("btnRematch").textContent = G.rematch && G.myColor && G.rematch[G.myColor] ? "Rematch requested..." : (G.rematch && G.rematch[G.myColor === "w" ? "b" : "w"] ? "Accept rematch" : "Rematch");
+    // draw offer
+    var ob = $("offerBox"); ob.classList.remove("show");
+    if (!G.over && G.drawOffer) {
+      if (G.mode === "local") { ob.classList.add("show"); $("offerTxt").textContent = colorName(G.drawOffer) + " offers a draw. " + colorName(G.drawOffer === "w" ? "b" : "w") + ", accept?"; }
+      else if (G.mode === "online" && G.drawOffer !== G.myColor) { ob.classList.add("show"); $("offerTxt").textContent = "Opponent offers a draw"; }
+      else if (G.mode === "online") $("gameMsg").textContent = "Draw offer sent";
+    }
+    void mine;
+  }
+
+  // ---------- moves ----------
+  function myTurnColor() { return G.st.turn; }
+  function canMove() {
+    if (!G || G.over) return false;
+    if (G.mode === "bot") return G.st.turn !== G.botColor;
+    if (G.mode === "online") return G.oppJoined && G.st.turn === G.myColor;
+    return true;
+  }
+  function refreshLegal() { legalCache = E.legal(G.st); }
+  function tryMove(from, to) {
+    if (!canMove()) return false;
+    var ms = legalCache.filter(function (m) { return m.from === from && m.to === to; });
+    if (!ms.length) return false;
+    if (ms[0].promo) { promoPending = { from: from, to: to }; showPromo(); return true; }
+    doMove(from, to);
+    return true;
+  }
+  function showPromo() {
+    var c = G.st.turn, box = $("promoPcs"); box.innerHTML = "";
+    ["q", "r", "b", "n"].forEach(function (t) { var b = document.createElement("button"); b.className = c; b.textContent = GLYPH[t] + "\uFE0E"; b.onclick = function () { $("promoModal").classList.remove("show"); var p = promoPending; promoPending = null; if (p) doMove(p.from, p.to, t); }; box.appendChild(b); });
+    $("promoModal").classList.add("show");
+  }
+  function doMove(from, to, promo) {
+    var r = E.play(G.st, from, to, promo);
+    if (!r) return;
+    sel = -1;
+    applyLocal(r);
+    if (G.mode === "online") pushMove(r);
+    else afterMove();
+  }
+  function applyLocal(r) {
+    tickClock();
+    G.st = r.state;
+    if (!G.st.hist) G.st.hist = [];
+    G.moves.push({ san: r.san, from: r.move.from, to: r.move.to });
+    G.drawOffer = null; $("gameMsg").textContent = "";
+    refreshLegal();
+    render();
+  }
+  function afterMove() {
+    checkEnd();
+    if (!G.over && G.mode === "bot" && G.st.turn === G.botColor) setTimeout(botMove, 250);
+    render();
+  }
+  function checkEnd() {
+    if (G.over) return;
+    var st = E.status(G.st, legalCache);
+    if (st.over) endGame(st.result, st.reason);
+  }
+  function endGame(result, reason) {
+    if (G.over) return;
+    G.over = true; G.result = result; G.reason = reason; G.running = false; sel = -1;
+    if (G.mode === "online") { if (isHost()) writeEnd(result, reason); }
+    awardForGame();
+    render();
+  }
+  function botMove() {
+    if (!G || G.over || G.mode !== "bot" || G.st.turn !== G.botColor) return;
+    var m = E.bestMove(G.st, 3);
+    if (!m) { checkEnd(); return; }
+    var r = E.play(G.st, m.from, m.to, m.promo);
+    applyLocal(r); checkEnd(); render();
+  }
+
+  // ---------- clocks ----------
+  function tickClock() {
+    if (!G || !G.tc || !G.running || G.over) { if (G) G.lastTick = Date.now(); return; }
+    var now = Date.now(), dt = now - G.lastTick; G.lastTick = now;
+    var c = G.st.turn;
+    G.clocks[c] -= dt;
+    if (G.clocks[c] <= 0) { G.clocks[c] = 0; onFlag(c); }
+  }
+  function onFlag(c) {
+    if (G.over) return;
+    if (G.mode === "online" && !(G.myColor === c || isHost())) return; // either player may claim; host finalizes
+    var winner = c === "w" ? "b" : "w";
+    G.flagged = c;
+    if (G.mode === "online") { roomRef().child("flag").set(c); }
+    endGame(winner, "time");
+  }
+  setInterval(function () { if (G && G.tc && G.running && !G.over) { tickClock(); renderBars(); } }, 100);
+
+  // ---------- XP ----------
+  var meName = "Player", me = null, db = null, ONLINE = false;
+  function awardForGame() {
+    if (G.xpDone || !G.myColor && G.mode !== "bot") { G.xpDone = true; return; }
+    G.xpDone = true;
+    var amt = 0;
+    if (G.mode === "online") { if (G.moves.length < 2) return; if (G.result === "draw") amt = 20; else if (G.result === G.myColor) amt = 50; }
+    else if (G.mode === "bot") { if (G.result === G.myColor && G.moves.length >= 4) amt = 20; }
+    if (!amt) return;
+    try {
+      var k = "ggChessXp_" + (me || "local") + "_" + new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+      var used = +(localStorage.getItem(k) || 0), room = Math.max(0, 250 - used);
+      amt = Math.min(amt, room);
+      if (amt <= 0) { $("gameMsg").textContent = "Daily Chess XP cap reached (250)"; return; }
+      localStorage.setItem(k, used + amt);
+    } catch (e) {}
+    if (window.GrokAuth && GrokAuth.awardXp) GrokAuth.awardXp(amt);
+  }
+
+  // ---------- input ----------
+  var drag = null;
+  $("board").addEventListener("pointerdown", function (e) {
+    var sqEl = e.target.closest(".sq"); if (!sqEl || !G) return;
+    var sq = +sqEl.dataset.sq;
+    if (sel >= 0 && sel !== sq && tryMove(sel, sq)) { e.preventDefault(); return; }
+    if (canMove() && G.st.b[sq] && ((G.st.b[sq] === G.st.b[sq].toUpperCase()) === (G.st.turn === "w"))) {
+      sel = sq; render();
+      drag = { from: sq, x: e.clientX, y: e.clientY, moved: false, p: G.st.b[sq] };
+    } else { sel = -1; render(); }
+    e.preventDefault();
+  });
+  window.addEventListener("pointermove", function (e) {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 6) { drag.moved = true; var g = $("dragGhost"); g.style.display = "block"; g.textContent = GLYPH[drag.p.toLowerCase()] + "\uFE0E"; g.style.color = drag.p === drag.p.toUpperCase() ? "#fff" : "#111"; }
+    if (drag.moved) { $("dragGhost").style.left = e.clientX + "px"; $("dragGhost").style.top = e.clientY + "px"; }
+  });
+  window.addEventListener("pointerup", function (e) {
+    if (!drag) return;
+    $("dragGhost").style.display = "none";
+    if (drag.moved) {
+      var el = document.elementFromPoint(e.clientX, e.clientY), sqEl = el && el.closest && el.closest(".sq");
+      if (sqEl) { var to = +sqEl.dataset.sq; if (to !== drag.from) { if (!tryMove(drag.from, to)) { sel = -1; render(); } } }
+    }
+    drag = null;
+  });
+
+  // ---------- screens ----------
+  function showGame() { $("lobby").style.display = "none"; $("game").style.display = "flex"; }
+  function showLobby() { leaveRoom(); G = null; $("game").style.display = "none"; $("lobby").style.display = "grid"; $("modeLbl").textContent = ""; $("gameCode").style.display = "none"; listenTables(); }
+  $("btnLobby").onclick = showLobby;
+  $("btnFlip").onclick = function () { if (G) { G.flip = !G.flip; render(); } };
+  $("btnNew").onclick = function () { if (!G) return; if (G.mode === "bot") startBot(); else startLocal(); };
+  $("btnResign").onclick = function () {
+    if (!G || G.over) return;
+    var c = G.mode === "local" ? G.st.turn : G.myColor;
+    if (G.mode === "online" && !confirm("Resign this game?")) return;
+    if (G.mode === "online") roomRef().child("resign").set(c);
+    endGame(c === "w" ? "b" : "w", "resignation");
+  };
+  $("btnDraw").onclick = function () {
+    if (!G || G.over) return;
+    if (G.mode === "local") {
+      if (G.drawOffer && G.drawOffer !== G.st.turn) { G.agreedDraw = true; endGame("draw", "agreement"); return; }
+      G.drawOffer = G.st.turn; render(); return;
+    }
+    if (G.mode === "online") { if (G.drawOffer && G.drawOffer !== G.myColor) { acceptDraw(); return; } roomRef().child("drawOffer").set(G.myColor); G.drawOffer = G.myColor; render(); }
+  };
+  function acceptDraw() { if (G.mode === "online") roomRef().child("drawAgreed").set(true); G.agreedDraw = true; endGame("draw", "agreement"); }
+  $("btnAccDraw").onclick = function () { if (!G) return; if (G.mode === "local" || G.mode === "online") { G.agreedDraw = true; if (G.mode === "online") roomRef().child("drawAgreed").set(true); endGame("draw", "agreement"); } };
+  $("btnDecDraw").onclick = function () { if (!G) return; if (G.mode === "online") roomRef().child("drawOffer").remove(); G.drawOffer = null; $("gameMsg").textContent = "Draw offer declined"; render(); };
+  $("btnRematch").onclick = function () { if (!G || G.mode !== "online") return; roomRef().child("rematch/" + G.myColor).set(true); };
+  function startBot() {
+    var c = $("botColor").value; if (c === "r") c = Math.random() < 0.5 ? "w" : "b";
+    G = newGameState("bot", $("soloTc").value); G.botColor = c; G.myColor = c === "w" ? "b" : "w"; G.flip = G.myColor === "b";
+    G.running = !!G.tc; G.lastTick = Date.now();
+    refreshLegal(); $("modeLbl").textContent = "vs Bot"; showGame(); render();
+    if (G.st.turn === G.botColor) setTimeout(botMove, 300);
+  }
+  function startLocal() {
+    G = newGameState("local", $("soloTc").value); G.running = !!G.tc; G.lastTick = Date.now();
+    refreshLegal(); $("modeLbl").textContent = "Local 2-Player"; showGame(); render();
+  }
+  $("btnBot").onclick = startBot; $("btnLocal").onclick = startLocal;
+
+  // ---------- online ----------
+  var curRoom = null, roomL = null, tablesL = null, myCreated = null, pendingJoinCode = null;
+  function roomRef(code) { return db.ref("chess/rooms/" + (code || curRoom)); }
+  function isHost() { return G && G.hostUid === me; }
+  function setMsg(t) { $("lobbyMsg").textContent = t || ""; }
+  function genCode() { var s = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", o = ""; for (var i = 0; i < 4; i++) o += s[Math.floor(Math.random() * s.length)]; return o; }
+  function roomLink(c) { return location.origin + location.pathname + "?room=" + c; }
+  function copyLink(c) { var l = roomLink(c); if (navigator.clipboard) navigator.clipboard.writeText(l).then(function () { setMsg("Link copied"); $("gameMsg").textContent = "Link copied"; }, function () { prompt("Copy link", l); }); else prompt("Copy link", l); }
+  $("btnCopy2").onclick = function () { if (curRoom) copyLink(curRoom); };
+  function needOnline() { if (!ONLINE) { setMsg("Online play needs a signed in account"); return false; } return true; }
+
+  function createRoom() {
+    if (!needOnline()) return;
+    var code = genCode(), tc = +$("crTc").value, pref = $("crColor").value;
+    var hostColor = pref === "r" ? (Math.random() < 0.5 ? "w" : "b") : pref;
+    roomRef(code).once("value").then(function (s) {
+      if (s.exists()) return createRoom();
+      return roomRef(code).set({ host: me, hostName: meName, hostColor: hostColor, tc: tc, status: "waiting", created: firebase.database.ServerValue.TIMESTAMP, players: {} }).then(function () {
+        myCreated = code; showMyRoom(code); enterRoom(code);
+      });
+    }).catch(function (e) { setMsg("Could not create room: " + e.message); });
+  }
+  function showMyRoom(code) {
+    var box = $("myRoom"); box.style.display = "flex";
+    box.innerHTML = '<span>Your room code:</span> <b style="letter-spacing:3px;color:#4FC3F7;font-size:20px">' + code + '</b> <button class="btn" id="cpMy">Copy link</button> <button class="btn danger" id="cancelMy">Cancel</button>';
+    $("cpMy").onclick = function () { copyLink(code); };
+    $("cancelMy").onclick = function () { if (myCreated) roomRef(myCreated).remove().catch(function () {}); myCreated = null; box.style.display = "none"; leaveRoom(); };
+  }
+  function joinRoom(code) {
+    if (!needOnline()) return;
+    code = (code || "").toUpperCase().trim();
+    if (!/^[A-Z0-9]{4}$/.test(code)) { setMsg("Enter a 4 character room code"); return; }
+    roomRef(code).once("value").then(function (s) {
+      var r = s.val();
+      if (!r) { setMsg("Room " + code + " not found"); return; }
+      if (r.host === me || (r.players && r.players.guest === me)) { enterRoom(code); return; }
+      if (r.status !== "waiting" || (r.players && r.players.guest)) { setMsg("Room " + code + " is full or already started"); return; }
+      var gc = r.hostColor === "w" ? "b" : "w";
+      return roomRef(code).update({ "players/guest": me, "players/guestName": meName, status: "playing", startAt: firebase.database.ServerValue.TIMESTAMP }).then(function () { enterRoom(code); });
+    }).catch(function (e) { setMsg("Could not join: " + e.message); });
+  }
+  function leaveRoom() {
+    if (roomL && curRoom) roomRef().off("value", roomL);
+    roomL = null;
+    if (curRoom && G && G.mode === "online" && !G.over && G.oppJoined && G.myColor) { /* leaving mid-game counts as resign */ roomRef().child("resign").set(G.myColor).catch(function () {}); }
+    if (myCreated && curRoom === myCreated) { roomRef(myCreated).once("value").then(function (s) { var r = s.val(); if (r && r.status === "waiting") roomRef(myCreated).remove(); }); myCreated = null; $("myRoom").style.display = "none"; }
+    curRoom = null;
+  }
+  function enterRoom(code) {
+    if (roomL && curRoom) roomRef().off("value", roomL);
+    curRoom = code; stopTables();
+    roomL = roomRef().on("value", function (s) { onRoom(s.val()); });
+  }
+  function rebuildFromMoves(list) {
+    var st = E.initial(); st.hist = [E.key(st)]; var moves = [];
+    for (var i = 0; i < list.length; i++) {
+      var u = list[i]; if (!u) continue;
+      var r = E.play(st, E.fromAlg(u.slice(0, 2)), E.fromAlg(u.slice(2, 4)), u[4]);
+      if (!r) break;
+      st = r.state; moves.push({ san: r.san, from: r.move.from, to: r.move.to });
+    }
+    return { st: st, moves: moves };
+  }
+  function onRoom(r) {
+    if (!r) { if (G && G.mode === "online") { $("gameMsg").textContent = "Room closed"; } return; }
+    var guest = r.players && r.players.guest, iAmHost = r.host === me;
+    var myColor = iAmHost ? r.hostColor : (r.hostColor === "w" ? "b" : "w");
+    var names = { w: r.hostColor === "w" ? r.hostName : ((r.players && r.players.guestName) || "Waiting..."), b: r.hostColor === "b" ? r.hostName : ((r.players && r.players.guestName) || "Waiting...") };
+    var list = r.moves ? (Array.isArray(r.moves) ? r.moves : Object.keys(r.moves).sort(function (a, b) { return a - b; }).map(function (k) { return r.moves[k]; })) : [];
+    var gid = r.game || 1;
+    if (!G || G.mode !== "online" || G.code !== curRoom || G.game !== gid) {
+      G = newGameState("online", r.tc); G.code = curRoom; G.game = gid;
+    }
+    G.hostUid = r.host; G.myColor = myColor; G.names = names; G.oppJoined = !!guest; G.flip = myColor === "b";
+    G.tc = +r.tc || 0;
+    var rb = rebuildFromMoves(list);
+    var changed = rb.moves.length !== G.moves.length;
+    G.st = rb.st; G.moves = rb.moves;
+    sel = -1; refreshLegal();
+    G.drawOffer = r.drawOffer || null; G.rematch = r.rematch || {};
+    // clocks
+    if (G.tc) {
+      var base = { w: G.tc * 60000, b: G.tc * 60000 };
+      var lt = r.lastMoveAt || r.startAt || Date.now();
+      // subtract time spent by each side: recompute from move timestamps if present
+      if (r.clocks) { base.w = r.clocks.w; base.b = r.clocks.b; }
+      if (guest && !r.over && !r.resign && !r.flag && !r.drawAgreed) { base[G.st.turn] -= Math.max(0, Date.now() - lt + skew); }
+      G.clocks = base; G.running = !!guest; G.lastTick = Date.now();
+    }
+    G.over = false; G.result = null; G.reason = "";
+    showGame(); $("modeLbl").textContent = "Online"; $("gameCode").style.display = guest ? "none" : "flex"; $("gameCodeVal").textContent = curRoom;
+    if (r.status === "waiting" && iAmHost) showMyRoom(curRoom);
+    if (guest) { $("myRoom").style.display = "none"; myCreated = null; }
+    var st = E.status(G.st, legalCache);
+    if (r.resign) { G.over = true; G.result = r.resign === "w" ? "b" : "w"; G.reason = "resignation"; }
+    else if (r.flag) { G.over = true; G.result = r.flag === "w" ? "b" : "w"; G.reason = "time"; }
+    else if (r.drawAgreed) { G.over = true; G.result = "draw"; G.reason = "agreement"; }
+    else if (st.over) { G.over = true; G.result = st.result; G.reason = st.reason; }
+    if (G.over) { G.running = false; if (isHost() && !r.over) writeEnd(G.result, G.reason); awardForGame(); }
+    else if (G.tc && guest && G.clocks[G.st.turn] <= 0) onFlag(G.st.turn);
+    // rematch both agreed -> host resets
+    if (G.over && r.rematch && r.rematch.w && r.rematch.b && isHost()) {
+      roomRef().update({ moves: null, resign: null, flag: null, drawAgreed: null, drawOffer: null, rematch: null, over: null, clocks: null, game: gid + 1, hostColor: r.hostColor === "w" ? "b" : "w", startAt: firebase.database.ServerValue.TIMESTAMP, lastMoveAt: firebase.database.ServerValue.TIMESTAMP });
+    }
+    void changed;
+    render();
+  }
+  function writeEnd(result, reason) { roomRef().update({ over: { result: result, reason: reason }, status: "done" }).catch(function () {}); }
+  function pushMove(r) {
+    var idx = G.moves.length - 1, u = E.alg(r.move.from) + E.alg(r.move.to) + (r.move.promo || "");
+    var upd = {}; upd["moves/" + idx] = u; upd["lastMoveAt"] = firebase.database.ServerValue.TIMESTAMP; upd["drawOffer"] = null;
+    if (G.tc) {
+      // store remaining clocks after this move (the mover used time since last move)
+      upd["clocks/w"] = Math.round(G.clocks.w); upd["clocks/b"] = Math.round(G.clocks.b);
+    }
+    roomRef().update(upd).catch(function (e) { $("gameMsg").textContent = "Move sync failed: " + e.message; });
+  }
+  var skew = 0;
+
+  // tables
+  function stopTables() { if (tablesL && db) { db.ref("chess/rooms").off("value", tablesL); tablesL = null; } }
+  var openTables = [];
+  function listenTables() {
+    if (!ONLINE || tablesL) { if (!ONLINE) $("tables").innerHTML = '<div class="muted">Sign in to see online tables</div>'; return; }
+    tablesL = db.ref("chess/rooms").on("value", function (s) {
+      var all = s.val() || {}, now = Date.now() - skew; openTables = [];
+      Object.keys(all).forEach(function (c) {
+        var r = all[c]; if (!r) return;
+        var age = now - (r.created || now);
+        // stale cleanup: waiting rooms older than 15 min, finished rooms older than 1 hour
+        if (r.host === me && ((r.status === "waiting" && age > 15 * 60000) || (r.status === "done" && now - (r.startAt || r.created || now) > 60 * 60000))) { roomRef(c).remove().catch(function () {}); return; }
+        if (r.status === "waiting" && !(r.players && r.players.guest) && age < 15 * 60000 && r.host !== me) openTables.push({ code: c, r: r });
+      });
+      var box = $("tables");
+      if (!openTables.length) { box.innerHTML = '<div class="muted">No open tables right now. Create a room!</div>'; return; }
+      box.innerHTML = "";
+      openTables.forEach(function (t) {
+        var d = document.createElement("div"); d.className = "tbl";
+        d.innerHTML = '<span class="nm"></span><span class="muted">' + (t.r.tc ? t.r.tc + " min" : "Untimed") + '</span><button class="btn pri">Join</button>';
+        d.querySelector(".nm").textContent = (t.r.hostName || "Player") + " · " + t.code;
+        d.querySelector("button").onclick = function () { joinRoom(t.code); };
+        box.appendChild(d);
+      });
+    });
+  }
+  $("btnCreate").onclick = createRoom;
+  $("btnJoin").onclick = function () { joinRoom($("joinCode").value); };
+  $("joinCode").addEventListener("keydown", function (e) { if (e.key === "Enter") joinRoom($("joinCode").value); });
+  $("btnQuick").onclick = function () {
+    if (!needOnline()) return;
+    if (openTables.length) joinRoom(openTables[0].code);
+    else { setMsg("No open tables, created one for you"); createRoom(); }
+  };
+  window.addEventListener("beforeunload", function () { if (myCreated && db) roomRef(myCreated).remove(); });
+
+  // ---------- boot ----------
+  GrokAuth.whenReady().then(function () {
+    meName = String((GrokAuth.currentUser && GrokAuth.currentUser()) || "Player").slice(0, 24);
+    me = GrokAuth.currentUid && GrokAuth.currentUid();
+    ONLINE = !!(GrokAuth.usesOnlineAccounts && GrokAuth.usesOnlineAccounts() && me && window.firebase && firebase.database);
+    if (ONLINE) {
+      db = firebase.database();
+      db.ref(".info/serverTimeOffset").on("value", function (s) { skew = s.val() || 0; });
+    }
+    listenTables();
+    var q = new URLSearchParams(location.search).get("room");
+    if (q && ONLINE) joinRoom(q);
+  });
+})();
+</script>
+</body>
+</html>

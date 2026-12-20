@@ -1211,6 +1211,15 @@
           }
         }
       }
+    },
+    "chess": {
+      "rooms": {
+        ".read": "auth != null",
+        "$code": {
+          ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && ((!data.exists() && newData.child('host').val() === auth.uid) || (data.exists() && (data.child('host').val() === auth.uid || data.child('players/guest').val() === auth.uid || (!newData.exists() && false) || (data.child('status').val() === 'waiting' && newData.child('players/guest').val() === auth.uid))))",
+          ".validate": "!newData.exists() || newData.hasChildren(['host','hostName','hostColor','tc','status'])"
+        }
+      }
     }
   }
 }
