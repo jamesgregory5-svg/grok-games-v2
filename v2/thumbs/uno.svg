@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360">
+<defs>
+<radialGradient id="felt" cx=".5" cy=".45" r=".75"><stop offset="0" stop-color="#1f8a55"/><stop offset=".6" stop-color="#12583a"/><stop offset="1" stop-color="#061a12"/></radialGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe27a"/><stop offset="1" stop-color="#e0a400"/></linearGradient>
+<linearGradient id="shine" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".35"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+</defs>
+<rect width="360" height="360" fill="url(#felt)"/>
+<ellipse cx="180" cy="190" rx="150" ry="105" fill="none" stroke="#ffe9a8" stroke-opacity=".35" stroke-width="4" stroke-dasharray="14 10"/>
+<g transform="rotate(-18 120 200)">
+<rect x="62" y="118" width="112" height="166" rx="14" fill="#fff"/>
+<rect x="68" y="124" width="100" height="154" rx="10" fill="#1e78d6"/>
+<ellipse cx="118" cy="201" rx="42" ry="66" fill="#fff" transform="rotate(-28 118 201)"/>
+<text x="118" y="222" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-style="italic" font-size="70" fill="#1e78d6" text-anchor="middle">2</text>
+</g>
+<g transform="rotate(4 185 190)">
+<rect x="124" y="104" width="116" height="172" rx="14" fill="#fff"/>
+<rect x="130" y="110" width="104" height="160" rx="10" fill="#e53935"/>
+<ellipse cx="182" cy="190" rx="44" ry="68" fill="#fff" transform="rotate(-28 182 190)"/>
+<text x="182" y="212" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-style="italic" font-size="72" fill="#e53935" text-anchor="middle">7</text>
+<rect x="124" y="104" width="116" height="172" rx="14" fill="url(#shine)"/>
+</g>
+<g transform="rotate(20 250 200)">
+<rect x="192" y="116" width="112" height="166" rx="14" fill="#fff"/>
+<rect x="198" y="122" width="100" height="154" rx="10" fill="#1b1b1f"/>
+<ellipse cx="248" cy="199" rx="42" ry="66" transform="rotate(-28 248 199)" fill="#e53935"/>
+<path d="M248 133 A42 66 0 0 1 290 199 L248 199Z" fill="#f7c511" transform="rotate(-28 248 199)" opacity="0"/>
+<clipPath id="ovc"><ellipse cx="248" cy="199" rx="42" ry="66" transform="rotate(-28 248 199)"/></clipPath>
+<g clip-path="url(#ovc)"><rect x="200" y="130" width="48" height="70" fill="#e53935"/><rect x="248" y="130" width="48" height="70" fill="#1e78d6"/><rect x="200" y="200" width="48" height="70" fill="#f7c511"/><rect x="248" y="200" width="48" height="70" fill="#3faa46"/></g>
+<text x="250" y="216" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-style="italic" font-size="46" fill="#fff" stroke="#000" stroke-width="2" text-anchor="middle">+4</text>
+</g>
+<g transform="rotate(-8 180 62)">
+<rect x="92" y="30" width="176" height="62" rx="16" fill="#e53935" stroke="#fff" stroke-width="4"/>
+<text x="180" y="78" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-style="italic" font-size="50" fill="#f7c511" stroke="#7a1414" stroke-width="2" text-anchor="middle">UNO!</text>
+</g>
+<g transform="translate(268 292)">
+<circle r="34" fill="url(#gold)" stroke="#fff" stroke-width="3"/>
+<text y="9" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="26" fill="#3a2400" text-anchor="middle">+4</text>
+</g>
+</svg>

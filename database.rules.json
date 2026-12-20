@@ -1262,6 +1262,36 @@
           }
         }
       }
+    },
+    "impostor": {
+      "rooms": {
+        ".read": "auth != null",
+        "$code": {
+          ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/)"
+        }
+      },
+      "private": {
+        "$code": {
+          "secret": {
+            ".read": "auth != null && (!data.exists() || root.child('impostor/rooms/' + $code + '/state/host').val() === auth.uid)",
+            ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && (!root.child('impostor/rooms/' + $code + '/state/host').exists() || root.child('impostor/rooms/' + $code + '/state/host').val() === auth.uid)"
+          },
+          "roles": {
+            "$uid": {
+              ".read": "auth != null && (auth.uid === $uid || root.child('impostor/rooms/' + $code + '/state/host').val() === auth.uid)",
+              ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/) && (!root.child('impostor/rooms/' + $code + '/state/host').exists() || root.child('impostor/rooms/' + $code + '/state/host').val() === auth.uid)"
+            }
+          }
+        }
+      }
+    },
+    "uno": {
+      "rooms": {
+        ".read": "auth != null",
+        "$code": {
+          ".write": "auth != null && $code.matches(/^[A-Z0-9]{4}$/)"
+        }
+      }
     }
   }
 }

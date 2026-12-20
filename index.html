@@ -326,7 +326,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.72";
+    const HUB_BUILD = "2.4.73";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -359,6 +359,20 @@
         description: "Plague Inc.: release a deadly pathogen on a living world map, evolve transmission, symptoms and abilities with DNA, and wipe out humanity before the world finds a cure.",
         href: "games/plague/index.html",
         accent: "linear-gradient(160deg, #ff4d5e 0%, #06131f 55%, #ff4d5e 100%)"
+      },
+      {
+        id: "impostor",
+        title: "Impostor",
+        description: "Multiplayer word party game: everyone gets the secret word except the Impostor. Give clues, spot the faker, vote them out, or play solo vs bots.",
+        href: "games/impostor/index.html",
+        accent: "linear-gradient(160deg, #ff3b5c 0%, #10172b 55%, #38bdf8 100%)"
+      },
+      {
+        id: "uno",
+        title: "Live Uno",
+        description: "2-6 player live Uno card tables with room codes, stackable +2/+4 rules, UNO callouts and catches, Season XP, or instant Quick Play vs bots.",
+        href: "games/uno/index.html",
+        accent: "linear-gradient(160deg, #ef4444 0%, #0b2b1e 55%, #facc15 100%)"
       },
       {
         id: "feed",
