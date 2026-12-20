@@ -888,6 +888,31 @@
             }
           }
         }
+      },
+      "wins": {
+        ".read": "auth != null",
+        ".indexOn": [
+          "at"
+        ],
+        "$id": {
+          ".write": "auth != null && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['n','g','w','at']) && newData.child('n').isString() && newData.child('n').val().length > 0 && newData.child('n').val().length <= 24 && newData.child('g').isString() && newData.child('g').val().length <= 16 && newData.child('w').isNumber() && newData.child('w').val() >= 100 && newData.child('w').val() <= 1000000000 && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000",
+          "n": {
+            ".validate": true
+          },
+          "g": {
+            ".validate": true
+          },
+          "w": {
+            ".validate": true
+          },
+          "at": {
+            ".validate": true
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     },
     "pong": {
@@ -1007,6 +1032,9 @@
         },
         "$other": {
           ".validate": "false"
+        },
+        "spin": {
+          ".validate": "newData.isNumber() && newData.val() % 1 === 0 && (!data.exists() || newData.val() > data.val())"
         }
       }
     },

@@ -608,6 +608,7 @@ header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 <body>
   <div id="app"></div>
 <script src="sports.js"></script>
+<script src="plus.js"></script>
   <script>
 const Casino = (function () {
   const START = 1000;
@@ -1877,7 +1878,7 @@ function selfTest() {
     }
     updatePeak();
     if (human && !online) Casino.set(human.stack);
-    if (human && online && handOver) pkXpSync();
+    if (human && online && handOver) { pkXpSync(); if (online.host) setTimeout(pkHostTopups, 0); }
     handOver = true;
     actingId = null;
     humanWait = null;
@@ -2023,7 +2024,7 @@ function selfTest() {
     pkOn(online.db.ref(online.base + "/members"), "value", (sn) => {
       online.members = sn.val() || {};
       if (!online.host && !online.members[online.uid] && screen !== "modes") { onlineLeave(false); renderModes("The table was closed."); return; }
-      if (online.host && screen === "playing") onlineMembersChanged();
+      if (online.host && screen === "playing") { onlineMembersChanged(); pkHostTopups(); }
       draw();
     });
     pkOn(online.db.ref(online.base + "/status"), "value", (sn) => {
@@ -2101,6 +2102,42 @@ function selfTest() {
   }
   function pkXpBegin(stack) { pkXp.synced = Math.max(0, Math.round(stack || 0)); }
   addEventListener("pagehide", () => { if (online) pkXpSync(); });
+
+  // v2.4.26: Top up at the table between hands. Adds available XP (balance above the synced stack) to the stack.
+  const pkTop = { pend: 0 };
+  function pkTopUp() {
+    const o = online;
+    if (!o || !human) return;
+    if (!handOver) { pkFlashTop("Top up works between hands."); return; }
+    pkXpSync();
+    const want = Math.max(0, Math.floor(Casino.get() || 0));
+    if (want <= Math.round(human.stack || 0)) { pkFlashTop("No extra XP to add."); return; }
+    if (o.host) { pkAddStack(o.uid, want); onlinePublishSoon(); render(); }
+    else { pkTop.pend = Math.round(human.stack || 0); pkTop.want = want; o.db.ref(o.base + "/members/" + o.uid + "/top").set(want).catch(() => {}); }
+    pkFlashTop("Topped up to " + money(want) + ".");
+  }
+  function pkFlashTop(t) { try { const b = document.getElementById("pk-topup"); if (b) { b.textContent = t; setTimeout(() => { const x = document.getElementById("pk-topup"); if (x) x.textContent = "Top up"; }, 2200); } } catch (e) {} }
+  function pkAddStack(id, want) {
+    const p = players.find((q) => q.id === id);
+    if (!p || !(want > p.stack)) return;
+    const add = Math.round(want - p.stack);
+    p.stack = Math.round(want);
+    if (p.human) pkXp.synced = Math.round((pkXp.synced || 0) + add);
+  }
+  function pkHostTopups() {
+    const o = online;
+    if (!o || !o.host || !handOver || !o.members) return;
+    let ch = false;
+    players.forEach((p) => {
+      const m = o.members[p.id];
+      if (m && typeof m.top === "number") {
+        if (m.top > p.stack) { pkAddStack(p.id, Math.min(m.top, p.stack + 1e7)); ch = true; }
+        o.db.ref(o.base + "/members/" + p.id + "/top").remove().catch(() => {});
+      }
+    });
+    if (ch) { onlinePublishSoon(); render(); }
+  }
+  window.addEventListener("gg-pk-topup", () => { try { pkTopUp(); } catch (e) {} });
 
   function onlineLeave(goModes) {
     if (!online) return;
@@ -2304,7 +2341,10 @@ function selfTest() {
     });
     human = players.find((p) => p.human) || players[0];
     if (pkXp.synced === null && human) { const m = o.members && o.members[o.uid]; pkXpBegin(m && typeof m.xp === "number" ? m.xp : human.stack); }
-    else if (human && v.handOver) pkXpSync();
+    else if (human && v.handOver) {
+      if (!o.host && pkTop.pend && human.stack >= pkTop.want) { pkXp.synced = Math.round((pkXp.synced || 0) + (pkTop.want - pkTop.pend)); pkTop.pend = 0; }
+      pkXpSync();
+    }
     handNo = v.hand || 0; sb = v.sb; bb = v.bb; button = v.button || 0; street = v.street; currentBet = v.currentBet || 0; minRaise = v.minRaise || bb;
     board = cardsOf(v.board);
     const nowBoard = board.map((c) => c.code).join(" ");
@@ -2642,6 +2682,7 @@ function selfTest() {
     act: (t, target) => submitHuman(t, target),
     get waiting() { return humanWait ? { legal: humanWait.legal, turn: humanWait.turn } : null; },
     nextRound: () => clickNextRound(),
+    topUp: () => pkTopUp(),
     describeScore
   };
   window.Holdem = window.__HOLDEM__;
