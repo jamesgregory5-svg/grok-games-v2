@@ -1,0 +1,152 @@
+/* v2.4.28 Console Dashboard hub layout. Re-uses existing tiles, nav, online panel and userbar. */
+(function () {
+  var XP = {
+    "city-sim": "Win online matches: +50 XP", "hillio": "Win online matches: +50 XP", "tour-sim": "Online rounds: +50 XP",
+    "tankio": "Score / 150 per life, max 100 per life, 400 per day", "casino": "Casino wins add XP, losses subtract XP",
+    "pass": "Daily login +100 XP, daily play time +25 XP per game"
+  };
+  var games = document.getElementById("games"), tiles = document.getElementById("tiles"), more = document.getElementById("more");
+  if (!games || !tiles) return;
+  var items = [], sel = -1, built = false;
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+
+  function entry(el) {
+    var id = el.id === "copilot-tile" ? "copilot" : "";
+    var name = (el.querySelector("h3, b") || {}).textContent || el.title || "Game";
+    var artEl = el.querySelector(".art, .ic");
+    var bg = artEl ? (artEl.style.backgroundImage || artEl.style.background || "") : "";
+    return { el: el, id: id, name: name.trim(), desc: el.title || "", bg: bg, href: el.href, img: /url\(/.test(bg) };
+  }
+  function hero() {
+    var h = document.createElement("section"); h.className = "cd-hero"; h.id = "cd-hero";
+    h.innerHTML = '<div class="bg"></div><div class="shade"></div><div class="art"></div><div class="txt"><div class="kicker">Featured game</div><h2></h2><p></p>' +
+      '<div class="row"><a class="cd-play" href="#">&#9654; PLAY</a><span class="cd-xpinfo"></span></div></div>';
+    return h;
+  }
+  function select(i, scroll) {
+    if (i < 0 || i >= items.length) return;
+    sel = i;
+    items.forEach(function (it, k) { it.el.classList.toggle("on", k === i); });
+    var it = items[i], h = document.getElementById("cd-hero");
+    var gid = it.el.getAttribute("data-gid") || it.id;
+    h.querySelector(".bg").style.background = it.bg || "linear-gradient(160deg,#0b1a33,#050814)";
+    var art = h.querySelector(".art"); art.style.background = it.bg || "linear-gradient(160deg,#0b1a33,#050814)";
+    h.querySelector("h2").textContent = it.name;
+    h.querySelector("p").textContent = it.desc;
+    var play = h.querySelector(".cd-play"); play.href = it.href;
+    if (/^games\/feed/.test(it.el.getAttribute("href") || "")) play.target = it.el.target || "";
+    var x = XP[gid] || "Daily login +100 XP and daily play time +25 XP";
+    h.querySelector(".cd-xpinfo").innerHTML = "How to earn XP: <b>" + esc(x) + "</b>";
+    if (scroll) it.el.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
+  }
+  function build() {
+    if (built) return;
+    var els = [].slice.call(tiles.children).concat([].slice.call(more.children));
+    if (!els.length) return;
+    built = true;
+    document.body.classList.add("cd");
+    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.28"; document.head.appendChild(link);
+    var main = tiles.parentElement;
+    var h = hero(); games.parentElement.insertBefore(h, games);
+    var shelf = document.createElement("section"); shelf.className = "cd-shelf";
+    shelf.innerHTML = '<h3>Your games</h3><div class="cd-rowwrap"><button class="cd-arrow l" type="button" aria-label="Scroll left">&#8249;</button><div class="cd-row" id="cd-row"></div><button class="cd-arrow r" type="button" aria-label="Scroll right">&#8250;</button></div>';
+    main.insertBefore(shelf, tiles);
+    var row = shelf.querySelector("#cd-row");
+    // City Sim first, then the rest in their existing order
+    els.sort(function (a, b) { return (isCity(b) ? 1 : 0) - (isCity(a) ? 1 : 0); });
+    els.forEach(function (el) {
+      var it = entry(el); items.push(it);
+      if (el.classList.contains("tile")) el.setAttribute("data-name", it.name);
+      if (!it.img) { var a = el.querySelector(".art"); if (a && !a.style.backgroundImage) a.style.background = a.style.background || ""; }
+      row.appendChild(el);
+    });
+    // tag ids by matching href
+    items.forEach(function (it) {
+      var m = (it.el.getAttribute("href") || "").match(/games\/([a-z0-9-]+)\//); if (m) it.el.setAttribute("data-gid", m[1]);
+    });
+    row.addEventListener("click", function (e) {
+      var el = e.target.closest(".tile, .mini"); if (!el) return;
+      var i = items.findIndex(function (it) { return it.el === el; });
+      if (i !== sel) { e.preventDefault(); select(i, true); }
+    });
+    row.addEventListener("mouseover", function (e) {
+      var el = e.target.closest(".tile, .mini"); if (!el) return;
+      var i = items.findIndex(function (it) { return it.el === el; });
+      if (i >= 0 && i !== sel) select(i, false);
+    });
+    shelf.querySelector(".l").onclick = function () { row.scrollBy({ left: -480, behavior: "smooth" }); };
+    shelf.querySelector(".r").onclick = function () { row.scrollBy({ left: 480, behavior: "smooth" }); };
+    document.addEventListener("keydown", function (e) {
+      if (games.classList.contains("hidden") || !ov.hidden) return;
+      var t = e.target; if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
+      if (e.key === "ArrowRight") { e.preventDefault(); select(Math.min(items.length - 1, sel + 1), true); }
+      else if (e.key === "ArrowLeft") { e.preventDefault(); select(Math.max(0, sel - 1), true); }
+      else if (e.key === "Enter" && sel >= 0 && !(t && t.closest && t.closest("a,button"))) { items[sel].el.click(); }
+    });
+    setupNav();
+    var c = items.findIndex(function (it) { return it.el.getAttribute("data-gid") === "city-sim"; });
+    select(c >= 0 ? c : 0, false);
+  }
+  function isCity(el) { return /games\/city-sim\//.test(el.getAttribute("href") || ""); }
+
+  var ov;
+  function setupNav() {
+    ov = document.createElement("div"); ov.className = "cd-ov"; ov.hidden = true;
+    ov.innerHTML = '<div class="cd-box"><div class="hd"><span class="t"></span><span><a class="full" target="_blank" rel="noopener">Open full page</a><button class="x" type="button" aria-label="Close">&times;</button></span></div><div class="body" style="flex:1;display:flex;min-height:0"></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener("click", function (e) { if (e.target === ov) closeOv(); });
+    ov.querySelector(".x").onclick = closeOv;
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !ov.hidden) closeOv(); });
+    var nav = document.getElementById("navlinks");
+    var tabs = [["Games", "games"], ["Season Pass", "games/pass/index.html"], ["Leaderboard", "games/leaderboard/index.html"], ["Online", "online"], ["Friends", "games/friends/index.html"], ["Messages", "games/messages/index.html"], ["Copilot", "copilot/index.html"]];
+    var GA = window.GrokAuth, uid = GA && GA.currentUid && GA.currentUid();
+    var email = ""; try { email = (firebase.auth().currentUser || {}).email || ""; } catch (e) {}
+    if (uid === "Mv5DlgpDkKdNcAo2ET19icf67ho1" || /^calebboss/.test(email)) tabs.push(["Boss", "boss/index.html"]);
+    nav.innerHTML = tabs.map(function (t, i) { return '<button type="button" data-tab="' + esc(t[1]) + '"' + (i === 0 ? ' class="on"' : "") + '>' + t[0] + "</button>"; }).join("");
+    nav.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-tab]"); if (!b) return;
+      var k = b.getAttribute("data-tab");
+      nav.querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      if (k === "games") { closeOv(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
+      openOv(b.textContent, k);
+    });
+    xpBadge();
+  }
+  function openOv(title, k) {
+    var body = ov.querySelector(".body"), full = ov.querySelector(".full"), panel = document.getElementById("online-panel");
+    ov.querySelector(".t").textContent = title;
+    body.innerHTML = "";
+    if (k === "online") {
+      full.hidden = true;
+      if (panel) { panel.classList.add("cd-in-ov"); body.appendChild(panel); }
+    } else {
+      full.hidden = false; full.href = k;
+      var f = document.createElement("iframe"); f.src = k; f.title = title; body.appendChild(f);
+    }
+    ov.hidden = false;
+  }
+  function closeOv() {
+    if (!ov || ov.hidden) return;
+    var panel = document.getElementById("online-panel");
+    if (panel && panel.classList.contains("cd-in-ov")) { panel.classList.remove("cd-in-ov"); games.insertBefore(panel, games.firstChild); }
+    ov.querySelector(".body").innerHTML = "";
+    ov.hidden = true;
+    var nav = document.getElementById("navlinks"); nav.querySelectorAll("button").forEach(function (x, i) { x.classList.toggle("on", i === 0); });
+  }
+  function xpBadge() {
+    var bar = document.getElementById("userbar");
+    var tick = function () {
+      var pill = document.getElementById("gg-xp-pill"), card = bar && bar.querySelector(".mcard");
+      if (!card) return;
+      var b = card.querySelector(".cd-xp");
+      if (!b) { b = document.createElement("span"); b.className = "cd-xp"; var so = card.querySelector(".signout"); card.insertBefore(b, so); }
+      var txt = pill ? (pill.textContent || "").trim() : "";
+      var m = txt.match(/[\d,]+/);
+      b.textContent = m ? m[0] + " XP" : "";
+      b.style.display = m ? "" : "none";
+    };
+    tick(); setInterval(tick, 1500);
+  }
+  new MutationObserver(build).observe(tiles, { childList: true });
+  build();
+})();

@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.28</b> Hub gets a Console Dashboard layout: floating top bar, big game spotlight with Play, and a scrollable row of game tiles</li>'
       '<li><b style="color:#f4f6f8">2.4.27</b> Casino cleanup: removed the floating XP to spend banner, darker high contrast result and log boxes, brighter header text and a slimmer table rim</li>'
       '<li><b style="color:#f4f6f8">2.4.26</b> Casino overhaul: new luxury look, Casino Floor with game cards and live poker table counts, Crash, Plinko and Mines, quick bet buttons, daily free spin, big win ticker, sound effects, and poker timer bar, hand strength and Top up</li>'
       '<li><b style="color:#f4f6f8">2.4.25</b> Unified XP: live XP pill and +XP pop-ups everywhere, live Season leaderboard, Ways to earn XP board, and Casino is all XP with no fake-money toggle</li>' +
@@ -1825,7 +1826,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.27";
+    var LOADED = "2.4.28";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
