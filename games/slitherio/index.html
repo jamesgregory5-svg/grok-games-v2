@@ -26,6 +26,11 @@
   #mini { right: 10px; bottom: 10px; width: 140px; height: 140px; border-radius: 50%; }
   #hub { position: fixed; left: 10px; top: 10px; z-index: 6; background: rgba(7,11,20,.75); color: #e6eef7; border: 1px solid rgba(79,195,247,.45); border-radius: 8px; padding: 6px 12px; font-weight: 700; text-decoration: none; }
   #fpsBtn { position: fixed; left: 116px; top: 10px; z-index: 6; background: rgba(7,11,20,.6); color: #9fb3c8; border: 1px solid rgba(79,195,247,.3); border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+  #liveHud { position: fixed; left: 166px; top: 10px; z-index: 6; background: rgba(7,11,20,.72); color: #cfe8fa; border: 1px solid rgba(79,195,247,.32); border-radius: 8px; padding: 5px 10px; font-size: 12px; max-width: 340px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; display: none; }
+  #liveHud i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #38e58d; margin-right: 6px; vertical-align: middle; }
+  #liveNow { margin: 8px 0 4px; padding: 7px 10px; border-radius: 9px; background: rgba(79,195,247,.08); border: 1px solid rgba(79,195,247,.25); font-size: 12.5px; color: #cfe8fa; text-align: left; }
+  #liveNow i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #38e58d; margin-right: 6px; vertical-align: middle; }
+  #liveNow .who { color: #7fd4ff; font-weight: 700; }
   .ov { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(7,11,20,.82); }
   .ov.show { display: flex; }
   .card { width: min(94vw, 520px); background: #0c1322; border: 1px solid rgba(79,195,247,.45); border-radius: 16px; padding: 20px 22px; text-align: center; box-shadow: 0 0 40px rgba(79,195,247,.18); }
@@ -49,6 +54,7 @@
 <canvas id="c"></canvas>
 <a id="hub" href="../../index.html">Back to Hub</a>
 <button id="fpsBtn">FPS</button>
+<div id="liveHud"><i></i><span id="liveHudTxt"></span></div>
 <div class="hud" id="lb"><h3>LEADERBOARD</h3><div id="lbl"></div></div>
 <div class="hud" id="stats"><span class="pill">Length <span id="lenV">10</span></span><span class="pill">Kills <span id="killV">0</span></span><span class="pill" id="fpsPill" style="display:none"><span id="fpsV">60</span><small>FPS</small></span></div>
 <canvas class="hud" id="mini" width="140" height="140"></canvas>
@@ -60,7 +66,8 @@
   <input type="text" id="nick" maxlength="16" placeholder="Nickname">
   <canvas id="prev" width="300" height="90"></canvas>
   <div id="skins"></div>
-  <div class="row"><button class="btn pri" id="btnSolo">Play Solo Arena</button><button class="btn" id="btnOnline">Play Online</button></div>
+  <div id="liveNow"><i></i><span id="liveNowTxt">Checking who is playing...</span></div>
+  <div class="row"><button class="btn pri" id="btnPlay">Play</button></div>
   <p>Mouse to steer · A/D or arrows to turn · Hold Left Click, Space or W to boost</p>
   <p class="muted">Season XP: +10 per snake elimination, length milestones +15 / +25 / +50</p>
   <div class="row"><a class="btn" href="../../index.html">Back to Hub</a></div>
@@ -235,12 +242,12 @@ function makeBots() {
 }
 
 // ---------------- game state ----------------
-var playing = false, online = false, kills = 0, peakRank = 999, startTime = 0, xpEarned = 0, milestones = {}, lastMode = "solo";
+var playing = false, online = false, kills = 0, peakRank = 999, startTime = 0, xpEarned = 0, milestones = {};
 var cam = { x: 0, y: 0, z: 1, vx: 0, vy: 0 };
 var myName = "Player", myUid = null;
 
-function startGame(mode) {
-  online = mode === "online"; lastMode = mode;
+function startGame() {
+  online = ONLINE_OK;
   snakes = []; remotes = {};
   foods = []; foodHash.clear(); fillFood();
   var p = randInArena(600);
@@ -513,21 +520,42 @@ function drawMini() {
 }
 
 // ---------------- online (RTDB) ----------------
-var db = null, ONLINE_OK = false, netRef = null, netAcc = 0, netSnakes = {};
-function joinOnline() {
-  if (!ONLINE_OK) { toast("Online needs a signed in account. Playing solo."); online = false; return; }
-  netRef = db.ref("slitherio/arena/" + myUid);
-  netRef.onDisconnect().remove();
+var db = null, ONLINE_OK = false, netRef = null, netAcc = 0, netSnakes = {}, liveArena = {}, arenaWatching = false;
+function renderLivePlayers() {
+  var now = Date.now(), names = [];
+  for (var id in liveArena) {
+    var v = liveArena[id];
+    if (!v || v.d) continue;
+    if (v.t && now - v.t > 15000) continue;
+    names.push(String(v.n || "Player").slice(0, 16));
+  }
+  var startTxt = $("liveNowTxt"), hudEl = $("liveHud"), hudTxt = $("liveHudTxt");
+  if (startTxt) {
+    if (!ONLINE_OK) startTxt.textContent = "Sign in on Grok Games to share the live arena with friends";
+    else if (!names.length) startTxt.textContent = "Currently playing: nobody yet (join to start the arena)";
+    else startTxt.innerHTML = 'Currently playing (' + names.length + '): <span class="who">' + names.map(esc).join(", ") + '</span>';
+  }
+  if (hudEl && hudTxt) {
+    if (ONLINE_OK && names.length > 0 && playing) {
+      hudEl.style.display = "";
+      hudTxt.textContent = "Playing (" + names.length + "): " + names.join(", ");
+    } else {
+      hudEl.style.display = "none";
+    }
+  }
+}
+function startArenaWatch() {
+  if (!ONLINE_OK || arenaWatching) return;
+  arenaWatching = true;
   db.ref("slitherio/arena").on("value", onArena);
 }
-function leaveOnline() { if (db && ONLINE_OK) { db.ref("slitherio/arena").off("value", onArena); if (netRef) netRef.remove(); } clearRemotes(); }
-function clearRemotes() { for (var id in netSnakes) { var s = netSnakes[id]; var i = snakes.indexOf(s); if (i >= 0) snakes.splice(i, 1); } netSnakes = {}; }
-function onArena(snap) {
-  if (!online) return;
-  var all = snap.val() || {}, now = Date.now();
+function syncRemotes(all) {
+  if (!online || !playing) return;
+  var now = Date.now();
   for (var id in all) {
     if (id === myUid) continue;
     var v = all[id]; if (!v) continue;
+    if (v.t && now - v.t > 15000) continue;
     var s = netSnakes[id];
     if (!s) { s = new Snake(id, "Player", 0, false); s.remote = true; netSnakes[id] = s; snakes.push(s); }
     s.name = String(v.n || "Player").slice(0, 16); s.skin = (v.k | 0) % SKINS.length;
@@ -539,6 +567,22 @@ function onArena(snap) {
     if (s.rx === undefined || Math.hypot(s.tx - s.rx, s.ty - s.ry) > 400) { s.rx = s.tx; s.ry = s.ty; }
   }
   for (var rid in netSnakes) if (!all[rid]) { var rs = netSnakes[rid]; var ix = snakes.indexOf(rs); if (ix >= 0) snakes.splice(ix, 1); delete netSnakes[rid]; }
+}
+function joinOnline() {
+  if (!ONLINE_OK) { online = false; return; }
+  startArenaWatch();
+  netRef = db.ref("slitherio/arena/" + myUid);
+  netRef.onDisconnect().remove();
+  netAcc = 1;
+  syncRemotes(liveArena);
+  renderLivePlayers();
+}
+function leaveOnline() { if (netRef) { netRef.remove().catch(function () {}); netRef = null; } clearRemotes(); renderLivePlayers(); }
+function clearRemotes() { for (var id in netSnakes) { var s = netSnakes[id]; var i = snakes.indexOf(s); if (i >= 0) snakes.splice(i, 1); } netSnakes = {}; }
+function onArena(snap) {
+  liveArena = snap.val() || {};
+  renderLivePlayers();
+  syncRemotes(liveArena);
 }
 function updateRemote(s, dt) {
   if (s.dead || s.tx === undefined) return;
@@ -607,9 +651,8 @@ function drawPreview() {
 }
 setInterval(function () { if ($("startOv").classList.contains("show")) { pvT += 0.25; drawPreview(); } }, 60);
 refreshSkins();
-$("btnSolo").onclick = function () { startGame("solo"); };
-$("btnOnline").onclick = function () { startGame("online"); };
-$("btnAgain").onclick = function () { startGame(lastMode); };
+$("btnPlay").onclick = function () { startGame(); };
+$("btnAgain").onclick = function () { startGame(); };
 $("fpsBtn").onclick = function () { var p = $("fpsPill"); p.style.display = p.style.display === "none" ? "" : "none"; };
 window.addEventListener("beforeunload", function () { if (netRef) netRef.remove(); });
 window.addEventListener("pagehide", function () { if (netRef) netRef.remove(); });
@@ -619,8 +662,10 @@ GrokAuth.whenReady().then(function () {
   $("nick").value = myName;
   myUid = GrokAuth.currentUid && GrokAuth.currentUid();
   ONLINE_OK = !!(GrokAuth.usesOnlineAccounts && GrokAuth.usesOnlineAccounts() && myUid && window.firebase && firebase.database);
-  if (ONLINE_OK) db = firebase.database();
+  if (ONLINE_OK) { db = firebase.database(); startArenaWatch(); }
+  renderLivePlayers();
 });
+setInterval(renderLivePlayers, 4000);
 window.__slither = { snakes: function () { return snakes; }, foods: function () { return foods; }, start: startGame };
 })();
 </script>
