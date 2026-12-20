@@ -326,7 +326,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.70";
+    const HUB_BUILD = "2.4.71";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -352,6 +352,13 @@
         description: "1v1 duels: challenge someone online or fight a CPU offline. Spin for a weapon, follow the pink arrow, win the round.",
         href: "games/city-sim/index.html",
         accent: "linear-gradient(160deg, #ffd0e8 0%, #ff8a5b 48%, #6a2a8a 100%)"
+      },
+      {
+        id: "plague",
+        title: "Plague Inc.",
+        description: "Plague Inc.: release a deadly pathogen on a living world map, evolve transmission, symptoms and abilities with DNA, and wipe out humanity before the world finds a cure.",
+        href: "games/plague/index.html",
+        accent: "linear-gradient(160deg, #ff4d5e 0%, #06131f 55%, #ff4d5e 100%)"
       },
       {
         id: "feed",
@@ -447,13 +454,6 @@
         description: "Deeeep.io: start as a tiny Clownfish in a side-view ocean, eat food, hunt and eat other players and bots, and evolve up the food chain to Shark, Orca, Whale or Giant Squid.",
         href: "games/deeeepio/index.html",
         accent: "linear-gradient(160deg, #4FC3F7 0%, #0d47a1 55%, #4FC3F7 100%)"
-      },
-      {
-        id: "plague",
-        title: "Plague Inc.",
-        description: "Plague Inc.: release a deadly pathogen on a living world map, evolve transmission, symptoms and abilities with DNA, and wipe out humanity before the world finds a cure.",
-        href: "games/plague/index.html",
-        accent: "linear-gradient(160deg, #ff4d5e 0%, #06131f 55%, #ff4d5e 100%)"
       },
       {
         id: "holeio",
