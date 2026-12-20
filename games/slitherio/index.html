@@ -93,8 +93,9 @@ var SPACING = 7;          // arc length between stored path points
 var SEG_STEP = 9;         // distance between drawn segments
 var CELL = 180;
 var BASE_SPEED = 165, BOOST_SPEED = 365;
-var BOT_COUNT = 20;
-var FOOD_TARGET = 1700;
+var BOT_COUNT = 13;
+var FOOD_TARGET = 650;
+var FOOD_MAX = 1100;
 
 // ---------------- canvas ----------------
 var cv = $("c"), ctx = cv.getContext("2d", { alpha: false });
@@ -175,15 +176,19 @@ var foodHash = new Hash(), bodyHash = new Hash(), qbuf = [], qbuf2 = [];
 var foods = [];
 var foodPool = [];
 function spawnFood(x, y, v, col, glow) {
+  if (foods.length >= FOOD_MAX) return null;
+  var d = Math.hypot(x, y), lim = ARENA - 45;
+  if (d > lim && d > 0) { var sc = lim / d; x *= sc; y *= sc; }
   var f = foodPool.pop() || {};
   f.x = x; f.y = y; f.v = v; f.c = col == null ? (Math.random() * FOOD_COLORS.length) | 0 : col; f.dead = false; f.ph = Math.random() * TAU; f.big = !!glow;
+  f.exp = glow ? (performance.now() + 25000) : 0;
   foods.push(f); foodHash.add(x, y, f);
   return f;
 }
 function randInArena(margin) { var a = Math.random() * TAU, r = Math.sqrt(Math.random()) * (ARENA - (margin || 60)); return [Math.cos(a) * r, Math.sin(a) * r]; }
 function fillFood() { var alive = 0; for (var i = 0; i < foods.length; i++) if (!foods[i].dead) alive++; for (var k = alive; k < FOOD_TARGET; k++) { var p = randInArena(); spawnFood(p[0], p[1], 1); } }
 function rebuildFoodHash() { foodHash.clear(); for (var i = 0; i < foods.length; i++) if (!foods[i].dead) foodHash.add(foods[i].x, foods[i].y, foods[i]); }
-function compactFood() { var w = 0; for (var i = 0; i < foods.length; i++) { var f = foods[i]; if (f.dead) { foodPool.push(f); continue; } foods[w++] = f; } foods.length = w; }
+function compactFood() { var now = performance.now(), w = 0; for (var i = 0; i < foods.length; i++) { var f = foods[i]; if (f.dead || (f.exp && now > f.exp)) { f.dead = true; foodPool.push(f); continue; } foods[w++] = f; } foods.length = w; }
 
 // ---------------- snakes ----------------
 var PATH_MAX = 6000;
@@ -231,7 +236,7 @@ var BOTNAMES = ["Viper", "Ziggy", "Noodle", "Pixel", "Mochi", "Fang", "Turbo", "
 function spawnBot(b) {
   var p = randInArena(400);
   b.skin = (Math.random() * SKINS.length) | 0;
-  b.reset(p[0], p[1], Math.random() * TAU, 10 + Math.random() * Math.random() * 400);
+  b.reset(p[0], p[1], Math.random() * TAU, 12 + Math.random() * Math.random() * 140);
   b.buildSegs();
   b.ai = b.ai || {}; b.ai.t = 0; b.ai.boostT = 0; b.ai.wander = Math.random() * TAU;
 }
@@ -272,9 +277,11 @@ function toast(t) { var e = $("toast"); e.textContent = t; e.style.opacity = 1; 
 function killSnake(s, killer) {
   if (s.dead) return;
   s.dead = true;
-  // drop loot along body
-  var n = s.drawn || 1, v = Math.max(1.5, s.len / n * 1.1 + 0.8);
-  for (var i = 0; i < n; i += 1) {
+  // drop loot along body (spaced out + capped so map stays clean)
+  var n = s.drawn || 1, step = Math.max(2, Math.ceil(n / 45));
+  var drops = Math.max(1, Math.ceil(n / step));
+  var v = Math.min(8, Math.max(1.8, (s.len * 0.65) / drops + 0.8));
+  for (var i = 0; i < n; i += step) {
     var x = s.segs[i * 2] + (Math.random() - 0.5) * 10, y = s.segs[i * 2 + 1] + (Math.random() - 0.5) * 10;
     spawnFood(x, y, v, s.skin % FOOD_COLORS.length, true);
   }
