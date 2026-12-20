@@ -12,7 +12,7 @@
   var XP = {
     "city-sim": "Win online matches: +50 XP", "hillio": "Win online matches: +50 XP", "tour-sim": "Online rounds: +50 XP",
     "tankio": "Score / 150 per life, max 100 per life, 400 per day", "casino": "Casino wins add XP, losses subtract XP", "deeeepio": "Kills +10 XP, Tier 5 +15 XP, Tier 7 Shark +25 XP, Tier 8 Apex +40 XP", "holeio": "Holes swallowed +10 XP, size milestones +15 / +25 / +40 XP, 1st place +30 XP", "slitherio": "Snake eliminations +10 XP, length milestones +15 / +25 / +50 XP", "chess": "Online win +50 XP, online draw +20 XP, bot win +20 XP, 250 per day",
-    "pass": "Daily login +100 XP, daily play time +25 XP per game"
+    "impostor": "Win +80 XP, played +25 XP", "uno": "Win +100 XP (+150 XP Bonus), played +25 XP", "plague": "Win +100 XP, played +25 XP", "pass": "Daily login +100 XP, daily play time +25 XP per game"
   };
   var games = document.getElementById("games"), tiles = document.getElementById("tiles"), more = document.getElementById("more");
   if (!games || !tiles) return;
@@ -41,7 +41,7 @@
     else if (r > cur + row.clientWidth - 40) glideTo(row, r - row.clientWidth + 60);
   }
 
-  var THUMBS = { plague: "plague.svg", deeeepio: "deeeepio.svg", holeio: "holeio.svg", slitherio: "slitherio.svg", chess: "chess.svg", hillio: "hillio.jpg", tankio: "tankio.svg", "grok-snake": "grok-snake.svg", g2048: "g2048.svg", "2048": "g2048.svg", "mlb-gm": "../img/mlb.jpg", "grok-blast": "grok-blast.svg", "grok-asylum": "grok-asylum.svg", feed: "feed.svg", copilot: "copilot.svg" };
+  var THUMBS = { plague: "plague.jpg", impostor: "impostor.jpg", uno: "uno.jpg", deeeepio: "deeeepio.svg", holeio: "holeio.svg", slitherio: "slitherio.svg", chess: "chess.svg", hillio: "hillio.jpg", tankio: "tankio.svg", "grok-snake": "grok-snake.svg", g2048: "g2048.svg", "2048": "g2048.svg", "mlb-gm": "../img/mlb.jpg", "grok-blast": "grok-blast.svg", "grok-asylum": "grok-asylum.svg", feed: "feed.svg", copilot: "copilot.svg" };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
 
   function entry(el) {

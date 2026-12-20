@@ -326,7 +326,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.73";
+    const HUB_BUILD = "2.4.74";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -370,7 +370,7 @@
       {
         id: "uno",
         title: "Live Uno",
-        description: "2-6 player live Uno card tables with room codes, stackable +2/+4 rules, UNO callouts and catches, Season XP, or instant Quick Play vs bots.",
+        description: "2-6 player live Uno card tables with one-click online lobbies, stackable +2/+4 rules, UNO callouts and catches, Season XP, or instant Quick Play vs bots.",
         href: "games/uno/index.html",
         accent: "linear-gradient(160deg, #ef4444 0%, #0b2b1e 55%, #facc15 100%)"
       },

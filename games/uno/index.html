@@ -178,23 +178,21 @@ input.code{text-transform:uppercase;width:120px;letter-spacing:4px;font-weight:8
     </div>
     <div class="panel">
       <h2>🌐 Live Online Tables</h2>
-      <p>Play live with friends using a 4-letter table code.</p>
-      <div class="row"><button class="btn grn" id="btnCreate">＋ Create Table</button></div>
-      <div class="row"><input class="code" id="joinCode" maxlength="4" placeholder="CODE"><button class="btn" id="btnJoin">Join by Code</button></div>
+      <p>One click and you're in — no codes needed.</p>
+      <div class="row"><button class="btn grn" id="btnPlayOnline" style="flex:1;padding:12px;font-size:17px">▶ Play Online</button><button class="btn" id="btnCreate">＋ Host New Table</button></div>
       <div class="muted">Default rules for new tables (host can change them in the lobby):</div>
       <div class="opts" id="crRules"></div>
-      <div class="row" style="margin-top:12px"><b>Public Tables</b><span style="flex:1"></span><button class="btn" id="btnRefresh" style="padding:4px 10px">↻</button></div>
+      <div class="row" style="margin-top:12px"><b>Open Tables</b><span style="flex:1"></span><button class="btn" id="btnRefresh" style="padding:4px 10px">↻</button></div>
       <div class="tables" id="tables"><div class="muted">Loading…</div></div>
     </div>
   </div>
 
   <div id="lobbyRoom" class="lgrid hidden" style="grid-template-columns:minmax(300px,640px);justify-content:center">
     <div class="panel">
-      <h2>Table <span id="roomCode" style="letter-spacing:4px;color:#fff"></span> <button class="btn" id="btnCopy" style="padding:4px 10px;font-size:13px">Copy link</button></h2>
+      <h2>🌐 Online Table Lobby</h2>
       <div class="rules-ro" id="roomRules"></div>
       <div class="seatlist" id="seatList"></div>
       <div id="hostCtl">
-        <div class="row"><span class="muted">Visibility</span><div class="seg" id="visSeg"><button data-v="1">Public</button><button data-v="0">Private</button></div></div>
         <div class="opts" id="hostRules"></div>
         <div class="row"><button class="btn" id="btnFill">🤖 Fill Empty Seats with Bots</button><button class="btn" id="btnClearBots">Remove Bots</button></div>
       </div>
@@ -769,7 +767,7 @@ function showOver() {
 $("btnAgain").onclick = function () { show("overModal", false); if (mode === "local") { startLocal(); return; } if (mode === "online" && isHost()) hostStart(); };
 $("btnOverLobby").onclick = function () { leaveGame(); };
 
-function enterGame() { show("lobby", false); show("game", true); $("gameCode").textContent = mode === "online" ? roomCode : "vs Bots"; if (mode === "local") $("chatMsgs").innerHTML = ""; }
+function enterGame() { show("lobby", false); show("game", true); $("gameCode").textContent = mode === "online" ? "Online" : "vs Bots"; if (mode === "local") $("chatMsgs").innerHTML = ""; }
 function leaveGame() {
   clearLocal(); show("overModal", false); show("colorModal", false);
   if (mode === "online" || room) leaveRoom();
@@ -806,6 +804,21 @@ function needOnline() { if (!ONLINE) { setMsg("Online play needs a signed-in acc
 function members(rd) { var m = (rd && rd.members) || {}; return Object.keys(m).map(function (k) { var o = m[k] || {}; return { id: k, name: o.name || "Player", bot: !!o.bot, seat: o.seat || 0, at: o.at || 0 }; }).sort(function (a, b) { return a.seat - b.seat || a.at - b.at; }); }
 
 $("btnQuick").onclick = function () { ac(); startLocal(); };
+var matching = false;
+function humans(rd) { return members(rd).filter(function (m) { return !m.bot; }).length; }
+function hasSpace(rd) { var ms = members(rd); return ms.length < (rd.max || MAXP) || ms.some(function (m) { return m.bot; }); }
+$("btnPlayOnline").onclick = function () {
+  ac();
+  if (!needOnline() || matching) return;
+  matching = true; setMsg("Finding a table…");
+  db.ref("uno/rooms").once("value").then(function (s) {
+    var all = s.val() || {}, open = [];
+    Object.keys(all).forEach(function (c) { var r = all[c]; if (r && r.status === "lobby" && r.host !== me && !(r.members && r.members[me]) && hasSpace(r) && r.members && r.members[r.host]) open.push(c); });
+    open.sort(function (a, b) { return humans(all[b]) - humans(all[a]) || (all[a].createdAt || 0) - (all[b].createdAt || 0); });
+    matching = false; setMsg("");
+    if (open.length) joinRoom(open[0]); else $("btnCreate").onclick();
+  }).catch(function (e) { matching = false; setMsg("Could not find a table: " + e.message); });
+};
 $("btnCreate").onclick = function () {
   if (!needOnline()) return;
   var code = genCode();
@@ -815,15 +828,13 @@ $("btnCreate").onclick = function () {
     return rref(code).set({ host: me, hostName: meName, public: true, status: "lobby", max: MAXP, rules: localRules, createdAt: firebase.database.ServerValue.TIMESTAMP, members: mem }).then(function () { enterRoom(code); });
   }).catch(function (e) { setMsg("Could not create table: " + e.message); });
 };
-$("btnJoin").onclick = function () { joinRoom($("joinCode").value); };
-$("joinCode").onkeydown = function (e) { if (e.key === "Enter") joinRoom(this.value); };
 function joinRoom(code) {
   if (!needOnline()) return;
   code = String(code || "").toUpperCase().trim();
   if (!/^[A-Z0-9]{4}$/.test(code)) { setMsg("Enter a 4-character table code."); return; }
   rref(code).once("value").then(function (s) {
     var rd = s.val();
-    if (!rd) { setMsg("No table with code " + code + "."); return; }
+    if (!rd) { setMsg("That table is no longer open."); return; }
     if (rd.members && rd.members[me]) { enterRoom(code); return; }
     if (rd.game && rd.game.players) {
       // rejoin a game in progress if seated
@@ -901,19 +912,16 @@ function onRoom(s) {
 }
 function renderLobbyRoom() {
   var rd = roomData, ms = members(rd), host = isHost();
-  $("roomCode").textContent = roomCode;
   var r = normRules(rd.rules);
-  $("roomRules").innerHTML = "<span>" + ms.length + "/" + (rd.max || MAXP) + " seats</span><span>" + (r.stack ? "Stacking ON" : "Stacking OFF") + "</span><span>" + (r.drawUntil ? "Draw until playable" : "Draw 1") + "</span><span>Timer: " + (r.timer ? r.timer + "s" : "Off") + "</span><span>" + (r.stakes === "bonus" ? "XP Bonus" : "Free") + "</span><span>" + (rd.public ? "Public" : "Private") + "</span>";
+  $("roomRules").innerHTML = "<span>" + ms.length + "/" + (rd.max || MAXP) + " seats</span><span>" + (r.stack ? "Stacking ON" : "Stacking OFF") + "</span><span>" + (r.drawUntil ? "Draw until playable" : "Draw 1") + "</span><span>Timer: " + (r.timer ? r.timer + "s" : "Off") + "</span><span>" + (r.stakes === "bonus" ? "XP Bonus" : "Free") + "</span>";
   $("seatList").innerHTML = ms.map(function (m, i) { return '<div class="seatrow"><div class="av" style="background:' + AVCOL[i % 6] + '">' + esc(m.name[0].toUpperCase()) + '</div><b style="flex:1">' + esc(m.name) + (m.bot ? " 🤖" : "") + (m.id === rd.host ? " 👑" : "") + (m.id === me ? " (you)" : "") + "</b>" + (host && m.bot ? '<button class="btn" data-rm="' + esc(m.id) + '" style="padding:3px 8px">✕</button>' : "") + "</div>"; }).join("");
   show("hostCtl", host);
   paintRules($("hostRules"), r, host);
-  $("visSeg").querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", (b.getAttribute("data-v") === "1") === !!rd.public); });
   $("btnStart").style.display = host ? "" : "none";
   $("btnStart").disabled = ms.length < 2;
-  $("roomHint").textContent = host ? (ms.length < 2 ? "Need at least 2 players — share the code with friends or fill seats with bots." : "Ready! Press Start Game.") : "Waiting for the host to start…";
+  $("roomHint").textContent = host ? (ms.length < 2 ? "Need at least 2 players — wait for players to join from Open Tables, or fill seats with bots." : "Ready! Press Start Game.") : "Waiting for the host to start…";
 }
 $("seatList").onclick = function (e) { var b = e.target.closest("[data-rm]"); if (b && isHost()) room.child("members").child(b.getAttribute("data-rm")).remove(); };
-$("visSeg").onclick = function (e) { var b = e.target.closest("button"); if (b && isHost()) room.child("public").set(b.getAttribute("data-v") === "1"); };
 $("btnFill").onclick = function () {
   if (!isHost()) return; var rd = roomData, ms = members(rd), upd = {}, used = ms.map(function (m) { return m.seat; }), names = BOTNAMES.slice();
   ms.forEach(function (m) { var i = names.indexOf(m.name); if (i >= 0) names.splice(i, 1); });
@@ -935,7 +943,6 @@ function hostStart() {
 $("btnStart").onclick = function () { if (isHost()) hostStart(); };
 $("btnLeaveRoom").onclick = function () { leaveRoom(); show("lobbyRoom", false); show("lobbyHome", true); if (ONLINE) listenTables(); };
 $("btnLeaveGame").onclick = function () { leaveGame(); };
-$("btnCopy").onclick = function () { var l = location.origin + location.pathname + "?room=" + roomCode; if (navigator.clipboard) navigator.clipboard.writeText(l).then(function () { $("roomHint").textContent = "Link copied!"; }, function () { prompt("Copy link", l); }); else prompt("Copy link", l); };
 
 /* host authority: process actions, bots, timeouts, catches */
 var hostBusy = false, hostSched = 0;
@@ -1012,9 +1019,9 @@ function listenTables() {
   if (!ONLINE || tablesL) return;
   tablesL = db.ref("uno/rooms").on("value", function (s) {
     var all = s.val() || {}, rows = [];
-    Object.keys(all).forEach(function (c) { var r = all[c]; if (r && r.public && r.status === "lobby") rows.push({ c: c, r: r }); });
-    if (!rows.length) { $("tables").innerHTML = '<div class="muted">No public tables right now — create one!</div>'; return; }
-    $("tables").innerHTML = rows.map(function (x) { var ms = members(x.r); return '<div class="tbl"><b style="letter-spacing:2px;color:#e8c66a">' + esc(x.c) + '</b><span class="nm">' + esc(x.r.hostName || "Host") + "'s table</span><span class='muted'>" + ms.length + "/" + (x.r.max || MAXP) + '</span><button class="btn" data-join="' + esc(x.c) + '" style="padding:4px 10px">Join</button></div>'; }).join("");
+    Object.keys(all).forEach(function (c) { var r = all[c]; if (r && r.status === "lobby" && r.members && r.members[r.host]) rows.push({ c: c, r: r }); });
+    if (!rows.length) { $("tables").innerHTML = '<div class="muted">No open tables right now — press Play Online to start one!</div>'; return; }
+    $("tables").innerHTML = (rows.sort(function (a, b) { return humans(b.r) - humans(a.r); }), rows.map(function (x) { var ms = members(x.r), ru = normRules(x.r.rules), full = !hasSpace(x.r); var tags = (ru.stack ? "Stack +2/+4" : "No stacking") + (ru.drawUntil ? " · Draw until playable" : "") + (ru.timer ? " · " + ru.timer + "s" : " · No timer") + (ru.stakes === "bonus" ? " · XP Bonus" : ""); return '<div class="tbl"><span class="nm">' + esc(x.r.hostName || "Host") + "'s table<br><span class='muted' style='font-weight:400'>" + esc(tags) + "</span></span><span class='muted'>" + ms.length + "/" + (x.r.max || MAXP) + '</span><button class="btn" data-join="' + esc(x.c) + '" style="padding:4px 10px"' + (full ? " disabled" : "") + ">" + (full ? "Full" : "Join") + "</button></div>"; })).join("");
   }, function (e) { $("tables").innerHTML = '<div class="muted">Tables unavailable: ' + esc(e.message) + "</div>"; });
 }
 function stopTables() { if (tablesL && db) { db.ref("uno/rooms").off("value", tablesL); tablesL = null; } }
@@ -1038,8 +1045,6 @@ GrokAuth.whenReady().then(function () {
     db = firebase.database();
     db.ref(".info/serverTimeOffset").on("value", function (s) { skew = s.val() || 0; });
     listenTables();
-    var q = new URLSearchParams(location.search).get("room");
-    if (q) joinRoom(q);
   } else { me = me || "me"; $("tables").innerHTML = '<div class="muted">Online play needs a signed-in account. Quick Play vs Bots works!</div>'; }
 }).catch(function () { me = me || "me"; });
 })();

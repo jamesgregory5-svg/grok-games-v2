@@ -194,17 +194,16 @@ select{background:#0a0e20;border:1px solid var(--line);border-radius:9px;padding
         <div class="desc">Instant 5-player game: you + 4 smart bots. No waiting.</div>
         <button class="btn pri big" id="soloBtn">▶ PLAY SOLO</button>
         <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:10px 0">
-        <h3>🌐 Online Live Rooms</h3>
-        <div class="desc">Play with 3–10 friends in real time.</div>
+        <h3>🌐 Play Online</h3>
+        <div class="desc">Jump straight into an open lobby with other players, 3–10 per game.</div>
         <div class="joinrow">
-          <button class="btn crew" id="createBtn">＋ Create Room</button>
-          <input type="text" id="codeInput" class="codein" maxlength="4" placeholder="CODE" autocomplete="off">
-          <button class="btn" id="joinBtn">Join</button>
+          <button class="btn crew big" id="playOnlineBtn" style="flex:1">🌐 PLAY ONLINE</button>
+          <button class="btn" id="createBtn">＋ Host New Lobby</button>
         </div>
         <div class="note" id="lobbyNote"></div>
       </div>
       <div class="card">
-        <div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0">📡 Public Rooms</h3><span class="sp"></span><button class="btn sm" id="refreshBtn">Refresh</button></div>
+        <div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0">📡 Open Lobbies</h3><span class="muted" style="font-size:12px">live</span><span class="sp"></span></div>
         <div class="rooms" id="roomsList" style="margin-top:10px"><div class="muted">Loading…</div></div>
       </div>
     </div>
@@ -220,8 +219,8 @@ select{background:#0a0e20;border:1px solid var(--line);border-radius:9px;padding
   <section id="roomLobby" class="hidden">
     <div class="rl">
       <div class="card">
-        <div class="muted">ROOM CODE · share it with friends</div>
-        <div style="display:flex;align-items:center;gap:12px"><div class="codebig" id="rlCode">----</div><button class="btn sm" id="copyBtn">Copy link</button><span class="sp"></span><span class="tag" id="rlVis">PUBLIC</span></div>
+        <div style="display:flex;align-items:center;gap:12px"><h2 style="margin:0;font-size:26px" id="rlTitle">🌐 Online Lobby</h2><span class="sp"></span><span class="tag" id="rlVis">OPEN LOBBY</span></div>
+        <div class="muted">Friends can find this lobby in Open Lobbies or tap Play Online.</div>
         <h3 style="margin-top:14px">Players <span class="muted" id="rlCount"></span></h3>
         <div class="plist" id="rlPlayers"></div>
         <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap">
@@ -376,7 +375,7 @@ let CODE = null;            // room code (online)
 let S = null;               // current game/room state (local copy)
 let isHost = false;         // am I the authority (host or solo)
 let roomRef = null, listeners = [], hostTimer = null, uiTimer = null;
-let roomsListRef = null;
+let roomsListRef = null, latestLobbies = [];
 let lastTurnKey = "", lastPhase = "", lastClueCount = 0, lastVoteCount = 0, xpAwardedFor = 0, revealedRound = 0;
 let holdReveal = false, chatSeen = 0;
 
@@ -754,7 +753,7 @@ function roomsRoot() { return db.ref("impostor/rooms"); }
 function note(msg) { $("lobbyNote").textContent = msg || ""; }
 
 async function createRoom() {
-  if (!ONLINE) { note("Online rooms need an internet connection. Try Solo vs AI Bots!"); return; }
+  if (!ONLINE) { note("Online play needs an internet connection. Try Solo vs AI Bots!"); return; }
   note("Creating room…");
   for (let tries = 0; tries < 8; tries++) {
     const code = genCode();
@@ -768,34 +767,34 @@ async function createRoom() {
       note(""); enterOnlineRoom(code, true); return;
     } catch (e) { note("Couldn't create a room: " + (e && e.message)); return; }
   }
-  note("Couldn't find a free room code, try again.");
+  note("Couldn't open a lobby, try again.");
 }
-async function joinRoom(code) {
+async function joinRoom(code, quiet) {
   code = String(code || "").toUpperCase().trim();
-  if (!/^[A-Z0-9]{4}$/.test(code)) { note("Enter a 4-character room code."); return; }
-  if (!ONLINE) { note("Online rooms need an internet connection."); return; }
-  note("Joining " + code + "…");
+  if (!/^[A-Z0-9]{4}$/.test(code)) { note("Could not join that lobby."); return false; }
+  if (!ONLINE) { note("Online rooms need an internet connection."); return false; }
+  if (!quiet) note("Joining lobby…");
   const ref = roomsRoot().child(code);
   try {
     const snap = await ref.child("state").get();
     const st = snap.val();
-    if (!st) { note("Room " + code + " not found."); return; }
+    if (!st) { if (!quiet) note("That lobby is gone."); return false; }
     const players = st.players || {};
     const already = !!players[ME];
     if (!already) {
-      if (st.status !== "lobby") { note("That game already started."); return; }
-      if (Object.keys(players).length >= 10) { note("That room is full (10 players)."); return; }
+      if (st.status !== "lobby") { if (!quiet) note("That game already started."); return false; }
+      if (Object.keys(players).length >= 10) { if (!quiet) note("That lobby is full (10 players)."); return false; }
       await ref.child("players/" + ME).set({ name: MYNAME, at: now() });
       await ref.child("joins/" + ME).set({ name: MYNAME, at: now() });
       let added = false;
       for (let i = 0; i < 24 && !added; i++) { await new Promise(r => setTimeout(r, 250)); const ps = await ref.child("state/players/" + ME).get(); added = ps.exists(); }
-      if (!added) { await ref.child("players/" + ME).remove(); await ref.child("joins/" + ME).remove(); note("The host didn't respond. Try again."); return; }
+      if (!added) { await ref.child("players/" + ME).remove(); await ref.child("joins/" + ME).remove(); if (!quiet) note("That lobby's host didn't respond. Try again."); return false; }
     } else {
       await ref.child("players/" + ME).set({ name: MYNAME, at: now() });
       if (players[ME].left) await ref.child("state/players/" + ME + "/left").set(false);
     }
-    note(""); enterOnlineRoom(code, st.host === ME);
-  } catch (e) { note("Couldn't join: " + (e && e.message)); }
+    note(""); enterOnlineRoom(code, st.host === ME); return true;
+  } catch (e) { if (!quiet) note("Couldn't join: " + (e && e.message)); return false; }
 }
 let HS = null, priv = null;
 function fixArrays(o) { ["order", "clues", "chat", "eliminated", "imps", "usedWords"].forEach(k => { if (o[k] && !Array.isArray(o[k])) o[k] = Object.keys(o[k]).sort((a, b) => a - b).map(i => o[k][i]); if (!o[k]) o[k] = []; }); }
@@ -812,7 +811,6 @@ function enterOnlineRoom(code, host) {
   MODE = "online"; CODE = code; isHost = host;
   roomRef = roomsRoot().child(code);
   offAll();
-  try { history.replaceState(null, "", location.pathname + "?room=" + code); } catch (e) {}
   roomRef.child("players/" + ME).onDisconnect().remove();
   listen(roomRef.child("state"), "value", snap => {
     const st = snap.val();
@@ -912,7 +910,6 @@ function leaveRoom(silent) {
   }
   offAll(); stopTimers();
   MODE = null; CODE = null; S = null; roomRef = null; isHost = false;
-  try { history.replaceState(null, "", location.pathname); } catch (e) {}
   show("lobby"); watchRooms();
 }
 
@@ -941,7 +938,7 @@ function startSolo() {
 
 /* ======================= ROOMS LIST ======================= */
 function watchRooms() {
-  if (!ONLINE) { $("roomsList").innerHTML = '<div class="muted">Online rooms are unavailable right now. Solo vs AI Bots works offline!</div>'; return; }
+  if (!ONLINE) { $("roomsList").innerHTML = '<div class="muted">Online play is unavailable right now. Solo vs AI Bots works offline!</div>'; return; }
   if (roomsListRef) return;
   roomsListRef = roomsRoot();
   roomsListRef.on("value", snap => renderRooms(snap.val() || {}), e => { $("roomsList").innerHTML = '<div class="muted">Couldn\'t load rooms (' + esc(e && e.message) + ').</div>'; });
@@ -950,14 +947,17 @@ function renderRooms(all) {
   const rows = [];
   Object.keys(all).forEach(code => {
     const st = all[code] && all[code].state; if (!st) return;
-    if (!st.pub || st.status !== "lobby") return;
+    if (st.status !== "lobby") return;
     if (now() - (st.updatedAt || 0) > 2 * 3600e3) return;
     const n = Object.keys(st.players || {}).length;
-    rows.push({ code, host: st.hostName || "?", n, cat: (st.settings && st.settings.category) || "Random Mix" });
+    const ss = st.settings || {};
+    rows.push({ code, host: st.hostName || "?", n, cat: ss.category || "Random Mix", imps: ss.impostors || 1 });
   });
   const el = $("roomsList");
-  if (!rows.length) { el.innerHTML = '<div class="muted">No open public rooms. Create one!</div>'; return; }
-  el.innerHTML = rows.map(r => '<div class="roomrow"><span class="code">' + esc(r.code) + '</span><span>' + esc(r.host) + '\'s room</span><span class="muted">· ' + esc(r.cat) + '</span><span class="sp"></span><span class="muted">' + r.n + '/10</span><button class="btn sm crew" data-join="' + esc(r.code) + '"' + (r.n >= 10 ? " disabled" : "") + '>Join</button></div>').join("");
+  rows.sort((a, b) => b.n - a.n);
+  latestLobbies = rows;
+  if (!rows.length) { el.innerHTML = '<div class="muted">No open lobbies right now. Tap Play Online to start one!</div>'; return; }
+  el.innerHTML = rows.map(r => '<div class="roomrow"><span>' + esc(r.host) + '\'s lobby</span><span class="muted">· ' + esc(r.cat) + ' · ' + r.imps + ' impostor' + (r.imps > 1 ? 's' : '') + '</span><span class="muted">· ' + esc(r.cat) + '</span><span class="sp"></span><span class="muted">' + r.n + '/10</span><button class="btn sm crew" data-join="' + esc(r.code) + '"' + (r.n >= 10 ? " disabled" : "") + '>Join</button></div>').join("");
   el.querySelectorAll("[data-join]").forEach(b => b.onclick = () => joinRoom(b.getAttribute("data-join")));
 }
 
@@ -977,8 +977,8 @@ function segHtml(key, opts, cur, canEdit) {
   return '<div class="seg">' + opts.map(o => '<button data-set="' + key + '" data-val="' + esc(JSON.stringify(o.v)) + '" class="' + (cur === o.v ? "on" : "") + '"' + (canEdit ? "" : " disabled") + ">" + esc(o.l) + "</button>").join("") + "</div>";
 }
 function renderRoomLobby() {
-  $("rlCode").textContent = CODE || "----"; $("copyBtn").style.display = "";
-  $("rlVis").textContent = S.pub ? "PUBLIC" : "PRIVATE";
+  $("rlTitle").textContent = "🌐 " + (S.hostName || "Online") + "'s Lobby";
+  $("rlVis").textContent = "OPEN LOBBY";
   const ps = plist();
   $("rlCount").textContent = "(" + ps.length + "/10)";
   $("rlPlayers").innerHTML = ps.map(p => '<div class="pchip">' + avatar(p) + '<span style="font-weight:700">' + esc(p.name) + (p.id === ME ? ' <span class="muted">(you)</span>' : "") + '</span><span class="sp"></span>' +
@@ -994,7 +994,6 @@ function renderRoomLobby() {
     '<div class="set"><label>Impostor Hint</label>' + segHtml("hint", [{ v: "category", l: "Category" }, { v: "none", l: "None" }], st.hint, can) + "</div>" +
     '<div class="set"><label>Last-Chance Guess</label>' + segHtml("lastChance", [{ v: true, l: "On" }, { v: false, l: "Off" }], st.lastChance, can) + "</div>" +
     '<div class="set"><label>Category</label><select id="catSel"' + (can ? "" : " disabled") + ">" + ALL_CATS.map(c => '<option' + (c === st.category ? " selected" : "") + ">" + esc(c) + "</option>").join("") + "</select></div>" +
-    (MODE === "online" ? '<div class="set"><label>Room Visibility</label>' + segHtml("pub", [{ v: true, l: "Public" }, { v: false, l: "Private" }], !!S.pub, can) + "</div>" : "") +
     '<p class="muted" style="font-size:13px;margin-top:10px">2 Impostors needs 7+ players (otherwise 1 is used). Win: +80 Season XP · Play: +25 XP.</p>';
   $("settingsBox").querySelectorAll("[data-set]").forEach(b => b.onclick = () => {
     const k = b.getAttribute("data-set"), v = JSON.parse(b.getAttribute("data-val"));
@@ -1005,7 +1004,7 @@ function renderRoomLobby() {
   $("fillBtn").style.display = isHost ? "" : "none";
   $("addBotBtn").style.display = isHost ? "" : "none";
   $("startBtn").disabled = ps.length < 3;
-  $("rlNote").textContent = !isHost ? "Waiting for the host to start…" : (ps.length < 3 ? "Need at least 3 players — invite friends or Fill with Bots." : "");
+  $("rlNote").textContent = !isHost ? "Waiting for the host to start…" : (ps.length < 3 ? "Need at least 3 players — friends can join from Open Lobbies or Play Online. Fill with Bots works too." : "");
 }
 
 function phaseLabel() {
@@ -1053,7 +1052,7 @@ let lastStageKey = "";
 function renderGame() {
   renderStrip(); renderMyRole(); renderChat();
   $("phName").textContent = phaseLabel();
-  $("phSub").textContent = MODE === "solo" ? "Solo vs Bots" : "Room " + CODE;
+  $("phSub").textContent = MODE === "solo" ? "Solo vs Bots" : "Online";
   const stage = $("stage");
   const ph = S.phase;
   // phase change sounds
@@ -1176,7 +1175,7 @@ function renderGame() {
 /* solo settings screen reuses room lobby */
 function renderSoloLobby() {
   show("room");
-  $("rlCode").textContent = "SOLO"; $("copyBtn").style.display = "none";
+  $("rlTitle").textContent = "🤖 Solo vs AI Bots";
   $("rlVis").textContent = "VS BOTS";
   const ps = plist();
   $("rlCount").textContent = "(" + ps.length + ")";
@@ -1247,15 +1246,36 @@ render = function () { if (MODE === "soloLobby") { renderSoloLobby(); return; } 
 
 $("soloBtn").onclick = () => { ac(); startSolo(); };
 $("createBtn").onclick = () => { ac(); createRoom(); };
-$("joinBtn").onclick = () => joinRoom($("codeInput").value);
-$("codeInput").onkeydown = (e) => { if (e.key === "Enter") joinRoom($("codeInput").value); };
-$("codeInput").oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""); };
-$("refreshBtn").onclick = () => { if (ONLINE) roomsRoot().child("_").get().catch(() => {}); };
+let matchBusy = false;
+async function playOnline() {
+  if (!ONLINE) { note("Online play needs an internet connection. Try Solo vs AI Bots!"); return; }
+  if (matchBusy) return; matchBusy = true;
+  note("Finding a lobby…");
+  try {
+    const snap = await roomsRoot().get();
+    const all = snap.val() || {};
+    const cands = [];
+    Object.keys(all).forEach(code => {
+      const st = all[code] && all[code].state; if (!st || st.status !== "lobby") return;
+      if (now() - (st.updatedAt || 0) > 2 * 3600e3) return;
+      const ps = st.players || {}; const n = Object.keys(ps).length;
+      if (n >= 10 && !ps[ME]) return;
+      cands.push({ code, n });
+    });
+    cands.sort((a, b) => b.n - a.n);
+    for (const c of cands) {
+      const ok = await joinRoom(c.code, true);
+      if (ok) { matchBusy = false; return; }
+    }
+  } catch (e) { /* fall through to hosting */ }
+  matchBusy = false;
+  await createRoom();
+}
+$("playOnlineBtn").onclick = () => { ac(); playOnline(); };
 $("startBtn").onclick = () => { if (MODE === "soloLobby") { MODE = "solo"; lastStageKey = ""; startGame(); } else sendAction({ type: "start" }); };
 $("fillBtn").onclick = () => sendAction({ type: "fill" });
 $("addBotBtn").onclick = () => sendAction({ type: "addbot" });
 $("leaveBtn").onclick = () => { if (MODE === "soloLobby") { stopTimers(); MODE = null; S = null; show("lobby"); } else leaveRoom(); };
-$("copyBtn").onclick = () => { const url = location.origin + location.pathname + "?room=" + CODE; (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => toast("Invite link copied!"), () => toast("Room code: " + CODE)); };
 function sendChat() { const i = $("chatInput"); const t = i.value.trim(); if (!t) return; i.value = ""; sendAction({ type: "chat", text: t }); }
 $("chatSend").onclick = sendChat;
 $("chatInput").onkeydown = (e) => { if (e.key === "Enter") sendChat(); };
@@ -1280,8 +1300,6 @@ $("roomsList").innerHTML = '<div class="muted">Loading…</div>';
     db.ref(".info/serverTimeOffset").on("value", s => { skew = s.val() || 0; });
   }
   watchRooms();
-  const q = new URLSearchParams(location.search).get("room");
-  if (q && ONLINE) joinRoom(q);
 }).catch(() => { watchRooms(); });
 
 // debug/testing handle
