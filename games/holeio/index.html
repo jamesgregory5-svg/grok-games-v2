@@ -621,7 +621,7 @@ function syncRemotes(all) {
     var h = netHoles[id];
     if (!h) { h = new Hole(id, "Player", 0, false); h.remote = true; netHoles[id] = h; holes.push(h); h.rx = v.x; h.ry = v.y; }
     h.name = String(v.n || "Player").slice(0, 16); h.skin = (v.k | 0) % SKINS.length;
-    h.dead = !!v.d; h.shield = v.sh ? 1 : 0;
+    if (v.d) h.eatenAt = 0; h.dead = !!v.d || (!!h.eatenAt && now - h.eatenAt < 4000); h.shield = v.sh ? 1 : 0;
     h.tx = +v.x || 0; h.ty = +v.y || 0; h.score = +v.s || 0;
     if (h.rx === undefined || Math.hypot(h.tx - h.rx, h.ty - h.ry) > 600) { h.rx = h.tx; h.ry = h.ty; }
   }
@@ -635,7 +635,7 @@ function joinArena() {
   if (!ONLINE_OK) return;
   startWatch();
   netRef = db.ref("holeio/arena/" + myUid); netRef.onDisconnect().remove(); netAcc = 1;
-  if (!hitsRef) { hitsRef = db.ref("holeio/hits/" + myUid); hitsRef.on("child_added", function (s) { var v = s.val(); s.ref.remove().catch(function () {}); if (v && me && playing && !me.dead && netHoles[v.f]) { me.dead = true; me.respawnAt = performance.now() + 3000; } }); }
+  if (!hitsRef) { hitsRef = db.ref("holeio/hits/" + myUid); hitsRef.remove().catch(function () {}); hitsRef.on("child_added", function (s) { var v = s.val(); s.ref.remove().catch(function () {}); if (v && me && playing && !me.dead && netHoles[v.f]) { me.dead = true; me.respawnAt = performance.now() + 3000; } }); }
   syncRemotes(liveArena);
 }
 function leaveArena() { if (netRef) { netRef.remove().catch(function () {}); netRef = null; } clearRemotes(); renderLivePlayers(); }
@@ -653,7 +653,7 @@ function remoteEats() {
 function netTick(dt) {
   remoteEats();
   // when I swallow a remote hole, tell them
-  if (me && !me.dead) for (var id in netHoles) { var o = netHoles[id]; if (o.dead || o.gone || o.shield > 0) continue; if (me.r >= o.r * 1.15 && Math.hypot(o.x - me.x, o.y - me.y) < me.r * 0.85) { o.dead = true; var gain = Math.floor(o.score * 0.5 + 40); me.score += gain; kills++; me.kills++; award(10); pops.push({ x: o.x, y: o.y - 20, t: 0, v: gain }); bloop(true); if (db) db.ref("holeio/hits/" + id).push({ f: myUid }).catch(function () {}); } }
+  if (me && !me.dead) for (var id in netHoles) { var o = netHoles[id]; if (o.dead || o.gone || o.shield > 0) continue; if (me.r >= o.r * 1.15 && Math.hypot(o.x - me.x, o.y - me.y) < me.r * 0.85) { o.dead = true; o.eatenAt = Date.now(); var gain = Math.floor(o.score * 0.5 + 40); me.score += gain; kills++; me.kills++; award(10); pops.push({ x: o.x, y: o.y - 20, t: 0, v: gain }); bloop(true); if (db) db.ref("holeio/hits/" + id).push({ f: myUid }).catch(function () {}); } }
   if (!netRef || !me) return;
   netAcc += dt; if (netAcc < 1 / 12) return; netAcc = 0;
   netRef.set({ n: me.name, k: me.skin, x: Math.round(me.x), y: Math.round(me.y), s: Math.round(me.score), r: Math.round(me.r), d: me.dead ? 1 : 0, sh: me.shield > 0 ? 1 : 0, t: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
