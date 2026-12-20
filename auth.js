@@ -1783,6 +1783,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.31</b> Cleaner Console Dashboard: one line top bar, online panel moved to the Online tab, hero and tiles fit one screen, readable Play and XP badge, and a picture for every game</li>'
       '<li><b style="color:#f4f6f8">2.4.30</b> Unlock Hill.io fighters and City Sim weapons with XP, from the Shop or right in each game</li>'
       '<li><b style="color:#f4f6f8">2.4.29</b> XP Shop: spend Season XP on name colors, titles, hub accents and cosmetics for Casino, Tank.io, Hill.io, City Sim and Tour Sim</li>'
       '<li><b style="color:#f4f6f8">2.4.28</b> Hub gets a Console Dashboard layout: floating top bar, big game spotlight with Play, and a scrollable row of game tiles</li>'
@@ -1828,7 +1829,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.30";
+    var LOADED = "2.4.31";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {

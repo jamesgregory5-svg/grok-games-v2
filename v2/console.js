@@ -8,6 +8,7 @@
   var games = document.getElementById("games"), tiles = document.getElementById("tiles"), more = document.getElementById("more");
   if (!games || !tiles) return;
   var items = [], sel = -1, built = false;
+  var THUMBS = { hillio: "hillio.jpg", tankio: "tankio.svg", "grok-snake": "grok-snake.svg", g2048: "g2048.svg", "2048": "g2048.svg", "mlb-gm": "../img/mlb.jpg", "grok-blast": "grok-blast.svg", "grok-asylum": "grok-asylum.svg", feed: "feed.svg", copilot: "copilot.svg" };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
 
   function entry(el) {
@@ -45,7 +46,7 @@
     if (!els.length) return;
     built = true;
     document.body.classList.add("cd");
-    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.29"; document.head.appendChild(link);
+    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.31"; document.head.appendChild(link);
     var main = tiles.parentElement;
     var h = hero(); games.parentElement.insertBefore(h, games);
     var shelf = document.createElement("section"); shelf.className = "cd-shelf";
@@ -57,6 +58,8 @@
     els.forEach(function (el) {
       var it = entry(el); items.push(it);
       if (el.classList.contains("tile")) el.setAttribute("data-name", it.name);
+      var gid0 = it.id === "copilot" ? "copilot" : ((el.getAttribute("href") || "").match(/games\/([a-z0-9-]+)\//) || [])[1];
+      if (THUMBS[gid0]) { var ae = el.querySelector(".art, .ic"); if (ae) { ae.style.backgroundImage = 'url("v2/thumbs/' + THUMBS[gid0] + '")'; it.bg = 'url("' + new URL(ae.style.backgroundImage.slice(5, -2).replace(/"/g, ""), location.href).href + '")'; it.img = true; } }
       if (!it.img) { var a = el.querySelector(".art"); if (a && !a.style.backgroundImage) a.style.background = a.style.background || ""; }
       row.appendChild(el);
     });
@@ -175,16 +178,18 @@
   function xpBadge() {
     var bar = document.getElementById("userbar");
     var tick = function () {
-      var pill = document.getElementById("gg-xp-pill"), card = bar && bar.querySelector(".mcard");
+      var card = bar && bar.querySelector(".mcard");
       if (!card) return;
       var b = card.querySelector(".cd-xp");
       if (!b) { b = document.createElement("span"); b.className = "cd-xp"; var so = card.querySelector(".signout"); card.insertBefore(b, so); }
-      var txt = pill ? (pill.textContent || "").trim() : "";
-      var m = txt.match(/[\d,]+/);
-      b.textContent = m ? m[0] + " XP" : "";
-      b.style.display = m ? "" : "none";
+      var GA = window.GrokAuth, p = GA && GA.passInfo && GA.passInfo();
+      if (!p) { b.style.display = b.textContent ? "" : "none"; return; }
+      var xp = p.season === GA.etSeason() ? Math.max(0, Math.floor(Number(p.xp) || 0)) : 0;
+      b.textContent = xp.toLocaleString() + " XP";
+      b.style.display = "";
     };
     tick(); setInterval(tick, 1500);
+    if (window.GrokAuth && GrokAuth.onPass) GrokAuth.onPass(tick);
   }
   new MutationObserver(build).observe(tiles, { childList: true });
   build();
