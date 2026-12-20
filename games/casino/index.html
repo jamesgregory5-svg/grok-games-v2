@@ -3,6 +3,7 @@
 <head>
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
+<script src="../../bot-chat.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grok Casino</title>
@@ -2262,13 +2263,15 @@ function selfTest() {
   }
   function pkChatSend(inp) {
     const o = online;
-    if (!o) return;
     const text = pkClean(String(inp.value || "").slice(0, PK_CHAT_MAX));
     if (!text) return;
     const now = Date.now();
     if (now - pkChatLast < PK_CHAT_GAP) return;
     pkChatLast = now;
     inp.value = ""; pkChatDraft = "";
+    pkChatShow(human ? human.id : "you", text);
+    pkBotReplySoon(text);
+    if (!o) return;
     o.db.ref(o.base + "/chat/" + o.uid).set({ text, at: firebase.database.ServerValue.TIMESTAMP }).catch((e) => console.warn("poker chat", e && e.message));
   }
   function pkChatListen(o) {
@@ -2285,6 +2288,68 @@ function selfTest() {
     if (!text) return;
     pkChat[sn.key] = { text, until: Date.now() + PK_CHAT_SHOW };
     pkChatPaint();
+  }
+
+  // ---------- v2.4.78: offline table chat + bots that read and answer what you type ----------
+  function pkChatShow(id, text) {
+    pkChat[id] = { text, until: Date.now() + PK_CHAT_SHOW + 1500 };
+    pkChatPaint();
+  }
+  let pkBotReplyTimer = null;
+  function pkIsBot(p) { return p && !p.human && !p.uid && !p.gone; }
+  function pkBotReplySoon(text) {
+    const bots = players.filter(pkIsBot);
+    if (!bots.length) return;
+    const low = text.toLowerCase();
+    let bot = bots.find((b) => b.name && low.includes(String(b.name).toLowerCase().split(" ")[0]));
+    const active = bots.filter((b) => !b.folded);
+    if (!bot) bot = (active.length ? active : bots)[randInt((active.length ? active : bots).length)];
+    clearTimeout(pkBotReplyTimer);
+    pkBotReplyTimer = setTimeout(() => {
+      if (screen !== "playing" || !players.includes(bot)) return;
+      pkChatShow(bot.id, pkBotReply(text, bot));
+      const others = players.filter((p) => pkIsBot(p) && p !== bot);
+      if (others.length && Math.random() < 0.35) {
+        const b2 = others[randInt(others.length)];
+        setTimeout(() => { if (screen === "playing" && players.includes(b2)) pkChatShow(b2.id, pkBotReply2(text)); }, 1600);
+      }
+    }, 900 + Math.random() * 900);
+  }
+  function pkPick(a) { return a[randInt(a.length)]; }
+  function pkStreetWord() { return handOver ? "showdown" : street; }
+  function pkBotReply(text, bot) {
+    const low = text.toLowerCase();
+    const pot = money(potSize());
+    const st = pkStreetWord();
+    const myStack = human ? money(human.stack) : "";
+    const bStack = money(bot.stack);
+    const BC = window.GrokBotChat;
+    if (BC && BC.isCurse(text)) return BC.clapback("poker", { me: "kid", pot, street: st });
+    if (/\b(bluff\w*|cap|lying|liar|fake)\b/.test(low)) return pkPick(["bluff? call me and find out", "maybe I'm bluffing, maybe I'm not. pay to see", "you think I'm bluffing with " + bStack + " behind? cute", "if it's a bluff, why haven't you called?"]);
+    if (/\b(fold|scared|chicken|coward)\b/.test(low)) return bot.folded ? "I folded, you got me that time" : pkPick(["fold? not with " + bStack + " in front of me", "I'm not folding this one", "you fold first"]);
+    if (/\b(all.?in|shove|jam)\b/.test(low)) return pkPick(["all in? bold. I've got " + bStack, "go all in then, I'll be here", "careful, the " + pot + " pot is getting spicy"]);
+    if (/\b(raise|bet big|rerais)\b/.test(low)) return pkPick(["raise then, let's see it", "a raise on the " + st + "? interesting", "I'll think about your raise"]);
+    if (/\bcall\b/.test(low)) return pkPick(["call if you dare", "calling station vibes lol", "go ahead and call"]);
+    if (/\b(nuts|full house|flush|straight|trips|quads|pair)\b/.test(low)) return pkPick(["the nuts? prove it at showdown", "sure you have it", "we'll see on the river"]);
+    if (/\b(bad beat|rigged|luck\w*|unlucky|cheat\w*|hax|hacks?|bs)\b/.test(low)) return pkPick(["bad beat? that's poker", "not luck, just reads", "the deck doesn't care about your feelings"]);
+    if (/\b(pot|chips|stack|broke|rich)\b/.test(low)) return "pot's " + pot + " right now. you've got " + myStack + ", I've got " + bStack;
+    if (/\b(flop|turn|river|preflop|board)\b/.test(low)) return "we're on the " + st + ", pot's " + pot + ". what's your move?";
+    if (/\b(hi|hey|hello|yo|sup)\b/.test(low)) return pkPick(["hey! good luck at the table", "yo, ready to lose some chips?", "sup. shuffle up and deal"]);
+    if (/\b(gg|nice hand|good hand|well played|wp)\b/.test(low)) return pkPick(["gg! nice hand", "good one, run it back", "thanks, you too"]);
+    if (/\b(noob|easy|trash|bad|weak|terrible)\b/.test(low)) return pkPick(["easy? then take the " + pot + " pot", "talk is cheap, chips aren't", "we'll see who's bad at showdown"]);
+    if (/\?/.test(low)) {
+      if (/\bwho\b/.test(low)) return "I'm " + bot.name + ". remember the name when I take your chips";
+      if (/\bwhat\b/.test(low)) return "what's happening? pot's " + pot + " on the " + st;
+      if (/\bwhy\b/.test(low)) return "why? because that's poker";
+      return pkPick(["hmm, good question", "I'm not telling you my cards", "ask me after the hand"]);
+    }
+    if (/\b(lol|lmao|haha)\b/.test(low)) return pkPick(["lol enjoy it while it lasts", "laugh now"]);
+    return pkPick(["we'll see on the " + st, "interesting. pot's " + pot, "keep talking, I'm watching the board", "mhm. your move"]);
+  }
+  function pkBotReply2(text) {
+    const BC = window.GrokBotChat;
+    if (BC && BC.isCurse(text)) return BC.clapback("poker", { pot: money(potSize()), street: pkStreetWord() });
+    return pkPick(["lol agreed", "drama at the table", "can we just play cards?", "🍿"]);
   }
   setInterval(() => {
     const now = Date.now();
@@ -2604,7 +2669,7 @@ function selfTest() {
             ${seats}
           </div>
         </div>
-        ${online ? '<form class="pk-chat" id="pk-chat" autocomplete="off"><input id="pk-chat-in" type="text" maxlength="60" placeholder="Say something (max 60)" aria-label="Table chat"><button class="btn" type="submit">Send</button></form>' : ""}
+        '<form class="pk-chat" id="pk-chat" autocomplete="off"><input id="pk-chat-in" type="text" maxlength="60" placeholder="Say something (max 60)" aria-label="Table chat"><button class="btn" type="submit">Send</button></form>'
         <div class="log">${logHtml}</div>
         <div class="dock">
           <div class="your-cards">${holeHTML(human, handOver && lastWinners.indexOf(human) >= 0 ? wb : null)}</div>
@@ -2615,7 +2680,7 @@ function selfTest() {
 
     const nextBtn = el("nextround");
     if (nextBtn) nextBtn.onclick = () => clickNextRound();
-    if (online) pkChatMount();
+    pkChatMount();
     const lv = el("pk-leave");
     if (lv) lv.onclick = (e) => { e.preventDefault(); onlineLeave(true); };
     fresh.clear();

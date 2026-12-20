@@ -3,6 +3,7 @@
 <head>
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
+<script src="../../bot-chat.js"></script>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>CITY SIM</title>
@@ -43688,6 +43689,38 @@ void main() {
   // ---------- between-round messages
   var DUEL_TAUNTS = ["GG", "Nice shot!", "You got lucky.", "Bring it.", "Too easy.", "Watch this round."];
   var DUEL_CPU_LINES = ["Beep boop. You're going down.", "Lucky shot.", "GG, human.", "Calculating your defeat\u2026", "Not bad.", "Again!"];
+  // v2.4.78: CPU opponent reads what you typed and answers it, using the duel state
+  function duelCpuReply(text) {
+    const low = String(text || "").toLowerCase();
+    const pickL = (a) => a[Math.floor(Math.random() * a.length)];
+    const myW = DUEL.weapon && DUEL.weapon.name ? DUEL.weapon.name : "weapon";
+    const opW = DUEL.oppWeapon && DUEL.oppWeapon.name ? DUEL.oppWeapon.name : "weapon";
+    const me = DUEL.wins[0] || 0, op = DUEL.wins[1] || 0;
+    const score = me + "-" + op;
+    const lead = op > me ? "I'm up " + op + "-" + me : me > op ? "you're up " + me + "-" + op + ", not for long" : "we're tied " + score;
+    const opp = DUEL.names && DUEL.names[1] ? DUEL.names[1] : "CPU";
+    const BC = window.GrokBotChat;
+    if (BC && BC.isCurse(text)) return BC.clapback("duel", { me: "human", w: opW, score: op + "-" + me });
+    if (/\b(gg|good game|well played|wp|nice shot|good shot|nice one)\b/.test(low)) return pickL(["gg! good fight.", "gg, rematch?", "thanks, you too. now run it back."]);
+    if (/\b(rematch|again|one more|run it back)\b/.test(low)) return "Rematch? Always. Best of " + DUEL.bestOf + " isn't over till it's over.";
+    if (/\b(hi|hey|hello|yo|sup|what'?s up)\b/.test(low)) return pickL(["yo! ready to duel?", "hey. hope you brought a better " + myW + ".", "sup. let's see what you've got."]);
+    if (/\b(lucky|luck|lag|hacks?|hacker|cheat\w*|rigged|bs)\b/.test(low)) return pickL(["lucky? that was pure skill.", "no luck here, just aim.", "cope harder, that hit was clean."]);
+    if (/\b(easy|noob|trash|bad|weak|suck\w*|scrub|bot)\b/.test(low)) return pickL(["easy? then why is it " + score + "?", "big talk. prove it next round.", "we'll see who's bad when the round starts."]);
+    if (/\b(scared|afraid|hiding|hide|camp\w*|run\w*|chicken)\b/.test(low)) return pickL(["hiding? I'm repositioning. big difference.", "I don't hide, I hunt.", "come find me then."]);
+    if (/\b(zone|wall|circle|storm)\b/.test(low)) return "The zone closes after a minute. Don't get caught outside it.";
+    if (/\b(weapon|gun|wheel|shotgun|sniper|rifle|pistol|rocket|sword|lance|molotov)\b/.test(low) || low.includes(myW.toLowerCase()) || low.includes(opW.toLowerCase())) return "You've got the " + myW + ", I've got the " + opW + ". Let's see which wins.";
+    if (/\b(score|winning|losing|won|lost|lead)\b/.test(low)) return "Score check: " + lead + ". First to " + DUEL.need + " takes it.";
+    if (/\b(ready|start|fight|go)\b/.test(low)) return pickL(["I'm ready. Hit READY.", "let's fight!", "born ready."]);
+    if (/\b(lol|lmao|haha|xd)\b/.test(low)) return pickL(["laugh now.", "glad you're having fun. enjoy it while it lasts."]);
+    if (/\?/.test(low)) {
+      if (/\bwho\b/.test(low)) return "I'm " + opp + ", your opponent. That's all you need to know.";
+      if (/\bwhy\b/.test(low)) return "Why? Because winning is fun. " + lead.charAt(0).toUpperCase() + lead.slice(1) + ".";
+      if (/\bhow\b/.test(low)) return "How? Aim, strafe, don't stand still.";
+      return pickL(["good question. answer's coming next round.", "you'll find out when we fight.", "ask me after I win this one."]);
+    }
+    if (/\b(lose|beat you|destroy|crush|win|mine|going down|dead)\b/.test(low)) return pickL(["we'll see about that. " + lead + ".", "bring it. I've got the " + opW + " ready.", "bold. show me in the arena."]);
+    return pickL(["noted. " + lead + ".", "sure. now hit READY and prove it.", "keep typing, I'll keep aiming.", "interesting. see you in the arena."]);
+  }
   function duelChatAdd(who, text, name) {
     text = String(text || "").replace(/[\u0000-\u001f]/g, " ").trim().slice(0, 60);
     if (!text) return;
@@ -43710,7 +43743,7 @@ void main() {
     DUEL.chatN = (DUEL.chatN || 0) + 1;
     duelChatAdd(0, text);
     if (NET) NET.send({ k: "m", t: text });
-    else if (Math.random() < 0.7) setTimeout(() => { if (duelActive()) duelChatAdd(1, DUEL_CPU_LINES[Math.floor(Math.random() * DUEL_CPU_LINES.length)]); }, 1400);
+    else setTimeout(() => { if (duelActive()) duelChatAdd(1, duelCpuReply(text)); }, 900 + Math.random() * 600);
   }
   function duelHidePre() {
     const pg = $("duelPre");

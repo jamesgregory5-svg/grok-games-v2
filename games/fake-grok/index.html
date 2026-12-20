@@ -3,6 +3,7 @@
 <head>
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
+<script src="../../bot-chat.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grok · Grok Games</title>
@@ -1650,7 +1651,9 @@ function send(text) {
   busy = true;
   var tp = typing();
   var started = Date.now();
-  respondSmart(text).then(function (reply) {
+  var cursed = !!(window.GrokBotChat && GrokBotChat.isCurse(text));
+  var job = cursed ? Promise.resolve(GrokBotChat.clapback("grok", {})) : respondSmart(text);
+  job.then(function (reply) {
     setTimeout(function () { finishReply(tp, reply); }, Math.max(0, 350 + Math.random() * 400 - (Date.now() - started)));
   }, function () { finishReply(tp, "Oops, something glitched on that one. Try rephrasing it?"); });
 }

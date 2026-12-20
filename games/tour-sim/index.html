@@ -3,6 +3,7 @@
 <head>
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
+<script src="../../bot-chat.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b1a14">
@@ -4484,8 +4485,37 @@ function rvThread(C,rv){return rvMsgs(C).filter(m=>m.me?m.to===rv:m.f===rv)}
 function rvSendMe(C,to,text){const t=String(text||'').trim().slice(0,160);if(!t||!CR_RIVALS.includes(to))return null;
   const M=rvMsgs(C);M.push({f:C.name,to,t,d:crDay(),r:1,me:1});
   const seed=(Date.now()^t.length*997^to.length*131)>>>0;const pool=RV_REPLY[rvTone(t)]||RV_REPLY.generic;
-  const reply=rvFmt(rvPick(pool,seed),C,(C.cur&&C.cur.ev&&C.cur.ev.cid)||(crEvent(C)&&crEvent(C).cid));
+  let reply;try{reply=rvSmartReply(C,to,t,(C.cur&&C.cur.ev&&C.cur.ev.cid)||(crEvent(C)&&crEvent(C).cid))}catch(e){reply=rvFmt(rvPick(pool,seed),C,(C.cur&&C.cur.ev&&C.cur.ev.cid)||(crEvent(C)&&crEvent(C).cid))}
   M.push({f:to,t:reply,d:crDay(),r:0,re:1});while(M.length>80)M.shift();crSave(C);return reply}
+/* v2.4.78: rivals read what you typed and answer it with career context (rank, cash, next course); curse-back */
+function rvSmartReply(C,rv,t,cid){
+  const s=String(t||'').toLowerCase(), me=C.name||'champ';
+  const cn=cid&&typeof CID!=='undefined'&&CID[cid]?CID[cid].name.replace(/ \(.*\)$/,''):'the next event';
+  let myPos='',rvPos='';try{const L=crRank(C);const a=L.find(x=>x.me),b=L.find(x=>x.n===rv);if(a)myPos=crOrd(a.pos);if(b)rvPos=crOrd(b.pos)}catch(e){}
+  const cash=typeof C.cash==='number'?crMoney(C.cash):'';
+  const P=a=>a[Math.floor(Math.random()*a.length)];
+  const F=x=>rvFmt(x,C,cid);
+  const BC=window.GrokBotChat;
+  if(BC&&BC.isCurse(t))return BC.clapback('golf',{me});
+  if(/\b(hi|hey|hello|yo|sup|what'?s up)\b/.test(s))return P(['Hey '+me+'. Ready for '+cn+'?','Yo '+me+'. What\'s the trash talk today?','Sup. Hope your short game\'s warmed up.']);
+  if(/\b(gg|good game|well played|nice round|congrats|good shot|respect)\b/.test(s))return P(['Appreciate it '+me+'. Still coming for you at '+cn+'.','Good sport. Don\'t expect me to go easy though.']);
+  if(/\b(rank|ranking|standings|points|leader)\b/.test(s))return myPos?'You\'re '+myPos+(rvPos?', I\'m '+rvPos:'')+' on points right now. That can change fast at '+cn+'.':'Check the points list after '+cn+'.';
+  if(/\b(money|cash|rich|broke|prize|\$)\b/.test(s))return cash?'You\'ve got '+cash+' in prize money. Bet you lose some of that swagger at '+cn+'.':'Money talks at '+cn+'.';
+  if(/\b(course|where|which course|next event|playing)\b/.test(s))return 'Next up is '+cn+'. I\'ll be there, will you?';
+  if(/\b(luck|lucky|rigged|wind|unlucky)\b/.test(s))return P(['Luck? Sure '+me+', blame the wind.','Funny how "luck" only happens to you.']);
+  if(/\b(choke|choked|miss|missed|bogey|triple|bad round)\b/.test(s))return P(['Rough day? Shake it off, '+me+'. Or don\'t, works for me.','Everyone bogeys. Not everyone talks about it.']);
+  if(/\b(putt\w*|driver|iron|wedge|swing|birdie|eagle|ace|hole in one)\b/.test(s))return P(['Talk to me after you drain a putt under pressure.','Nice swing. Let\'s see it hold up on Sunday.']);
+  if(/\b(challenge|match|rematch|bet|stake|head.?to.?head)\b/.test(s))return F(P(RV_REPLY.challenge));
+  if(/\?/.test(s)){
+    if(/\bwho\b/.test(s))return 'Who? Me, '+rv+(rvPos?', sitting '+rvPos:'')+'. The one you\'re chasing.';
+    if(/\bwhy\b/.test(s))return 'Why? Because I want that trophy at '+cn+', same as you.';
+    if(/\bhow\b/.test(s))return 'How? Practice, '+me+'. Lots of it.';
+    return P(['Good question. Ask me on the 18th green at '+cn+'.','You\'ll get your answer when the scores post.']);
+  }
+  if(/\b(beat|better|win|crush|destroy|going down|mine)\b/.test(s))return F(P(RV_REPLY.flex));
+  if(/\b(lol|lmao|haha)\b/.test(s))return P(['Laugh it up. Leaderboard\'s the real joke sometimes.','Ha. We\'ll see who\'s laughing Sunday.']);
+  const pool=RV_REPLY[rvTone(t)]||RV_REPLY.generic;return F(P(pool));
+}
 function rvLast(C,rv){const T=rvThread(C,rv);return T.length?T[T.length-1]:null}
 function showInbox(){const C=crLoad();if(!C){showCareer();return}
   const rows=CR_RIVALS.map(n=>{const T=rvThread(C,n);const last=T[T.length-1];const un=T.filter(m=>!m.me&&!m.r).length;

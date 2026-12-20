@@ -3,6 +3,7 @@
 <head>
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
+<script src="../../bot-chat.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Impostor · Grok Games</title>
@@ -615,6 +616,15 @@ function scheduleBotReplies(senderId, rawText) {
   const bots = living.filter(id => P(id).bot && id !== senderId);
   if (!bots.length) return;
   lastBotReplyAt = tNow;
+
+  // v2.4.78: curse-back — if the player swears at a bot, it claps back
+  if (window.GrokBotChat && GrokBotChat.isCurse(rawText)) {
+    const cb = bots.find(id => (P(id).name || "").length > 1 && String(rawText).toLowerCase().includes(P(id).name.toLowerCase())) || pick(bots);
+    const key = "chat_" + cb + "_cb" + Math.random().toString(36).slice(2, 6);
+    const msg = GrokBotChat.clapback("impostor", { me: sName });
+    botPlan[key] = { at: tNow + 800 + Math.random() * 600, fn: () => { if (!S || !S.players[cb]) return; addChat(P(cb).name, msg); publish(); } };
+    return;
+  }
 
   // Find mentioned player(s)
   const mentioned = living.filter(id => {

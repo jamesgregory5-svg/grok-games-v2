@@ -3,6 +3,7 @@
 <head>
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
+<script src="../../bot-chat.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Uno · Grok Games</title>
@@ -818,7 +819,9 @@ function sendChat(text) {
       var bCards = G.players[bi].hand.length;
       var myI = myIndex(), myCards = myI >= 0 ? G.players[myI].hand.length : 0;
       var rep;
-      if (/\+4|\+2|draw|stack/.test(low)) rep = ["sorry not sorry 💀", "had to hit you with it lol", "stack it back if you dare!"];
+      var BC = window.GrokBotChat;
+      if (BC && BC.isCurse(text)) rep = [BC.clapback("uno", { me: meName, mine: myCards, bcards: bCards })];
+      else if (/\+4|\+2|draw|stack/.test(low)) rep = ["sorry not sorry 💀", "had to hit you with it lol", "stack it back if you dare!"];
       else if (/uno/.test(low)) rep = [myCards <= 2 ? "uh oh don't let " + meName + " win!" : "watching your card count 👀", "I'm ready to hit CATCH if you forget!"];
       else if (/nooo|why|bruh|bro|stop|mean|rigged|cheat|luck/.test(low)) rep = ["haha all skill no luck 😤", "don't hate the player " + meName, "you'd do the same to me lol"];
       else if (/gg|nice|good|rematch|again/.test(low)) rep = ["gg " + meName + "!", "good play!", "I'm down for another round"];
