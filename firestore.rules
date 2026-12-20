@@ -26,7 +26,7 @@ service cloud.firestore {
     }
 
     function isBoss() {
-      return isAdmin() || isShared();
+      return isAdmin() || isShared() || (signedIn() && request.auth.uid == "OICqpY2gKnNWP7tLKrdo5oBPydC2" || request.auth.uid == "BKeKj1pDptdGCmWXz2reyxEQjKm1");
     }
 
     function noPasswordFields(data) {

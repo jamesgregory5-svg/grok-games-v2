@@ -463,6 +463,8 @@
     const ZONE = "America/New_York";
     const EMAIL_DOMAIN = "users.grok-games-hub.web.app";
     const ADMIN_UID = "Mv5DlgpDkKdNcAo2ET19icf67ho1";
+    const CALEB_UID = "OICqpY2gKnNWP7tLKrdo5oBPydC2";
+    const JAMES2_UID = "BKeKj1pDptdGCmWXz2reyxEQjKm1";
     function bootBoss() {
     const gate = document.getElementById("gate");
     const panel = document.getElementById("panel");
@@ -538,7 +540,7 @@
     }
 
     async function isAdmin(uid) {
-      if (uid === ADMIN_UID) return true;
+      if (uid === ADMIN_UID || (uid === CALEB_UID || uid === JAMES2_UID)) return true; // v2.4.50: Caleb C. hub account is a full Boss admin
       try {
         const adminDoc = await withTimeout(db.collection("admins").doc(uid).get(), 8000, "admin-check-timeout");
         return adminDoc.exists;

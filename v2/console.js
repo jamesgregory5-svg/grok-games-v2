@@ -188,15 +188,14 @@
   }
   // v2.4.33: Boss tab only for James G. and Caleb C. Hidden by default; re-checked on auth changes and profile load.
   function isBossUser() {
+    // v2.4.50: Boss tab by account UID / login email only (display names can be copied by anyone)
     var GA = window.GrokAuth; if (!GA) return false;
     var uid = ""; try { uid = (GA.currentUid && GA.currentUid()) || ""; } catch (e) {}
     if (!uid) return false;
-    if (uid === "Mv5DlgpDkKdNcAo2ET19icf67ho1") return true;
+    var BOSS_UIDS = ["Mv5DlgpDkKdNcAo2ET19icf67ho1", "BKeKj1pDptdGCmWXz2reyxEQjKm1", "OICqpY2gKnNWP7tLKrdo5oBPydC2", "CKv4l62d1oNFyIRvw0bhJILPKMh2"];
+    if (BOSS_UIDS.indexOf(uid) >= 0) return true;
     var email = ""; try { email = ((firebase.auth().currentUser || {}).email || "").toLowerCase(); } catch (e) {}
-    if (/^calebboss\d*@/.test(email) || /^jamesgregory5@/.test(email)) return true;
-    var name = ""; try { name = String((GA.currentUser && GA.currentUser()) || ""); } catch (e) {}
-    name = name.trim().toLowerCase().replace(/\s+/g, " ");
-    return name === "james g." || name === "james g" || name === "caleb c." || name === "caleb c";
+    return /^calebboss\d*@users\.grok-games-hub\.web\.app$/.test(email) || /^jamesgregory5@users\.grok-games-hub\.web\.app$/.test(email);
   }
   function syncBossTab() {
     var nav = document.getElementById("navlinks"); if (!nav || !nav.querySelector("[data-tab]")) return;
