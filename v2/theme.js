@@ -16,7 +16,8 @@
     if (inFrame) return; // v2: no sub-page top bar inside nav tab iframes
     if (!document.body || document.querySelector(".v2nav")) return;
     if (/\/games\/pong(\/|$)/.test(location.pathname)) return; // v2.4.37: no top bar inside the Pong game
-    if (/\/games\/chess(\/|$)/.test(location.pathname)) return; // v2.4.40: no top bar inside the Chess game
+    if (/\/games\/chess(\/|$)/.test(location.pathname)) return;
+    if (/\/games\/slitherio(\/|$)/.test(location.pathname)) return; // no top bar inside Slither.io // v2.4.40: no top bar inside the Chess game
     var path = location.pathname.replace(/index\.html$/, "");
     var links = [["Hub", "../../index.html", ""], ["Friends", "../friends/index.html", "/friends/"], ["Messages", "../messages/index.html", "/messages/"],
       ["Leaderboard", "../leaderboard/index.html", "/leaderboard/"], ["Season Pass", "../pass/index.html", "/pass/"]];

@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>GrokAuth.requireSession();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Slither.io · Grok Games</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070b14; color: #e6eef7; font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
+  canvas#c { position: fixed; inset: 0; display: block; touch-action: none; cursor: crosshair; }
+  button { font: inherit; cursor: pointer; }
+  .hud { position: fixed; z-index: 5; pointer-events: none; }
+  #lb { top: 10px; right: 10px; width: 210px; background: rgba(7,11,20,.72); border: 1px solid rgba(79,195,247,.35); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+  #lb h3 { margin: 0 0 4px; font-size: 13px; color: #4FC3F7; letter-spacing: 1px; text-align: center; }
+  #lb div { display: flex; gap: 6px; line-height: 1.45; white-space: nowrap; }
+  #lb div b { flex: 1; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+  #lb div.me { color: #4FC3F7; font-weight: 800; }
+  #lb span.r { color: #7f93a8; width: 22px; }
+  #stats { left: 10px; bottom: 10px; display: flex; gap: 6px; }
+  .pill { background: rgba(7,11,20,.75); border: 1px solid rgba(79,195,247,.35); border-radius: 999px; padding: 5px 12px; font-weight: 700; font-size: 14px; }
+  .pill small { color: #7f93a8; font-weight: 600; margin-left: 6px; }
+  #mini { right: 10px; bottom: 10px; width: 140px; height: 140px; border-radius: 50%; }
+  #hub { position: fixed; left: 10px; top: 10px; z-index: 6; background: rgba(7,11,20,.75); color: #e6eef7; border: 1px solid rgba(79,195,247,.45); border-radius: 8px; padding: 6px 12px; font-weight: 700; text-decoration: none; }
+  #fpsBtn { position: fixed; left: 116px; top: 10px; z-index: 6; background: rgba(7,11,20,.6); color: #9fb3c8; border: 1px solid rgba(79,195,247,.3); border-radius: 8px; padding: 6px 10px; font-size: 12px; }
+  .ov { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(7,11,20,.82); }
+  .ov.show { display: flex; }
+  .card { width: min(94vw, 520px); background: #0c1322; border: 1px solid rgba(79,195,247,.45); border-radius: 16px; padding: 20px 22px; text-align: center; box-shadow: 0 0 40px rgba(79,195,247,.18); }
+  .card h1 { margin: 0 0 4px; font-size: 40px; letter-spacing: 2px; color: #4FC3F7; }
+  .card h2 { margin: 0 0 10px; font-size: 28px; color: #4FC3F7; }
+  .card p { color: #9fb3c8; margin: 6px 0; font-size: 14px; }
+  input[type=text] { width: 70%; background: #070b14; color: #fff; border: 1px solid rgba(79,195,247,.4); border-radius: 8px; padding: 8px 10px; font: 700 16px inherit; text-align: center; }
+  #prev { width: 300px; height: 90px; margin: 8px auto; display: block; }
+  #skins { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 6px 0 12px; }
+  #skins button { width: 42px; height: 42px; border-radius: 50%; border: 2px solid transparent; background-size: cover; }
+  #skins button.on { border-color: #fff; box-shadow: 0 0 10px #4FC3F7; }
+  .row { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+  .btn { background: rgba(79,195,247,.12); color: #e6eef7; border: 1px solid rgba(79,195,247,.45); border-radius: 10px; padding: 10px 18px; font-weight: 800; text-decoration: none; }
+  .btn.pri { background: #4FC3F7; color: #04121c; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 18px; text-align: left; margin: 10px auto; max-width: 320px; }
+  .grid span:nth-child(even) { text-align: right; font-weight: 800; color: #4FC3F7; }
+  #toast { position: fixed; top: 16%; left: 50%; transform: translateX(-50%); z-index: 7; font-weight: 800; color: #4FC3F7; font-size: 20px; text-shadow: 0 0 8px rgba(79,195,247,.6); pointer-events: none; opacity: 0; transition: opacity .3s; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<a id="hub" href="../../index.html">Back to Hub</a>
+<button id="fpsBtn">FPS</button>
+<div class="hud" id="lb"><h3>LEADERBOARD</h3><div id="lbl"></div></div>
+<div class="hud" id="stats"><span class="pill">Length <span id="lenV">10</span></span><span class="pill">Kills <span id="killV">0</span></span><span class="pill" id="fpsPill" style="display:none"><span id="fpsV">60</span><small>FPS</small></span></div>
+<canvas class="hud" id="mini" width="140" height="140"></canvas>
+<div id="toast"></div>
+
+<div class="ov show" id="startOv"><div class="card">
+  <h1>Slither.io</h1>
+  <p>Eat glowing orbs, grow long, and make other snakes crash into you.</p>
+  <input type="text" id="nick" maxlength="16" placeholder="Nickname">
+  <canvas id="prev" width="300" height="90"></canvas>
+  <div id="skins"></div>
+  <div class="row"><button class="btn pri" id="btnSolo">Play Solo Arena</button><button class="btn" id="btnOnline">Play Online</button></div>
+  <p>Mouse to steer · A/D or arrows to turn · Hold Left Click, Space or W to boost</p>
+  <p class="muted">Season XP: +10 per snake elimination, length milestones +15 / +25 / +50</p>
+  <div class="row"><a class="btn" href="../../index.html">Back to Hub</a></div>
+</div></div>
+
+<div class="ov" id="deadOv"><div class="card">
+  <h2>You died</h2>
+  <div class="grid"><span>Final length</span><span id="dLen"></span><span>Kills</span><span id="dKills"></span><span>Peak rank</span><span id="dRank"></span><span>Time survived</span><span id="dTime"></span><span>Season XP earned</span><span id="dXp"></span></div>
+  <div class="row"><button class="btn pri" id="btnAgain">Play Again</button><a class="btn" href="../../index.html">Back to Hub</a></div>
+</div></div>
+
+<script>
+(function () {
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var TAU = Math.PI * 2;
+function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+function angDiff(a, b) { var d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; }
+
+// ---------------- config ----------------
+var ARENA = 2800;
+var SPACING = 7;          // arc length between stored path points
+var SEG_STEP = 9;         // distance between drawn segments
+var CELL = 180;
+var BASE_SPEED = 165, BOOST_SPEED = 300;
+var BOT_COUNT = 20;
+var FOOD_TARGET = 1700;
+
+// ---------------- canvas ----------------
+var cv = $("c"), ctx = cv.getContext("2d", { alpha: false });
+var W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  cv.style.width = W + "px"; cv.style.height = H + "px";
+}
+window.addEventListener("resize", resize); resize();
+
+// ---------------- skins ----------------
+var SKINS = [
+  { name: "Neon Blue", c: ["#4FC3F7", "#1e88c7"] },
+  { name: "Hot Pink", c: ["#ff4fd8", "#b0269a"] },
+  { name: "Lime", c: ["#8dff4f", "#3fae1e"] },
+  { name: "Gold", c: ["#ffd54a", "#c79100"] },
+  { name: "Galaxy", c: ["#9b6bff", "#3b2a8c", "#4FC3F7"] },
+  { name: "Lava", c: ["#ff7043", "#ffca28", "#d32f2f"] },
+  { name: "Rainbow", c: ["#ff5252", "#ffb142", "#fff35c", "#5cff7a", "#4FC3F7", "#b388ff"] },
+  { name: "Candy", c: ["#ffffff", "#ff6fae"] },
+  { name: "Toxic", c: ["#c6ff00", "#1de9b6", "#0b3d2e"] },
+  { name: "Ice", c: ["#e0f7ff", "#81d4fa", "#4FC3F7"] }
+];
+var FOOD_COLORS = ["#ff4f6d", "#ffb142", "#fff35c", "#5cff7a", "#4FC3F7", "#b388ff", "#ff6fd8", "#ffffff"];
+
+// ---------------- sprites (pre-rendered, no shadowBlur at runtime) ----------------
+function mkCanvas(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+function glowSprite(color, size, core) {
+  var c = mkCanvas(size, size), g = c.getContext("2d"), r = size / 2;
+  var grd = g.createRadialGradient(r, r, 0, r, r, r);
+  grd.addColorStop(0, "#ffffff"); grd.addColorStop(core || 0.28, color); grd.addColorStop(0.55, color + "99"); grd.addColorStop(1, color + "00");
+  g.fillStyle = grd; g.fillRect(0, 0, size, size);
+  return c;
+}
+var foodSprites = FOOD_COLORS.map(function (c) { return glowSprite(c, 48); });
+var haloSprites = {};
+function halo(color) { if (!haloSprites[color]) haloSprites[color] = glowSprite(color, 96, 0.4); return haloSprites[color]; }
+var bodySprites = SKINS.map(function (s) {
+  return s.c.map(function (col) {
+    var size = 64, c = mkCanvas(size, size), g = c.getContext("2d"), r = size / 2;
+    var grd = g.createRadialGradient(r - r * 0.3, r - r * 0.35, r * 0.1, r, r, r * 0.92);
+    grd.addColorStop(0, "#ffffff"); grd.addColorStop(0.25, col); grd.addColorStop(0.85, col); grd.addColorStop(1, shade(col, -60));
+    g.fillStyle = grd; g.beginPath(); g.arc(r, r, r * 0.9, 0, TAU); g.fill();
+    g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = 2; g.stroke();
+    return c;
+  });
+});
+function shade(hex, amt) { var n = parseInt(hex.slice(1), 16), r = clamp((n >> 16) + amt, 0, 255), g = clamp(((n >> 8) & 255) + amt, 0, 255), b = clamp((n & 255) + amt, 0, 255); return "rgb(" + r + "," + g + "," + b + ")"; }
+var eyeSprite = (function () { var c = mkCanvas(32, 32), g = c.getContext("2d"); g.fillStyle = "#fff"; g.beginPath(); g.arc(16, 16, 14, 0, TAU); g.fill(); g.fillStyle = "#0a0c12"; g.beginPath(); g.arc(20, 16, 7, 0, TAU); g.fill(); return c; })();
+
+// hex pattern tile
+var hexPattern = (function () {
+  var s = 34, w = Math.round(s * Math.sqrt(3)), h = s * 3;
+  var c = mkCanvas(w, h), g = c.getContext("2d");
+  g.fillStyle = "#0a0f1c"; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "#14213a"; g.lineWidth = 1.5;
+  function hex(cx, cy) { g.beginPath(); for (var i = 0; i < 6; i++) { var a = Math.PI / 180 * (60 * i - 30); var x = cx + s * Math.cos(a), y = cy + s * Math.sin(a); if (i) g.lineTo(x, y); else g.moveTo(x, y); } g.closePath(); g.stroke(); }
+  hex(0, 0); hex(w, 0); hex(w / 2, s * 1.5); hex(0, h); hex(w, h);
+  return ctx.createPattern(c, "repeat");
+})();
+
+// ---------------- spatial hash ----------------
+function Hash() { this.m = new Map(); }
+Hash.prototype.key = function (cx, cy) { return cx * 100003 + cy; };
+Hash.prototype.clear = function () { this.m.clear(); };
+Hash.prototype.add = function (x, y, o) { var k = this.key(Math.floor(x / CELL), Math.floor(y / CELL)), a = this.m.get(k); if (a) a.push(o); else this.m.set(k, [o]); };
+Hash.prototype.query = function (x, y, r, out) {
+  out.length = 0;
+  var x0 = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL), y0 = Math.floor((y - r) / CELL), y1 = Math.floor((y + r) / CELL);
+  for (var cx = x0; cx <= x1; cx++) for (var cy = y0; cy <= y1; cy++) { var a = this.m.get(this.key(cx, cy)); if (a) for (var i = 0; i < a.length; i++) out.push(a[i]); }
+  return out;
+};
+var foodHash = new Hash(), bodyHash = new Hash(), qbuf = [], qbuf2 = [];
+
+// ---------------- food ----------------
+var foods = [];
+var foodPool = [];
+function spawnFood(x, y, v, col, glow) {
+  var f = foodPool.pop() || {};
+  f.x = x; f.y = y; f.v = v; f.c = col == null ? (Math.random() * FOOD_COLORS.length) | 0 : col; f.dead = false; f.ph = Math.random() * TAU; f.big = !!glow;
+  foods.push(f); foodHash.add(x, y, f);
+  return f;
+}
+function randInArena(margin) { var a = Math.random() * TAU, r = Math.sqrt(Math.random()) * (ARENA - (margin || 60)); return [Math.cos(a) * r, Math.sin(a) * r]; }
+function fillFood() { var alive = 0; for (var i = 0; i < foods.length; i++) if (!foods[i].dead) alive++; for (var k = alive; k < FOOD_TARGET; k++) { var p = randInArena(); spawnFood(p[0], p[1], 1); } }
+function rebuildFoodHash() { foodHash.clear(); for (var i = 0; i < foods.length; i++) if (!foods[i].dead) foodHash.add(foods[i].x, foods[i].y, foods[i]); }
+function compactFood() { var w = 0; for (var i = 0; i < foods.length; i++) { var f = foods[i]; if (f.dead) { foodPool.push(f); continue; } foods[w++] = f; } foods.length = w; }
+
+// ---------------- snakes ----------------
+var PATH_MAX = 6000;
+function Snake(id, name, skin, bot) {
+  this.id = id; this.name = name; this.skin = skin; this.bot = bot;
+  this.px = new Float32Array(PATH_MAX); this.py = new Float32Array(PATH_MAX); this.head = 0; this.count = 0;
+  this.segs = []; // cached segment positions [x0,y0,x1,y1...]
+  this.reset(0, 0, 0, 10);
+}
+Snake.prototype.push = function (x, y) { this.head = (this.head + 1) % PATH_MAX; this.px[this.head] = x; this.py[this.head] = y; if (this.count < PATH_MAX) this.count++; };
+Snake.prototype.reset = function (x, y, a, len) {
+  this.x = x; this.y = y; this.a = a; this.ta = a; this.len = len; this.score = len; this.dead = false; this.boost = false; this.kills = 0;
+  this.head = 0; this.count = 0;
+  var n = Math.ceil(len * SEG_STEP / SPACING) + 6;
+  for (var i = n; i >= 0; i--) this.push(x - Math.cos(a) * i * SPACING, y - Math.sin(a) * i * SPACING);
+  this.boostDrop = 0; this.speed = BASE_SPEED;
+};
+Snake.prototype.radius = function () { return 11 + Math.min(13, Math.sqrt(this.len) * 0.55); };
+Snake.prototype.segCount = function () { return Math.max(6, Math.floor(this.len)); };
+// rebuild segment positions from path (called once per update)
+Snake.prototype.buildSegs = function () {
+  var n = this.segCount(), s = this.segs; s.length = n * 2;
+  var idx = this.head, cx = this.px[idx], cy = this.py[idx];
+  var need = 0, seg = 0, step = SEG_STEP;
+  s[0] = this.x; s[1] = this.y; seg = 1;
+  var dist = 0;
+  need = step;
+  for (var k = 1; k < this.count && seg < n; k++) {
+    var j = (this.head - k + PATH_MAX) % PATH_MAX, nx = this.px[j], ny = this.py[j];
+    var d = Math.hypot(nx - cx, ny - cy);
+    while (d > 0 && dist + d >= need && seg < n) {
+      var t = (need - dist) / d;
+      s[seg * 2] = cx + (nx - cx) * t; s[seg * 2 + 1] = cy + (ny - cy) * t;
+      seg++; need += step;
+    }
+    dist += d; cx = nx; cy = ny;
+  }
+  for (; seg < n; seg++) { s[seg * 2] = cx; s[seg * 2 + 1] = cy; }
+  this.drawn = n;
+};
+Snake.prototype.tail = function () { var n = this.drawn || 1; return [this.segs[(n - 1) * 2], this.segs[(n - 1) * 2 + 1]]; };
+
+var snakes = [], me = null, remotes = {};
+var BOTNAMES = ["Viper", "Ziggy", "Noodle", "Pixel", "Mochi", "Fang", "Turbo", "Comet", "Jelly", "Razor", "Bubbles", "Echo", "Dash", "Luna", "Bolt", "Kiwi", "Oreo", "Ghost", "Mango", "Sparky", "Neo", "Zippy"];
+
+function spawnBot(b) {
+  var p = randInArena(400);
+  b.skin = (Math.random() * SKINS.length) | 0;
+  b.reset(p[0], p[1], Math.random() * TAU, 10 + Math.random() * Math.random() * 400);
+  b.buildSegs();
+  b.ai = b.ai || {}; b.ai.t = 0; b.ai.boostT = 0; b.ai.wander = Math.random() * TAU;
+}
+function makeBots() {
+  for (var i = snakes.length - 1; i >= 0; i--) if (snakes[i].bot) snakes.splice(i, 1);
+  for (var k = 0; k < BOT_COUNT; k++) { var b = new Snake("bot" + k, BOTNAMES[k % BOTNAMES.length], 0, true); spawnBot(b); snakes.push(b); }
+}
+
+// ---------------- game state ----------------
+var playing = false, online = false, kills = 0, peakRank = 999, startTime = 0, xpEarned = 0, milestones = {}, lastMode = "solo";
+var cam = { x: 0, y: 0, z: 1, vx: 0, vy: 0 };
+var myName = "Player", myUid = null;
+
+function startGame(mode) {
+  online = mode === "online"; lastMode = mode;
+  snakes = []; remotes = {};
+  foods = []; foodHash.clear(); fillFood();
+  var p = randInArena(600);
+  me = new Snake("me", ($("nick").value || myName || "Player").slice(0, 16), skinSel, false);
+  me.reset(p[0], p[1], Math.random() * TAU, 10); me.buildSegs();
+  snakes.push(me);
+  makeBots();
+  kills = 0; peakRank = 999; startTime = performance.now(); xpEarned = 0; milestones = {};
+  cam.x = me.x; cam.y = me.y; cam.z = 1;
+  playing = true;
+  $("startOv").classList.remove("show"); $("deadOv").classList.remove("show");
+  if (online) joinOnline(); else leaveOnline();
+}
+
+function award(n) { if (n > 0 && window.GrokAuth && GrokAuth.awardXp) { GrokAuth.awardXp(n); xpEarned += n; } }
+function checkMilestones() {
+  var m = [[500, 15], [1500, 25], [3000, 50]];
+  for (var i = 0; i < m.length; i++) if (me.len >= m[i][0] && !milestones[m[i][0]]) { milestones[m[i][0]] = 1; award(m[i][1]); toast("Length " + m[i][0] + "! +" + m[i][1] + " XP"); }
+}
+var toastT = 0;
+function toast(t) { var e = $("toast"); e.textContent = t; e.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(function () { e.style.opacity = 0; }, 1800); }
+
+function killSnake(s, killer) {
+  if (s.dead) return;
+  s.dead = true;
+  // drop loot along body
+  var n = s.drawn || 1, v = Math.max(1.5, s.len / n * 1.1 + 0.8);
+  for (var i = 0; i < n; i += 1) {
+    var x = s.segs[i * 2] + (Math.random() - 0.5) * 10, y = s.segs[i * 2 + 1] + (Math.random() - 0.5) * 10;
+    spawnFood(x, y, v, s.skin % FOOD_COLORS.length, true);
+  }
+  if (killer && killer !== s) {
+    killer.kills++;
+    if (killer === me) { kills++; award(10); toast("Eliminated " + s.name + "! +10 XP"); }
+  }
+  if (s === me) die();
+  else if (s.bot) { s.respawnAt = performance.now() + 1500 + Math.random() * 2500; }
+  else if (s.remote) { /* remote player handles own death */ }
+}
+function die() {
+  playing = false;
+  sendDeath();
+  var t = Math.floor((performance.now() - startTime) / 1000);
+  $("dLen").textContent = Math.floor(me.len); $("dKills").textContent = kills; $("dRank").textContent = "#" + (peakRank === 999 ? 1 : peakRank);
+  $("dTime").textContent = Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60); $("dXp").textContent = xpEarned;
+  setTimeout(function () { $("deadOv").classList.add("show"); }, 700);
+}
+
+// ---------------- input ----------------
+var mouse = { x: W / 2, y: H / 2, down: false }, keys = {}, keyTurn = 0, useMouse = true;
+cv.addEventListener("pointermove", function (e) { mouse.x = e.clientX; mouse.y = e.clientY; useMouse = true; });
+cv.addEventListener("pointerdown", function (e) { mouse.x = e.clientX; mouse.y = e.clientY; mouse.down = true; useMouse = true; });
+window.addEventListener("pointerup", function () { mouse.down = false; });
+window.addEventListener("keydown", function (e) { keys[e.code] = true; if (e.code === "Space") e.preventDefault(); if (/Arrow|KeyA|KeyD/.test(e.code)) useMouse = false; });
+window.addEventListener("keyup", function (e) { keys[e.code] = false; });
+
+// ---------------- AI ----------------
+function botThink(b, dt) {
+  var ai = b.ai; ai.t -= dt;
+  var r = b.radius();
+  // wall avoid
+  var d = Math.hypot(b.x, b.y);
+  if (d > ARENA - 260) { b.ta = Math.atan2(-b.y, -b.x); b.boost = false; return; }
+  // danger: look ahead for other bodies
+  var look = 70 + r * 3;
+  var ax = b.x + Math.cos(b.a) * look, ay = b.y + Math.sin(b.a) * look;
+  bodyHash.query(ax, ay, look * 0.8, qbuf2);
+  var danger = null;
+  for (var i = 0; i < qbuf2.length; i++) { var sg = qbuf2[i]; if (sg.s === b) continue; if (Math.hypot(sg.x - ax, sg.y - ay) < look * 0.7 + sg.r) { danger = sg; break; } }
+  if (danger) {
+    // turn away from danger
+    var away = Math.atan2(ay - danger.y, ax - danger.x);
+    var left = b.a + 1.2, right = b.a - 1.2;
+    b.ta = Math.abs(angDiff(left, away)) < Math.abs(angDiff(right, away)) ? left : right;
+    b.boost = false;
+    return;
+  }
+  if (ai.t > 0) return;
+  ai.t = 0.12 + Math.random() * 0.15;
+  // seek nearest valuable food
+  foodHash.query(b.x, b.y, 380, qbuf);
+  var best = null, bs = 0;
+  for (var k = 0; k < qbuf.length; k++) { var f = qbuf[k]; if (f.dead) continue; var dd = Math.hypot(f.x - b.x, f.y - b.y) + 1; var sc = (f.v * (f.big ? 3 : 1)) / dd; if (sc > bs) { bs = sc; best = f; } }
+  if (best) b.ta = Math.atan2(best.y - b.y, best.x - b.x);
+  else { ai.wander += (Math.random() - 0.5) * 0.8; b.ta = ai.wander; }
+  // occasional boost toward big loot
+  ai.boostT -= 0.2;
+  if (best && best.big && b.len > 30 && Math.random() < 0.25) { b.boost = true; ai.boostT = 1; }
+  else if (ai.boostT <= 0) b.boost = false;
+  // cut off: boost if a smaller snake head is in front nearby
+  if (b.len > 60 && Math.random() < 0.01) b.boost = true;
+}
+
+// ---------------- update ----------------
+function updateSnake(s, dt) {
+  if (s.dead) return;
+  var turn = 4.6 - Math.min(2.2, s.len / 900);
+  var diff = angDiff(s.a, s.ta);
+  var mx = turn * dt;
+  s.a += clamp(diff, -mx, mx);
+  var canBoost = s.boost && s.len > 14;
+  var target = canBoost ? BOOST_SPEED : BASE_SPEED;
+  s.speed += (target - s.speed) * Math.min(1, dt * 8);
+  var step = s.speed * dt;
+  s.x += Math.cos(s.a) * step; s.y += Math.sin(s.a) * step;
+  // path points every SPACING
+  var li = s.head, lx = s.px[li], ly = s.py[li];
+  var dd = Math.hypot(s.x - lx, s.y - ly);
+  if (dd >= SPACING) s.push(s.x, s.y);
+  if (canBoost) {
+    s.len -= dt * 3.2;
+    s.boostDrop += dt;
+    if (s.boostDrop > 0.22) { s.boostDrop = 0; var t = s.tail(); spawnFood(t[0], t[1], 0.8, s.skin % FOOD_COLORS.length, true); }
+    if (s.len < 12) s.boost = false;
+  }
+  s.score = s.len;
+  // wall
+  if (Math.hypot(s.x, s.y) > ARENA - s.radius() * 0.5) { s.buildSegs(); killSnake(s, null); return; }
+  s.buildSegs();
+  eatFood(s);
+}
+function eatFood(s) {
+  var r = s.radius(), mr = r + 70;
+  foodHash.query(s.x, s.y, mr, qbuf);
+  for (var i = 0; i < qbuf.length; i++) {
+    var f = qbuf[i]; if (f.dead) continue;
+    var dx = s.x - f.x, dy = s.y - f.y, d = Math.hypot(dx, dy);
+    if (d < r + 6 + Math.sqrt(f.v) * 2) { f.dead = true; s.len += f.v * 0.9; }
+    else if (d < mr) { var pull = 260 * (1 - d / mr) + 60; f.x += dx / d * pull * 0.016; f.y += dy / d * pull * 0.016; }
+  }
+}
+function rebuildBodyHash() {
+  bodyHash.clear();
+  for (var i = 0; i < snakes.length; i++) {
+    var s = snakes[i]; if (s.dead) continue;
+    var r = s.radius(), n = s.drawn;
+    for (var k = 2; k < n; k++) bodyHash.add(s.segs[k * 2], s.segs[k * 2 + 1], { x: s.segs[k * 2], y: s.segs[k * 2 + 1], r: r * 0.85, s: s });
+  }
+}
+function collisions() {
+  for (var i = 0; i < snakes.length; i++) {
+    var s = snakes[i]; if (s.dead || s.remote) continue;
+    var r = s.radius();
+    bodyHash.query(s.x, s.y, r + 30, qbuf2);
+    for (var k = 0; k < qbuf2.length; k++) {
+      var sg = qbuf2[k]; if (sg.s === s) continue;
+      if (Math.hypot(sg.x - s.x, sg.y - s.y) < sg.r + r * 0.75) { killSnake(s, sg.s.remote ? null : sg.s); if (sg.s.remote && s === me) { /* credited remotely */ } break; }
+    }
+  }
+}
+
+function update(dt) {
+  var now = performance.now();
+  // player steering
+  if (me && !me.dead) {
+    var kt = (keys.ArrowLeft || keys.KeyA ? -1 : 0) + (keys.ArrowRight || keys.KeyD ? 1 : 0);
+    if (kt) { me.ta = me.a + kt * 1.4; }
+    else if (useMouse) { var wx = cam.x + (mouse.x - W / 2) / cam.z, wy = cam.y + (mouse.y - H / 2) / cam.z; if (Math.hypot(wx - me.x, wy - me.y) > 8) me.ta = Math.atan2(wy - me.y, wx - me.x); }
+    me.boost = mouse.down || keys.Space || keys.KeyW;
+  }
+  for (var i = 0; i < snakes.length; i++) {
+    var s = snakes[i];
+    if (s.bot && s.dead) { if (s.respawnAt && now > s.respawnAt) { spawnBot(s); } continue; }
+    if (s.remote) { updateRemote(s, dt); continue; }
+    if (s.bot) botThink(s, dt);
+    updateSnake(s, dt);
+  }
+  rebuildBodyHash();
+  collisions();
+  compactTick += dt; if (compactTick > 2) { compactTick = 0; compactFood(); fillFood(); rebuildFoodHash(); }
+  // camera spring follow + zoom
+  if (me) {
+    var k1 = Math.min(1, dt * 9);
+    cam.x += (me.x - cam.x) * k1; cam.y += (me.y - cam.y) * k1;
+    var tz = clamp(1.0 - Math.log(Math.max(10, me.len) / 10) * 0.13, 0.42, 1.0) * clamp(Math.min(W, H) / 800, 0.75, 1.2);
+    cam.z += (tz - cam.z) * Math.min(1, dt * 2);
+  }
+  checkMilestones();
+  if (online) netTick(dt);
+}
+var compactTick = 0;
+
+// ---------------- render ----------------
+var time = 0;
+function render() {
+  var g = ctx;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  g.fillStyle = "#070b14"; g.fillRect(0, 0, W, H);
+  var z = cam.z;
+  var hw = W / 2 / z, hh = H / 2 / z, M = 60;
+  var vx0 = cam.x - hw - M, vy0 = cam.y - hh - M, vx1 = cam.x + hw + M, vy1 = cam.y + hh + M;
+  g.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 - cam.x * z), DPR * (H / 2 - cam.y * z));
+  // background pattern (cached)
+  g.fillStyle = hexPattern; g.fillRect(vx0, vy0, vx1 - vx0, vy1 - vy0);
+  // outside arena darker
+  g.save();
+  g.beginPath(); g.rect(vx0, vy0, vx1 - vx0, vy1 - vy0); g.arc(0, 0, ARENA, 0, TAU, true); g.fillStyle = "rgba(0,0,0,.55)"; g.fill();
+  g.restore();
+  // boundary wall glow (pre-rendered halo stretched as ring: draw stroke + faint wide stroke)
+  g.strokeStyle = "rgba(255,60,80,.18)"; g.lineWidth = 40; g.beginPath(); g.arc(0, 0, ARENA, 0, TAU); g.stroke();
+  g.strokeStyle = "#ff3b55"; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, ARENA, 0, TAU); g.stroke();
+  // food (culled via hash)
+  var x0 = Math.floor(vx0 / CELL), x1 = Math.floor(vx1 / CELL), y0 = Math.floor(vy0 / CELL), y1 = Math.floor(vy1 / CELL);
+  for (var cx = x0; cx <= x1; cx++) for (var cy = y0; cy <= y1; cy++) {
+    var arr = foodHash.m.get(foodHash.key(cx, cy)); if (!arr) continue;
+    for (var i = 0; i < arr.length; i++) {
+      var f = arr[i]; if (f.dead) continue;
+      var sz = (f.big ? 16 : 11) + Math.sqrt(f.v) * 3.2, pulse = 1 + Math.sin(time * 3 + f.ph) * 0.08;
+      sz *= pulse * 2.2;
+      g.drawImage(foodSprites[f.c], f.x - sz / 2, f.y - sz / 2, sz, sz);
+    }
+  }
+  // snakes
+  for (var si = 0; si < snakes.length; si++) drawSnake(g, snakes[si], vx0, vy0, vx1, vy1);
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+function drawSnake(g, s, vx0, vy0, vx1, vy1) {
+  if (s.dead || !s.drawn) return;
+  var r = s.radius(), n = s.drawn, spr = bodySprites[s.skin % bodySprites.length], L = spr.length;
+  if (s.boost && s.len > 14) {
+    var hs = halo(SKINS[s.skin % SKINS.length].c[0]);
+    for (var h = n - 1; h >= 0; h -= 2) { var hx = s.segs[h * 2], hy = s.segs[h * 2 + 1]; if (hx < vx0 || hx > vx1 || hy < vy0 || hy > vy1) continue; g.drawImage(hs, hx - r * 2.2, hy - r * 2.2, r * 4.4, r * 4.4); }
+  }
+  var d = r * 2.15;
+  for (var k = n - 1; k >= 0; k--) {
+    var x = s.segs[k * 2], y = s.segs[k * 2 + 1];
+    if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
+    var ci = L === 2 ? ((k >> 2) & 1) : (Math.floor(k / 2) % L);
+    g.drawImage(spr[ci], x - d / 2, y - d / 2, d, d);
+  }
+  // eyes
+  var ex = Math.cos(s.a), ey = Math.sin(s.a), px = -ey, py = ex, es = r * 0.62;
+  for (var e = -1; e <= 1; e += 2) {
+    var ox = s.x + ex * r * 0.35 + px * r * 0.5 * e, oy = s.y + ey * r * 0.35 + py * r * 0.5 * e;
+    g.save(); g.translate(ox, oy); g.rotate(s.a); g.drawImage(eyeSprite, -es, -es, es * 2, es * 2); g.restore();
+  }
+  // name
+  if (s !== me) { g.fillStyle = "rgba(255,255,255,.75)"; g.font = "bold " + Math.round(13 / cam.z + 4) + "px sans-serif"; g.textAlign = "center"; g.fillText(s.name, s.x, s.y - r - 10); }
+}
+
+// ---------------- HUD ----------------
+var hudT = 0, lbArr = [];
+function hud(dt) {
+  hudT -= dt; if (hudT > 0) return; hudT = 0.2;
+  if (!me) return;
+  lbArr.length = 0;
+  for (var i = 0; i < snakes.length; i++) if (!snakes[i].dead) lbArr.push(snakes[i]);
+  lbArr.sort(function (a, b) { return b.len - a.len; });
+  var rank = lbArr.indexOf(me) + 1; if (rank > 0 && rank < peakRank) peakRank = rank;
+  var h = "";
+  for (var k = 0; k < Math.min(10, lbArr.length); k++) { var s = lbArr[k]; h += '<div class="' + (s === me ? "me" : "") + '"><span class="r">#' + (k + 1) + '</span><b>' + esc(s.name) + "</b><span>" + Math.floor(s.len) + "</span></div>"; }
+  $("lbl").innerHTML = h;
+  $("lenV").textContent = Math.floor(me.len); $("killV").textContent = kills;
+  drawMini();
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+var mini = $("mini"), mg = mini.getContext("2d");
+function drawMini() {
+  var S = 140, c = S / 2, k = (c - 6) / ARENA;
+  mg.clearRect(0, 0, S, S);
+  mg.fillStyle = "rgba(7,11,20,.72)"; mg.beginPath(); mg.arc(c, c, c - 2, 0, TAU); mg.fill();
+  mg.strokeStyle = "#ff3b55"; mg.lineWidth = 2; mg.beginPath(); mg.arc(c, c, ARENA * k, 0, TAU); mg.stroke();
+  // big loot
+  mg.fillStyle = "rgba(255,213,74,.7)";
+  var cnt = 0;
+  for (var i = 0; i < foods.length && cnt < 60; i++) { var f = foods[i]; if (f.dead || !f.big || f.v < 2) continue; mg.fillRect(c + f.x * k - 1, c + f.y * k - 1, 2, 2); cnt++; }
+  for (var j = 0; j < lbArr.length && j < 10; j++) { var s = lbArr[j]; if (s === me) continue; mg.fillStyle = SKINS[s.skin % SKINS.length].c[0]; mg.beginPath(); mg.arc(c + s.x * k, c + s.y * k, 3, 0, TAU); mg.fill(); }
+  if (me && !me.dead) { mg.fillStyle = "#fff"; mg.beginPath(); mg.arc(c + me.x * k, c + me.y * k, 4.5, 0, TAU); mg.fill(); mg.strokeStyle = "#4FC3F7"; mg.lineWidth = 2; mg.stroke(); }
+}
+
+// ---------------- online (RTDB) ----------------
+var db = null, ONLINE_OK = false, netRef = null, netAcc = 0, netSnakes = {};
+function joinOnline() {
+  if (!ONLINE_OK) { toast("Online needs a signed in account. Playing solo."); online = false; return; }
+  netRef = db.ref("slitherio/arena/" + myUid);
+  netRef.onDisconnect().remove();
+  db.ref("slitherio/arena").on("value", onArena);
+}
+function leaveOnline() { if (db && ONLINE_OK) { db.ref("slitherio/arena").off("value", onArena); if (netRef) netRef.remove(); } clearRemotes(); }
+function clearRemotes() { for (var id in netSnakes) { var s = netSnakes[id]; var i = snakes.indexOf(s); if (i >= 0) snakes.splice(i, 1); } netSnakes = {}; }
+function onArena(snap) {
+  if (!online) return;
+  var all = snap.val() || {}, now = Date.now();
+  for (var id in all) {
+    if (id === myUid) continue;
+    var v = all[id]; if (!v) continue;
+    var s = netSnakes[id];
+    if (!s) { s = new Snake(id, "Player", 0, false); s.remote = true; netSnakes[id] = s; snakes.push(s); }
+    s.name = String(v.n || "Player").slice(0, 16); s.skin = (v.k | 0) % SKINS.length;
+    s.netDead = !!v.d; s.netAt = v.t || now;
+    if (v.d) { if (!s.dead) { s.dead = true; } continue; }
+    if (s.dead && !v.d) { s.dead = false; s.segs = []; }
+    s.tx = v.x; s.ty = v.y; s.tA = v.a || 0; s.len = v.l || 10; s.boost = !!v.b;
+    if (typeof v.p === "string") s.netPath = v.p;
+    if (s.rx === undefined || Math.hypot(s.tx - s.rx, s.ty - s.ry) > 400) { s.rx = s.tx; s.ry = s.ty; }
+  }
+  for (var rid in netSnakes) if (!all[rid]) { var rs = netSnakes[rid]; var ix = snakes.indexOf(rs); if (ix >= 0) snakes.splice(ix, 1); delete netSnakes[rid]; }
+}
+function updateRemote(s, dt) {
+  if (s.dead || s.tx === undefined) return;
+  if (Date.now() - s.netAt > 12000) { s.dead = true; return; }
+  var kk = Math.min(1, dt * 10);
+  s.rx += (s.tx - s.rx) * kk; s.ry += (s.ty - s.ry) * kk;
+  s.x = s.rx; s.y = s.ry; s.a += angDiff(s.a, s.tA) * kk;
+  // path from network: "x,y;x,y..." head first
+  if (s.netPath) {
+    var pts = s.netPath.split(";");
+    s.head = 0; s.count = 0;
+    s.push(s.x, s.y);
+    for (var i = 0; i < pts.length; i++) { var c = pts[i].split(","); if (c.length === 2) s.push(+c[0] + (s.rx - s.tx), +c[1] + (s.ry - s.ty)); }
+    s.netPath = null; s.storedPath = pts;
+  }
+  s.buildSegs();
+}
+function netTick(dt) {
+  if (!netRef || !me) return;
+  netAcc += dt; if (netAcc < 1 / 12) return; netAcc = 0;
+  if (me.dead) return;
+  var n = me.drawn, p = [], stepN = 2;
+  for (var i = stepN; i < n; i += stepN) p.push(Math.round(me.segs[i * 2]) + "," + Math.round(me.segs[i * 2 + 1]));
+  netRef.set({ n: me.name, k: me.skin, x: Math.round(me.x), y: Math.round(me.y), a: Math.round(me.a * 100) / 100, l: Math.round(me.len), b: me.boost ? 1 : 0, p: p.join(";"), t: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
+}
+function sendDeath() { if (online && netRef) netRef.update({ d: 1 }).catch(function () {}); }
+
+// ---------------- loop ----------------
+var last = performance.now(), fps = 60, fpsAcc = 0, fpsN = 0;
+function frame(now) {
+  var dt = Math.min((now - last) / 1000, 0.05); last = now; time += dt;
+  if (dt > 0) { fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = Math.round(fpsN / fpsAcc); $("fpsV").textContent = fps; fpsAcc = 0; fpsN = 0; } }
+  if (playing) update(dt);
+  else if (me && me.dead) { /* keep camera */ }
+  render();
+  hud(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+// ---------------- menus / preview ----------------
+var skinSel = 0; try { skinSel = +(localStorage.getItem("ggSlitherSkin") || 0) % SKINS.length; } catch (e) {}
+var skinsEl = $("skins");
+SKINS.forEach(function (s, i) {
+  var b = document.createElement("button"); b.title = ""; b.setAttribute("aria-label", s.name);
+  var c = mkCanvas(42, 42), g = c.getContext("2d");
+  for (var k = 0; k < 6; k++) { var spr = bodySprites[i][(s.c.length === 2 ? ((k >> 1) & 1) : k % s.c.length)]; g.drawImage(spr, 3 + k * 5.5, 8 + Math.sin(k) * 4, 26, 26); }
+  b.style.backgroundImage = "url(" + c.toDataURL() + ")";
+  b.onclick = function () { skinSel = i; try { localStorage.setItem("ggSlitherSkin", i); } catch (e) {} refreshSkins(); };
+  skinsEl.appendChild(b);
+});
+function refreshSkins() { [].forEach.call(skinsEl.children, function (b, i) { b.classList.toggle("on", i === skinSel); }); drawPreview(); }
+var pvT = 0;
+function drawPreview() {
+  var c = $("prev"), g = c.getContext("2d");
+  g.fillStyle = "#0a0f1c"; g.fillRect(0, 0, 300, 90);
+  var spr = bodySprites[skinSel], L = spr.length;
+  for (var k = 22; k >= 0; k--) {
+    var x = 30 + k * 10.5, y = 45 + Math.sin(k * 0.45 + pvT) * 12;
+    var ci = L === 2 ? ((k >> 2) & 1) : (Math.floor(k / 2) % L);
+    g.drawImage(spr[ci], x - 13, y - 13, 26, 26);
+  }
+  var hx = 30 + 22 * 10.5 + 6, hy = 45 + Math.sin(22 * 0.45 + pvT) * 12;
+  g.drawImage(spr[0], hx - 14, hy - 14, 28, 28);
+  g.drawImage(eyeSprite, hx + 2, hy - 12, 11, 11); g.drawImage(eyeSprite, hx + 2, hy + 1, 11, 11);
+}
+setInterval(function () { if ($("startOv").classList.contains("show")) { pvT += 0.25; drawPreview(); } }, 60);
+refreshSkins();
+$("btnSolo").onclick = function () { startGame("solo"); };
+$("btnOnline").onclick = function () { startGame("online"); };
+$("btnAgain").onclick = function () { startGame(lastMode); };
+$("fpsBtn").onclick = function () { var p = $("fpsPill"); p.style.display = p.style.display === "none" ? "" : "none"; };
+window.addEventListener("beforeunload", function () { if (netRef) netRef.remove(); });
+window.addEventListener("pagehide", function () { if (netRef) netRef.remove(); });
+
+GrokAuth.whenReady().then(function () {
+  myName = String((GrokAuth.currentUser && GrokAuth.currentUser()) || "Player").slice(0, 16);
+  $("nick").value = myName;
+  myUid = GrokAuth.currentUid && GrokAuth.currentUid();
+  ONLINE_OK = !!(GrokAuth.usesOnlineAccounts && GrokAuth.usesOnlineAccounts() && myUid && window.firebase && firebase.database);
+  if (ONLINE_OK) db = firebase.database();
+});
+window.__slither = { snakes: function () { return snakes; }, foods: function () { return foods; }, start: startGame };
+})();
+</script>
+</body>
+</html>

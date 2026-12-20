@@ -325,7 +325,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.52";
+    const HUB_BUILD = "2.4.53";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -439,6 +439,13 @@
         description: "Neon Pong: solo vs CPU or online 1v1. First to 7.",
         href: "games/pong/index.html",
         accent: "linear-gradient(160deg, #4FC3F7 0%, #6a1b9a 55%, #4FC3F7 100%)"
+      },
+      {
+        id: "slitherio",
+        title: "Slither.io",
+        description: "Slither.io: steer your glowing snake, eat orbs, grow long, and make rivals crash into you. Solo arena or online.",
+        href: "games/slitherio/index.html",
+        accent: "linear-gradient(160deg, #4FC3F7 0%, #7c4dff 55%, #4FC3F7 100%)"
       },
       {
         id: "chess",
