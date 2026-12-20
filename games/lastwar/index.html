@@ -99,7 +99,7 @@ var save = { gold: 0, squad: 0, dmg: 0, rate: 0, best: 1 };
 try { var sv = JSON.parse(localStorage.getItem(SAVE_KEY) || "null"); if (sv) for (var k in save) if (sv[k] != null) save[k] = sv[k]; } catch (e) {}
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) {} }
 var UPS = [
-  { k: "squad", name: "Starting Squad", desc: function (l) { return "Start with " + (3 + l) + " soldiers"; }, cost: function (l) { return 40 + l * 35; }, max: 20 },
+  { k: "squad", name: "Starting Squad", desc: function (l) { return "Start with " + (5 + l) + " soldiers"; }, cost: function (l) { return 40 + l * 35; }, max: 20 },
   { k: "dmg", name: "Bullet Damage", desc: function (l) { return "+" + (l * 12) + "% damage"; }, cost: function (l) { return 50 + l * 40; }, max: 25 },
   { k: "rate", name: "Fire Rate", desc: function (l) { return "+" + (l * 8) + "% fire rate"; }, cost: function (l) { return 50 + l * 40; }, max: 25 }
 ];
@@ -195,7 +195,7 @@ resize();
 // ---------- state ----------
 var state = "menu"; // menu | play | shop | over
 var stage = 1, score = 0, runGold = 0, kills = 0, runKills = 0, xpRun = 0, xpKillMark = 0;
-var squad = 3, squadX = 0, targetX = 0, fireT = 0, weapon = "rifle", weaponT = 0;
+var squad = 5, squadX = 0, targetX = 0, fireT = 0, weapon = "rifle", weaponT = 0;
 var gateRate = 1, gateDmg = 1;
 var objs = [], bullets = [], parts = [], floats = [], beams = [];
 var scroll = 0, spawnT = 0, stageT = 0, stageLen = 55, boss = null, bossPending = false, shake = 0, stageClock = 0;
@@ -216,10 +216,10 @@ function startRun() {
   startStage();
 }
 function startStage() {
-  squad = 3 + save.squad; squadX = 0; targetX = 0; weapon = "rifle"; weaponT = 0;
+  squad = 5 + save.squad; squadX = 0; targetX = 0; weapon = "rifle"; weaponT = 0;
   objs = []; bullets = []; parts = []; floats = []; beams = [];
-  stageT = 0; spawnT = 1.2; boss = null; bossPending = false; stageClock = 0;
-  stageLen = 50 + Math.min(25, stage * 3);
+  stageT = 0; spawnT = 2.0; evT = 0.8; evIdx = 0; boss = null; bossPending = false; stageClock = 0;
+  stageLen = 36 + Math.min(20, stage * 3);
   state = "play";
   $("menu").classList.add("hidden"); $("shop").classList.add("hidden");
   $("bossBar").style.display = "none";
@@ -232,44 +232,44 @@ function showBanner(t, ms) { var b = $("banner"); b.textContent = t; b.style.dis
 function award(n) { if (n > 0 && window.GrokAuth && GrokAuth.awardXp) { GrokAuth.awardXp(n); xpRun += n; } }
 
 // ---------- spawning ----------
-function diff() { return 1 + (stage - 1) * 0.35; }
+function diff() { return 1 + (stage - 1) * 0.25; }
 function spawnWave() {
-  var n = 4 + Math.floor(Math.random() * 5) + Math.min(10, stage * 2);
-  var cx = (Math.random() * 1.2 - 0.6);
+  var n = 3 + Math.floor(Math.random() * 4) + Math.min(7, stage);
+  var cx = (Math.random() * 1.1 - 0.55);
   for (var i = 0; i < n; i++) {
     var r = Math.random(), type = "walker";
-    if (stage >= 2 && r < 0.22) type = "runner";
-    if (stage >= 3 && r > 0.86) type = "brute";
+    if (stage >= 2 && r < 0.2) type = "runner";
+    if (stage >= 3 && r > 0.88) type = "brute";
     if (boss && r > 0.5) type = Math.random() < 0.5 ? "runner" : "walker";
-    var hp = (type === "brute" ? 26 : type === "runner" ? 4 : 7) * diff();
-    objs.push({ t: "zombie", kind: type, x: Math.max(-0.9, Math.min(0.9, cx + (Math.random() - 0.5) * 0.9)), z: ZF * (0.8 + Math.random() * 0.2) + i * 12, hp: hp, max: hp, spd: type === "runner" ? 250 : type === "brute" ? 120 : 160, bob: Math.random() * 6, kb: 0 });
+    var hp = (type === "brute" ? 12 : type === "runner" ? 2 : 3) * diff();
+    objs.push({ t: "zombie", kind: type, x: Math.max(-0.82, Math.min(0.82, cx + (Math.random() - 0.5) * 0.6)), z: ZF * (0.85 + Math.random() * 0.15) + i * 16, hp: hp, max: hp, spd: type === "runner" ? 145 : type === "brute" ? 65 : 90, bob: Math.random() * 6, kb: 0 });
   }
 }
 function gateVal() {
   var r = Math.random();
-  if (r < 0.3) return { op: "+", v: 2 + Math.floor(Math.random() * 7) };
-  if (r < 0.42) return { op: "x", v: 2 };
-  if (r < 0.72) return { op: "-", v: 3 + Math.floor(Math.random() * 9) };
+  if (r < 0.36) return { op: "+", v: 3 + Math.floor(Math.random() * 6) };
+  if (r < 0.52) return { op: "x", v: 2 };
+  if (r < 0.72) return { op: "-", v: 2 + Math.floor(Math.random() * 5) };
   if (r < 0.86) return { op: "rate", v: 25 };
   return { op: "dmg", v: 20 };
 }
 function spawnGates() {
   var a = gateVal(), b = gateVal();
-  if (a.op === "-" && b.op === "-") b = { op: "+", v: 3 + Math.floor(Math.random() * 6) };
+  if (a.op === "-" && b.op === "-") b = { op: "+", v: 4 + Math.floor(Math.random() * 5) };
   objs.push({ t: "gate", side: -1, z: ZF, g: a, flash: 0, hits: 0, used: false });
   objs.push({ t: "gate", side: 1, z: ZF, g: b, flash: 0, hits: 0, used: false });
 }
 function spawnBarrel() {
   var ws = ["smg", "shotgun", "minigun", "rocket", "laser"];
   var w = ws[Math.floor(Math.random() * ws.length)];
-  var hp = Math.round((35 + Math.random() * 60) * diff());
-  objs.push({ t: "barrel", x: [-0.55, 0, 0.55][Math.floor(Math.random() * 3)], z: ZF, hp: hp, max: hp, w: w, rot: 0, flash: 0 });
+  var hp = Math.round((14 + Math.random() * 14) * diff());
+  objs.push({ t: "barrel", x: [-0.5, 0, 0.5][Math.floor(Math.random() * 3)], z: ZF, hp: hp, max: hp, w: w, rot: 0, flash: 0 });
 }
 var evT = 0, evIdx = 0;
 function spawnEvents(dt) {
   evT -= dt;
   if (evT > 0) return;
-  evT = 3.2 + Math.random() * 1.4;
+  evT = 4.2 + Math.random() * 1.2;
   evIdx++;
   if (evIdx % 3 === 0) spawnBarrel(); else spawnGates();
 }
@@ -301,7 +301,7 @@ window.addEventListener("keydown", function (e) { keys[e.code] = true; if (["Arr
 window.addEventListener("keyup", function (e) { keys[e.code] = false; });
 
 // ---------- update ----------
-var ROAD_SPEED = 330;
+var ROAD_SPEED = 220;
 function update(dt) {
   scroll += ROAD_SPEED * dt;
   // steering
@@ -320,7 +320,7 @@ function update(dt) {
   spawnT -= dt;
   if (spawnT <= 0 && !bossPending || (boss && spawnT <= 0)) {
     spawnWave();
-    spawnT = boss ? 4.5 : Math.max(1.4, 3.0 - stage * 0.15) + Math.random();
+    spawnT = boss ? 6.0 : Math.max(2.2, 3.6 - stage * 0.12) + Math.random() * 0.8;
   }
   if (bossPending && !boss) {
     var clear = objs.every(function (o) { return o.t !== "zombie" || o.z > 500; });
@@ -443,7 +443,7 @@ function updateBullets(dt) {
       if (o.z < z0 - 14 || o.z > b.z + 14) continue;
       if (o.t === "zombie") {
         if (o.hp <= 0 || b.hit.indexOf(o) >= 0) continue;
-        var rr = o.kind === "brute" ? 0.11 : 0.07;
+        var rr = o.kind === "brute" ? 0.16 : 0.12;
         if (Math.abs(o.x - b.x) < rr) {
           b.hit.push(o); damageZombie(o, b.dmg);
           burst(xAt(b.x, o.z), yAt(o.z) - 18 * uScale(o.z), "#fff3a0", 2, 60, 2);
@@ -455,7 +455,7 @@ function updateBullets(dt) {
         if (inSide && b.hit.indexOf(o) < 0) { b.hit.push(o); hitGate(o); if (b.pierce > 0) b.pierce--; else { dead = true; break; } }
       } else if (o.t === "barrel") {
         if (o.hp <= 0 || b.hit.indexOf(o) >= 0) continue;
-        if (Math.abs(o.x - b.x) < 0.16) {
+        if (Math.abs(o.x - b.x) < 0.22) {
           b.hit.push(o); o.hp -= b.dmg; o.flash = 0.06;
           if (o.hp <= 0) breakBarrel(o);
           if (b.rocket) { explodeAt(b.x, o.z, 0.45, b.dmg); dead = true; break; }
@@ -491,18 +491,20 @@ function updateObjs(dt) {
     var o = objs[i];
     if (o.t === "zombie") {
       if (o.hp <= 0) { objs.splice(i, 1); continue; }
-      o.z -= (o.spd + ROAD_SPEED * 0.55) * dt;
-      o.bob += dt * (o.kind === "runner" ? 14 : 8);
-      if (o.kb > 0) { o.kb -= dt * 6; o.z += 60 * dt * Math.max(0, o.kb); }
+      o.z -= (o.spd + ROAD_SPEED * 0.4) * dt;
+      o.bob += dt * (o.kind === "runner" ? 12 : 7);
+      if (o.kb > 0) { o.kb -= dt * 6; o.z += 75 * dt * Math.max(0, o.kb); }
       if (o.flash > 0) o.flash -= dt;
-      // drift slightly toward squad
-      o.x += (squadX - o.x) * dt * 0.12;
-      if (o.z <= 6) {
-        var loss = o.kind === "brute" ? 4 : o.kind === "runner" ? 1 : 2;
-        objs.splice(i, 1); hurtSquad(loss);
-        if (state !== "play") return;
-        continue;
+      if (o.z <= 8 && o.z >= -20) {
+        var hitW = Math.min(0.42, 0.16 + Math.min(squad, 30) * 0.008);
+        if (Math.abs(o.x - squadX) < hitW) {
+          var loss = o.kind === "brute" ? 2 : 1;
+          objs.splice(i, 1); hurtSquad(loss);
+          if (state !== "play") return;
+          continue;
+        }
       }
+      if (o.z < -40) { objs.splice(i, 1); continue; }
     } else if (o.t === "gate") {
       o.z -= ROAD_SPEED * dt; if (o.flash > 0) o.flash -= dt;
       if (!o.used && o.z <= 12) {
@@ -516,7 +518,7 @@ function updateObjs(dt) {
       if (o.broken || o.z < -60) { objs.splice(i, 1); continue; }
       if (o.z <= 4 && Math.abs(o.x - squadX) < 0.25) { // barrel crashes into squad
         burst(xAt(o.x, 0), yAt(0), "#ff9800", 12, 160, 5); sfx("boom");
-        objs.splice(i, 1); hurtSquad(3); if (state !== "play") return; continue;
+        objs.splice(i, 1); hurtSquad(1); if (state !== "play") return; continue;
       }
     }
   }
@@ -524,7 +526,7 @@ function updateObjs(dt) {
 
 function spawnBoss() {
   bossPending = false;
-  var hp = Math.round(420 * Math.pow(1.55, stage - 1) * (1 + save.dmg * 0.05));
+  var hp = Math.round(180 * Math.pow(1.45, stage - 1) * (1 + save.dmg * 0.04));
   boss = { x: 0, z: ZF * 0.85, hp: hp, max: hp, tx: 0, mt: 0, flash: 0, dir: 1, atk: 0, name: bossName(stage), kind: (stage - 1) % 3 };
   objs = objs.filter(function (o) { return o.t === "zombie"; });
   $("bossBar").style.display = "block"; $("bossName").textContent = boss.name;
