@@ -1784,6 +1784,7 @@
       '<div style="text-align:left;background:#0a0c0e;border:1px solid #2a2f35;border-radius:4px;padding:10px 14px;margin:0 0 16px">' +
       '<div style="color:#4FC3F7;font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;margin-bottom:6px">What\'s new</div>' +
       '<ul style="margin:0;padding-left:18px;color:#c9ced4;font-size:13px;line-height:1.55">' +
+      '<li><b style="color:#f4f6f8">2.4.66</b> Fixed Last War canvas scaling so the highway and squad sit dead center on high-DPI screens</li>' +
       '<li><b style="color:#f4f6f8">2.4.65</b> New game: Last War, a highway squad shooter with shootable math gates, weapon barrels, zombie hordes, stage bosses and gold upgrades</li>' +
       '<li><b style="color:#f4f6f8">2.4.64</b> Cleaned up Slither.io map clutter: clamped all death loot inside the arena, capped food with 25s loot despawn, and balanced bot count and size</li>' +
       '<li><b style="color:#f4f6f8">2.4.63</b> New game: Deeeep.io, a side view ocean food chain where you start as a Clownfish, eat other players and bots, and evolve up to Shark, Orca, Whale or Giant Squid</li>' +
@@ -1864,7 +1865,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.65";
+    var LOADED = "2.4.66";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
