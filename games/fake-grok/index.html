@@ -1352,9 +1352,679 @@ function doSequence(text) {
   return out;
 }
 
+
+/* ---------------- v2.4.89: science / word-problem solvers + screenshot memory ---------------- */
+function fixScienceOCR(t) {
+  t = String(t || "");
+  t = t.replace(/[“”]/g, '"').replace(/[‘’`]/g, "'").replace(/\u00a0/g, " ");
+  // letter O / o used for zero inside numbers: O.808, 0.8O8, 1O2 (only when touching digits/decimal)
+  t = t.replace(/(^|[\s(=:])[Oo](?=\.\d)/g, "$10").replace(/(\d)[Oo](?=[\d.])/g, "$10").replace(/(\d\.)[Oo](?=\d)/g, "$10");
+  // l / I / | used for 1 inside numbers
+  t = t.replace(/(^|[\s(=:])[lI|](?=\.\d)/g, "$11").replace(/(\d)[lI|](?=\d)/g, "$11").replace(/(\d\.)[lI|](?=\d)/g, "$11");
+  t = t.replace(/(^|[\s(=:])[lI|](?=\s*(?:mol|atm|L\b|g\b|kg|m\b|K\b))/g, "$11");
+  // units
+  t = t.replace(/\bmo[l1I]\b/g, "mol").replace(/\bmo[l1I]es\b/g, "moles").replace(/\batrn\b/g, "atm").replace(/\bkpa\b/gi, "kPa").replace(/\bmmhg\b/gi, "mmHg").replace(/\bto[r]+r?\b(?=\s|$|[.,])/g, function (x) { return /^torr$/i.test(x) ? "torr" : x; });
+  t = t.replace(/(\d)\s*(?:deg(?:rees?)?\.?\s*)?°?\s*([CF])\b(?=\s|$|[.,;)])/g, function (m, d, u, off, s) { return /\d\s*[CF]\b/.test(m) && !/°|deg/.test(m) ? m : d + " °" + u; });
+  t = t.replace(/°\s+([CFK])\b/g, "°$1").replace(/\bdegrees?\s+(celsius|centigrade)\b/gi, "°C").replace(/\bdegrees?\s+fahrenheit\b/gi, "°F");
+  t = t.replace(/\bcm\s*\^?\s*3\b|\bcm³/g, "cm³").replace(/\bdm\s*\^?\s*3\b|\bdm³/g, "dm³").replace(/\bm\s*\^?\s*3\b|\bm³/g, "m³").replace(/\bm\/s\s*\^?\s*2\b|\bm\/s²/g, "m/s²").replace(/\bs\s*\^?\s*2\b(?!\d)/g, "s²");
+  t = t.replace(/(\d)\s*[xX*]\s*10\s*\^?\s*(-?\d+)/g, "$1 × 10^$2").replace(/(\d)\s*[xX]\s*10\s*(?:⁻|-\s*)(\d+)/g, "$1 × 10^-$2");
+  t = t.replace(/10\s*-\s*(\d+)\b(?!\s*[a-z])/g, "10^-$1");
+  t = t.replace(/[✕✖⨯]/g, "×").replace(/[−–]/g, "-");
+  t = t.replace(/[ \t]+/g, " ");
+  return t.trim();
+}
+var SCI_NUM = "(-?(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:\\s*[×x*]\\s*10\\s*\\^?\\s*-?\\d+)?)";
+function sciVal(s) {
+  s = String(s).replace(/,/g, "");
+  var m = s.match(/^(-?[\d.]+)\s*[×x*]\s*10\s*\^?\s*(-?\d+)$/);
+  if (m) return parseFloat(m[1]) * Math.pow(10, +m[2]);
+  return parseFloat(s);
+}
+function sciFind(text, unitRe) {
+  var re = new RegExp(SCI_NUM + "\\s*(?:" + unitRe + ")(?![a-zA-Z])", "gi"), out = [], m;
+  while ((m = re.exec(text))) out.push({ v: sciVal(m[1]), raw: m[1].trim(), unit: (m[2] || "").trim(), i: m.index, end: m.index + m[0].length, txt: m[0].trim() });
+  return out;
+}
+function sigFigs(raw) {
+  var s = String(raw).replace(/^-/, "").replace(/[×x*].*$/, "").trim();
+  if (s.indexOf(".") >= 0) { s = s.replace(".", "").replace(/^0+/, ""); return Math.max(1, s.length); }
+  s = s.replace(/^0+/, ""); return Math.max(1, s.length);
+}
+function sciFmt(n, sf) {
+  if (!isFinite(n)) return String(n);
+  var inter = (sf || 0) >= 5;
+  sf = Math.max(sf || 3, 3) + 1;
+  if (n === 0) return "0";
+  var a = Math.abs(n);
+  if (a >= 1e6 || a < 1e-3) {
+    var e = Math.floor(Math.log10(a)), mant = n / Math.pow(10, e);
+    var md = Math.max(0, (sf || 4) - 1);
+    var ms = (Math.round(mant * Math.pow(10, md)) / Math.pow(10, md)).toFixed(md);
+    if (inter && ms.indexOf(".") >= 0) ms = ms.replace(/0+$/, "").replace(/\.$/, "");
+    return ms + " × 10^" + e;
+  }
+  sf = sf || 4;
+  var r = +n.toPrecision(sf);
+  var dec = Math.max(0, sf - 1 - Math.floor(Math.log10(Math.abs(r))));
+  var str = r.toFixed(Math.min(dec, 10));
+  if (inter && str.indexOf(".") >= 0) str = str.replace(/0+$/, "").replace(/\.$/, "");
+  if (sf >= 3 && str.indexOf(".") < 0 && Math.abs(r) < 1000 && /\./.test(String(n)) === false) { /* keep */ }
+  return str;
+}
+function sciRoundPlain(n) { if (!isFinite(n)) return String(n); var a = Math.abs(n); if (a !== 0 && (a >= 1e6 || a < 1e-4)) return sciFmt(n, 4); return String(+n.toPrecision(6)); }
+function minSF(arr) { var s = 9; arr.forEach(function (q) { if (q && q.raw) s = Math.min(s, sigFigs(q.raw)); }); return s === 9 ? 3 : Math.max(2, s); }
+function sciSteps(title, given, steps, answer) {
+  var out = "**" + title + "**\n\n**Given:**\n" + given.map(function (g) { return "- " + g; }).join("\n") + "\n\n**Steps:**\n" + steps.map(function (s, i) { return (i + 1) + ". " + s; }).join("\n") + "\n\n**Final answer: " + answer + "**";
+  return out;
+}
+function askedUnit(text) { var qs = String(text).split(/(?<=[.?!])\s+/).filter(function (x) { return /\?|what|find|calculate|determine|how/i.test(x); }).join(" ") || String(text); var m0 = qs.match(/\b(?:in|to)\s+(?:units?\s+of\s+)?(atm|kPa|Pa|mmHg|torr|bar|psi|mL|ml|L|liters?|cm³|cm3|dm³|m³|kelvin|celsius|K|°C|°F|kJ)\s*[.?]?\s*$/i) || qs.match(/\bin\s+(?:units?\s+of\s+)?(atm|kPa|mmHg|torr|bar|mL|L|liters?|kelvin|K|°C|°F|kJ)\b/i); if (m0) return m0[1]; var m = text.match(/(?:answer|express|report|give)[^.\n]{0,30}?\bin\s+(?:units?\s+of\s+)?([A-Za-z°³²\/]+)/i) || text.match(/\bin\s+units?\s+of\s+([A-Za-z°³²\/]+)/i); return m ? m[1] : null; }
+function questionPart(text) {
+  var qs = text.split(/(?<=[.?!])\s+|\n+/).filter(function (s) { return /\?|what|find|calculate|determine|how (?:much|many|far|long|fast|high)|solve/i.test(s) && !/answer in units|express/i.test(s); });
+  return qs.length ? qs.join(" ") : text;
+}
+
+/* ---- units ---- */
+var P_UNITS = "atm|atmospheres?|kPa|kilopascals?|Pa|pascals?|mmHg|mm Hg|torr|bar|psi";
+function toAtm(v, u) { u = u.toLowerCase().replace(/\s+/g, ""); if (/^kpa|^kilopascal/.test(u)) return v / 101.325; if (/^pa$|^pascal/.test(u)) return v / 101325; if (/mmhg|torr/.test(u)) return v / 760; if (/^bar/.test(u)) return v / 1.01325; if (/^psi/.test(u)) return v / 14.6959; return v; }
+function fromAtm(v, u) { u = String(u || "atm").toLowerCase().replace(/\s+/g, ""); if (/^kpa|^kilopascal/.test(u)) return [v * 101.325, "kPa"]; if (/^pa$|^pascal/.test(u)) return [v * 101325, "Pa"]; if (/mmhg/.test(u)) return [v * 760, "mmHg"]; if (/torr/.test(u)) return [v * 760, "torr"]; if (/^bar/.test(u)) return [v * 1.01325, "bar"]; if (/^psi/.test(u)) return [v * 14.6959, "psi"]; return [v, "atm"]; }
+var V_UNITS = "liters?|litres?|L|l|mL|ml|milliliters?|millilitres?|cm³|cm3|dm³|dm3|m³|m3|cubic centimeters?|cubic meters?";
+function toL(v, u) { u = u.toLowerCase(); if (/^ml|millil|^cm|cubic cent/.test(u)) return v / 1000; if (/^m³|^m3|cubic met/.test(u)) return v * 1000; return v; }
+function fromL(v, u) { u = String(u || "L").toLowerCase(); if (/^ml|millil/.test(u)) return [v * 1000, "mL"]; if (/^cm|cubic cent/.test(u)) return [v * 1000, "cm³"]; if (/^dm/.test(u)) return [v, "dm³"]; if (/^m³|^m3|cubic met/.test(u)) return [v / 1000, "m³"]; return [v, "L"]; }
+var T_UNITS = "°\\s*[CF]|K\\b|kelvin|degrees?\\s*(?:celsius|centigrade|fahrenheit|[CF]\\b)|[CF]\\b(?=\\s|$|[.,;)])";
+function tempUnitKind(u) { u = u.toLowerCase(); if (/f/.test(u)) return "f"; if (/k/.test(u)) return "k"; return "c"; }
+function toK(v, u) { var k = tempUnitKind(u); return k === "k" ? v : k === "f" ? (v - 32) * 5 / 9 + 273.15 : v + 273.15; }
+function fromK(v, u) { var k = tempUnitKind(u || "K"); return k === "k" ? [v, "K"] : k === "f" ? [(v - 273.15) * 9 / 5 + 32, "°F"] : [v - 273.15, "°C"]; }
+var N_UNITS = "mol|moles?|mmol|millimoles?";
+function findTemps(text) {
+  var re = new RegExp(SCI_NUM + "\\s*(°\\s*[CF]|K\\b|kelvin|degrees?\\s*(?:celsius|centigrade|fahrenheit|[CF]\\b)|[CF]\\b(?=\\s|$|[.,;)]))", "gi"), out = [], m;
+  while ((m = re.exec(text))) out.push({ v: sciVal(m[1]), raw: m[1].trim(), unit: m[2].trim(), K: toK(sciVal(m[1]), m[2]), i: m.index, end: m.index + m[0].length, txt: m[0].trim() });
+  return out;
+}
+function tLabel(q) { var k = tempUnitKind(q.unit); return q.raw + " " + (k === "k" ? "K" : k === "f" ? "°F" : "°C"); }
+function gramsOf(text) { return sciFind(text, "(g|grams?|kg|kilograms?|mg)(?!\s*/)"); }
+function findFormula(text) {
+  var m = text.match(/\b(?:of|sample of|moles of|grams of)\s+([A-Z][A-Za-z0-9()]*\d[A-Za-z0-9()]*)\b/) || text.match(/\b([A-Z][a-z]?(?:\d+)?(?:[A-Z][a-z]?\d*)+)\b/) || text.match(/\b((?:He|Ne|Ar|Kr|Xe|Rn|H2|O2|N2|Cl2|F2|CO2|H2O|NH3|CH4))\b/);
+  if (!m) return null;
+  var f = m[1];
+  if (/^(STP|K|L|Pa)$/.test(f)) return null;
+  return molarMass(f) ? f : null;
+}
+function molesFrom(text, given, steps) {
+  var ns = sciFind(text, N_UNITS);
+  if (ns.length) { var q = ns[0]; var v = /^m/i.test(q.unit) ? q.v / 1000 : q.v; return { v: v, raw: q.raw, q: q, list: ns }; }
+  var gs = gramsOf(text), f = findFormula(text);
+  if (gs.length && f) {
+    var g = gs[0], gv = /^kg|kilo/i.test(g.unit) ? g.v * 1000 : /^mg/i.test(g.unit) ? g.v / 1000 : g.v, mm = molarMass(f).total, n = gv / mm;
+    given.push("mass = " + g.raw + " " + g.unit + " of " + f);
+    steps.push("Find moles from mass: molar mass of " + f + " ≈ " + rnd(mm, 3) + " g/mol, so n = " + sciRoundPlain(gv) + " g / " + rnd(mm, 3) + " g/mol = " + sciFmt(n) + " mol");
+    return { v: n, raw: g.raw, q: g, list: [] };
+  }
+  return null;
+}
+
+/* ---- gas laws ---- */
+function doGasLaws(text) {
+  var t = fixScienceOCR(text), l = t.toLowerCase();
+  var Ps = sciFind(t, "(" + P_UNITS + ")"), Vs = sciFind(t, "(" + V_UNITS + ")"), Ts = findTemps(t);
+  var stp = /\bstp\b|standard temperature and pressure/.test(l);
+  var hasN = sciFind(t, N_UNITS).length > 0;
+  var gasWord = /\bgas(es)?\b|\bideal gas\b|pv\s*=\s*nrt/.test(l);
+  var asks = questionPart(t).toLowerCase(), want = askedUnit(t);
+  if (!Ps.length && !Vs.length && !Ts.length && !stp) return null;
+  var multi = Ps.length + Vs.length >= 3 || (Ps.length >= 2) || (Vs.length >= 2) || (Ts.length >= 2) || /boyle|charles|gay-?lussac|avogadro|combined gas|initial|originally|\bnew (?:volume|pressure|temperature)|final (?:volume|pressure|temperature)|changed to|compressed|expanded|heated to|cooled to/.test(l);
+  var named = /boyle|charles|gay-?lussac|avogadro|combined gas/.test(l);
+  if ((multi || named) && (Ps.length + Vs.length >= 2 || (Vs.length >= 1 && Ts.length >= 2) || (Ps.length >= 1 && Ts.length >= 2) || (Vs.length >= 2) || (/avogadro|moles? of gas (?:is |are )?(?:added|removed)|constant temperature and pressure/.test(l) && Vs.length >= 1)) && (gasWord || named || Ts.length || /balloon|constant (?:temperature|pressure|volume)/.test(l))) {
+    var r = solveMultiStateGas(t, l, Ps, Vs, Ts, asks, want);
+    if (r) return r;
+  }
+  if (!gasWord && !hasN && !(stp && Vs.length)) return null;
+  // ideal gas law
+  var given = [], steps = [], P = Ps[0] || null, V = Vs[0] || null, T = Ts[0] || null;
+  if (stp) {
+    if (!T) { T = { v: 0, raw: "0", unit: "°C", K: 273.15, txt: "STP (0 °C)" }; }
+    if (!P) { P = { v: 1, raw: "1", unit: "atm", txt: "STP (1 atm)" }; }
+  }
+  var N = molesFrom(t, given, steps);
+  var target = null;
+  if (/\bvolume\b|how much space|\bcapacity\b/.test(asks) && !/\bpressure\b.*\bvolume\b.*\?/.test("")) target = "V";
+  if (/\bpressure\b/.test(asks)) target = "P";
+  if (/\btemperature\b|how hot|how cold/.test(asks)) target = "T";
+  if (/\bmoles?\b|how many mol|\bamount\b/.test(asks) && !/volume|pressure|temperature/.test(asks.replace(/moles? of (?:a |the )?gas/g, ""))) target = "n";
+  if (/\bmass\b|how many grams/.test(asks)) target = "m";
+  if (!target) { if (!V && P && T && N) target = "V"; else if (!P && V && T && N) target = "P"; else if (!N && P && V && T) target = "n"; else if (!T && P && V && N) target = "T"; }
+  if (!target) return null;
+  if (stp && N == null && target !== "n" && V && /how many moles|\bmoles\b/.test(asks) === false && /\bvolume\b/.test(asks) === false) {}
+  // STP shortcut: n and V only
+  if (stp && N && !P && !Vs.length && target === "V") { P = { v: 1, raw: "1", unit: "atm" }; }
+  if (stp && V && !N && target === "n") {}
+  var Patm = P ? toAtm(P.v, P.unit) : null, VL = V ? toL(V.v, V.unit) : null, TK = T ? T.K : null, n = N ? N.v : null;
+  if (P) given.push("P = " + P.txt + (Math.abs(Patm - P.v) > 1e-12 ? " = " + sciFmt(Patm, 5) + " atm" : ""));
+  if (V && target !== "V") given.push("V = " + V.txt + (Math.abs(VL - V.v) > 1e-12 ? " = " + sciFmt(VL, 5) + " L" : ""));
+  if (N) given.push("n = " + sciRoundPlain(n) + " mol");
+  if (T && target !== "T") given.push("T = " + (T.txt || tLabel(T)) + (Math.abs(TK - T.v) > 1e-12 ? " = " + sciRoundPlain(rnd(TK, 2)) + " K" : ""));
+  if (stp) given.push("At STP: T = 273.15 K and P = 1 atm (1 mol of gas = 22.4 L)");
+  var R = 0.082057, res, unit, sf = minSF([P, V, T, N && N.q].filter(Boolean)), ans, conv = [];
+  steps.push("Formula: Ideal Gas Law  PV = nRT,  with R = 0.082057 L·atm/(mol·K)");
+  if (target === "V") {
+    if (Patm == null || TK == null || n == null) return null;
+    steps.push("Rearrange for volume: V = nRT / P");
+    steps.push("Substitute: V = (" + sciRoundPlain(n) + " mol × 0.082057 L·atm/(mol·K) × " + sciRoundPlain(rnd(TK, 2)) + " K) / " + sciFmt(Patm, 5) + " atm");
+    steps.push("Multiply the top: " + sciRoundPlain(n) + " × 0.082057 = " + sciFmt(n * R, 6) + ";  × " + sciRoundPlain(rnd(TK, 2)) + " = " + sciFmt(n * R * TK, 6) + " L·atm");
+    res = n * R * TK / Patm;
+    steps.push("Divide by the pressure: " + sciFmt(n * R * TK, 6) + " / " + sciFmt(Patm, 5) + " = " + sciFmt(res, 6) + " L");
+    var wu = want && /^(l|liters?|litres?|ml|milliliters?|cm3|cm³|dm3|dm³|m3|m³)$/i.test(want) ? want : "L";
+    var cv = fromL(res, wu); ans = sciFmt(cv[0], sf) + " " + cv[1];
+  } else if (target === "P") {
+    if (VL == null || TK == null || n == null) return null;
+    steps.push("Rearrange for pressure: P = nRT / V");
+    res = n * R * TK / VL;
+    steps.push("Substitute: P = (" + sciRoundPlain(n) + " × 0.082057 × " + sciRoundPlain(rnd(TK, 2)) + ") / " + sciRoundPlain(VL) + " = " + sciFmt(n * R * TK, 6) + " / " + sciRoundPlain(VL) + " = " + sciFmt(res, 6) + " atm");
+    var pu = want && new RegExp("^(?:" + P_UNITS + ")$", "i").test(want) ? want : (P ? P.unit : "atm");
+    var cp = fromAtm(res, pu); if (cp[1] !== "atm") steps.push("Convert to " + cp[1] + ": " + sciFmt(res, 6) + " atm = " + sciFmt(cp[0], 6) + " " + cp[1]);
+    ans = sciFmt(cp[0], sf) + " " + cp[1];
+  } else if (target === "n" || target === "m") {
+    if (Patm == null || VL == null || TK == null) return null;
+    steps.push("Rearrange for moles: n = PV / RT");
+    res = Patm * VL / (R * TK);
+    steps.push("Substitute: n = (" + sciFmt(Patm, 5) + " × " + sciRoundPlain(VL) + ") / (0.082057 × " + sciRoundPlain(rnd(TK, 2)) + ") = " + sciFmt(Patm * VL, 6) + " / " + sciFmt(R * TK, 6) + " = " + sciFmt(res, 6) + " mol");
+    ans = sciFmt(res, sf) + " mol";
+    if (target === "m") { var f = findFormula(t); if (f) { var mm = molarMass(f).total; steps.push("Convert to grams: mass = n × molar mass = " + sciFmt(res, 6) + " mol × " + rnd(mm, 3) + " g/mol = " + sciFmt(res * mm, 6) + " g"); ans = sciFmt(res * mm, sf) + " g"; } }
+  } else if (target === "T") {
+    if (Patm == null || VL == null || n == null) return null;
+    steps.push("Rearrange for temperature: T = PV / nR");
+    res = Patm * VL / (n * R);
+    steps.push("Substitute: T = (" + sciFmt(Patm, 5) + " × " + sciRoundPlain(VL) + ") / (" + sciRoundPlain(n) + " × 0.082057) = " + sciFmt(Patm * VL, 6) + " / " + sciFmt(n * R, 6) + " = " + sciFmt(res, 6) + " K");
+    var tu = want && /^(k|kelvin|c|°c|celsius|f|°f|fahrenheit)$/i.test(want) ? want : (/\bcelsius|°c\b/.test(asks) ? "C" : "K");
+    var ct = fromK(res, tu); if (ct[1] !== "K") steps.push("Convert to " + ct[1] + ": " + sciFmt(res, 6) + " K → " + sciFmt(ct[0], 6) + " " + ct[1]);
+    ans = sciFmt(ct[0], Math.max(sf, 3)) + " " + ct[1];
+  }
+  given.push("Find: " + ({ V: "volume", P: "pressure", n: "moles", m: "mass", T: "temperature" })[target] + (want ? " (in " + want + ")" : ""));
+  var out = sciSteps("Ideal Gas Law (PV = nRT)", given, steps, ans);
+  return done("ideal gas law", "science", out, steps, ans);
+}
+function solveMultiStateGas(t, l, Ps, Vs, Ts, asks, want) {
+  var Ns = sciFind(t, N_UNITS);
+  function pair(arr) { return arr.length >= 2 ? [arr[0], arr[1]] : arr.length === 1 ? [arr[0], null] : [null, null]; }
+  var P = pair(Ps), V = pair(Vs), T = pair(Ts), N = pair(Ns);
+  // constant temperature if only one T given and temps not asked, etc.
+  var target = null, which = 2;
+  if (/\bvolume/.test(asks)) target = "V"; else if (/\bpressure/.test(asks)) target = "P"; else if (/temperature/.test(asks)) target = "T"; else if (/moles?/.test(asks)) target = "n";
+  if (!target) { if (V[0] && !V[1] && Vs.length === 1 && /new|final/.test(l)) target = null; }
+  if (!target) { if (Vs.length === 1) target = "V"; else if (Ps.length === 1) target = "P"; else if (Ts.length === 1) target = "T"; else return null; }
+  var given = [], steps = [];
+  function lab(q, kind) { if (!q) return "?"; if (kind === "T") return tLabel(q) + (tempUnitKind(q.unit) !== "k" ? " = " + sciRoundPlain(rnd(q.K, 2)) + " K" : ""); if (kind === "P") { var a = toAtm(q.v, q.unit); return q.txt + (Math.abs(a - q.v) > 1e-12 ? " = " + sciFmt(a, 5) + " atm" : ""); } if (kind === "V") { var b = toL(q.v, q.unit); return q.txt + (Math.abs(b - q.v) > 1e-12 ? " = " + sciFmt(b, 5) + " L" : ""); } return q.txt; }
+  var useT = Ts.length > 0 && !/boyle/.test(l), useP = Ps.length > 0 && !/charles/.test(l), useN = Ns.length > 0;
+  if (/gay-?lussac/.test(l)) useP = true;
+  var law, formula;
+  if (useN && Vs.length && !useP && !useT) { law = "Avogadro's Law"; formula = "V1 / n1 = V2 / n2"; }
+  else if (useP && useT && Vs.length) { law = "Combined Gas Law"; formula = "P1·V1 / T1 = P2·V2 / T2"; }
+  else if (useP && Vs.length && !useT) { law = "Boyle's Law"; formula = "P1·V1 = P2·V2"; }
+  else if (useT && Vs.length && !useP) { law = "Charles's Law"; formula = "V1 / T1 = V2 / T2"; }
+  else if (useP && useT && !Vs.length) { law = "Gay-Lussac's Law"; formula = "P1 / T1 = P2 / T2"; }
+  else if (useP && useT && Vs.length === 0) { law = "Gay-Lussac's Law"; formula = "P1 / T1 = P2 / T2"; }
+  else return null;
+  var p1 = P[0] ? toAtm(P[0].v, P[0].unit) : null, p2 = P[1] ? toAtm(P[1].v, P[1].unit) : null;
+  var v1 = V[0] ? toL(V[0].v, V[0].unit) : null, v2 = V[1] ? toL(V[1].v, V[1].unit) : null;
+  var t1 = T[0] ? T[0].K : null, t2 = T[1] ? T[1].K : null;
+  var n1 = N[0] ? N[0].v : null, n2 = N[1] ? N[1].v : null;
+  if (Ns.length >= 2 && /\b(added|removed|released|escaped|leaked|pumped in)\b/.test(l)) { var add = /removed|released|escaped|leaked/.test(l) ? -Ns[1].v : Ns[1].v; n2 = Ns[0].v + add; }
+  // figure out which state the single value belongs to: if only one V and target is V, V1 = that, V2 = ?
+  if (target === "V" && Vs.length === 1) { v1 = toL(Vs[0].v, Vs[0].unit); v2 = null; }
+  if (target === "P" && Ps.length === 1) { p1 = toAtm(Ps[0].v, Ps[0].unit); p2 = null; }
+  if (target === "T" && Ts.length === 1) { t1 = Ts[0].K; t2 = null; }
+  if (target === "V" && Vs.length >= 2) { /* V2 known? then find V1 */ if (/\b(initial|original)\b/.test(asks)) { which = 1; } }
+  if (P[0]) given.push("P1 = " + lab(P[0], "P")); if (P[1]) given.push("P2 = " + lab(P[1], "P"));
+  if (Vs.length) { given.push("V1 = " + lab(target === "V" && Vs.length === 1 ? Vs[0] : V[0], "V")); if (V[1] && !(target === "V" && Vs.length === 1)) given.push("V2 = " + lab(V[1], "V")); }
+  if (T[0]) given.push("T1 = " + lab(T[0], "T")); if (T[1]) given.push("T2 = " + lab(T[1], "T"));
+  if (N[0]) given.push("n1 = " + N[0].txt); if (N[1]) given.push("n2 = " + (n2 !== N[1].v ? sciRoundPlain(n2) + " mol (" + N[0].txt + (n2 < N[0].v ? " − " : " + ") + N[1].txt + ")" : N[1].txt));
+  given.push("Find: " + (which === 1 ? "initial " : "final ") + ({ V: "volume", P: "pressure", T: "temperature", n: "moles" })[target] + (want ? " (in " + want + ")" : ""));
+  steps.push("Formula: " + law + "  " + formula + (Ts.length ? "  (temperatures must be in kelvin)" : ""));
+  var res, ans, sf = minSF(Ps.concat(Vs, Ts, Ns));
+  try {
+    if (law === "Combined Gas Law") {
+      if ([p1, v1, t1, p2, t2].some(function (x) { return x == null; }) && target === "V") return null;
+      if (target === "V") { res = (p1 * v1 * t2) / (t1 * p2); steps.push("Rearrange for V2: V2 = P1·V1·T2 / (T1·P2)"); steps.push("Substitute: V2 = (" + sciFmt(p1, 5) + " × " + sciRoundPlain(v1) + " × " + sciRoundPlain(rnd(t2, 2)) + ") / (" + sciRoundPlain(rnd(t1, 2)) + " × " + sciFmt(p2, 5) + ") = " + sciFmt(p1 * v1 * t2, 6) + " / " + sciFmt(t1 * p2, 6) + " = " + sciFmt(res, 6) + " L"); }
+      else if (target === "P") { if ([p1, v1, t1, v2, t2].some(function (x) { return x == null; })) return null; res = (p1 * v1 * t2) / (t1 * v2); steps.push("Rearrange for P2: P2 = P1·V1·T2 / (T1·V2)"); steps.push("Substitute: P2 = (" + sciFmt(p1, 5) + " × " + sciRoundPlain(v1) + " × " + sciRoundPlain(rnd(t2, 2)) + ") / (" + sciRoundPlain(rnd(t1, 2)) + " × " + sciRoundPlain(v2) + ") = " + sciFmt(res, 6) + " atm"); }
+      else if (target === "T") { if ([p1, v1, t1, p2, v2].some(function (x) { return x == null; })) return null; res = (p2 * v2 * t1) / (p1 * v1); steps.push("Rearrange for T2: T2 = P2·V2·T1 / (P1·V1)"); steps.push("Substitute: T2 = (" + sciFmt(p2, 5) + " × " + sciRoundPlain(v2) + " × " + sciRoundPlain(rnd(t1, 2)) + ") / (" + sciFmt(p1, 5) + " × " + sciRoundPlain(v1) + ") = " + sciFmt(res, 6) + " K"); }
+      else return null;
+    } else if (law === "Boyle's Law") {
+      if (target === "V") { if ([p1, v1, p2].some(function (x) { return x == null; })) return null; res = p1 * v1 / p2; steps.push("Rearrange for V2: V2 = P1·V1 / P2"); steps.push("Substitute: V2 = (" + sciFmt(p1, 5) + " × " + sciRoundPlain(v1) + ") / " + sciFmt(p2, 5) + " = " + sciFmt(p1 * v1, 6) + " / " + sciFmt(p2, 5) + " = " + sciFmt(res, 6) + " L"); }
+      else if (target === "P") { if ([p1, v1, v2].some(function (x) { return x == null; })) return null; res = p1 * v1 / v2; steps.push("Rearrange for P2: P2 = P1·V1 / V2"); steps.push("Substitute: P2 = (" + sciFmt(p1, 5) + " × " + sciRoundPlain(v1) + ") / " + sciRoundPlain(v2) + " = " + sciFmt(res, 6) + " atm"); }
+      else return null;
+    } else if (law === "Charles's Law") {
+      if (target === "V") { if ([v1, t1, t2].some(function (x) { return x == null; })) return null; res = v1 * t2 / t1; steps.push("Rearrange for V2: V2 = V1·T2 / T1"); steps.push("Substitute: V2 = " + sciRoundPlain(v1) + " × " + sciRoundPlain(rnd(t2, 2)) + " / " + sciRoundPlain(rnd(t1, 2)) + " = " + sciFmt(res, 6) + " L"); }
+      else if (target === "T") { if ([v1, t1, v2].some(function (x) { return x == null; })) return null; res = t1 * v2 / v1; steps.push("Rearrange for T2: T2 = T1·V2 / V1"); steps.push("Substitute: T2 = " + sciRoundPlain(rnd(t1, 2)) + " × " + sciRoundPlain(v2) + " / " + sciRoundPlain(v1) + " = " + sciFmt(res, 6) + " K"); }
+      else return null;
+    } else if (law === "Gay-Lussac's Law") {
+      if (target === "P") { if ([p1, t1, t2].some(function (x) { return x == null; })) return null; res = p1 * t2 / t1; steps.push("Rearrange for P2: P2 = P1·T2 / T1"); steps.push("Substitute: P2 = " + sciFmt(p1, 5) + " × " + sciRoundPlain(rnd(t2, 2)) + " / " + sciRoundPlain(rnd(t1, 2)) + " = " + sciFmt(res, 6) + " atm"); }
+      else if (target === "T") { if ([p1, t1, p2].some(function (x) { return x == null; })) return null; res = t1 * p2 / p1; steps.push("Rearrange for T2: T2 = T1·P2 / P1"); steps.push("Substitute: T2 = " + sciRoundPlain(rnd(t1, 2)) + " × " + sciFmt(p2, 5) + " / " + sciFmt(p1, 5) + " = " + sciFmt(res, 6) + " K"); }
+      else return null;
+    } else if (law === "Avogadro's Law") {
+      if (target === "V") { if ([v1, n1, n2].some(function (x) { return x == null; })) return null; res = v1 * n2 / n1; steps.push("Rearrange for V2: V2 = V1·n2 / n1"); steps.push("Substitute: V2 = " + sciRoundPlain(v1) + " × " + sciRoundPlain(n2) + " / " + sciRoundPlain(n1) + " = " + sciFmt(res, 6) + " L"); }
+      else if (target === "n") { if ([v1, n1, v2].some(function (x) { return x == null; })) return null; res = n1 * v2 / v1; steps.push("Rearrange for n2: n2 = n1·V2 / V1"); steps.push("Substitute: n2 = " + sciRoundPlain(n1) + " × " + sciRoundPlain(v2) + " / " + sciRoundPlain(v1) + " = " + sciFmt(res, 6) + " mol"); }
+      else return null;
+    }
+  } catch (e) { return null; }
+  if (res == null || !isFinite(res)) return null;
+  if (target === "V") { var wu = want && /^(l|liters?|litres?|ml|milliliters?|cm3|cm³|m3|m³)$/i.test(want) ? want : (Vs[0] ? Vs[0].unit : "L"); var cv = fromL(res, wu); ans = sciFmt(cv[0], sf) + " " + cv[1]; }
+  else if (target === "P") { var pu = want && new RegExp("^(?:" + P_UNITS + ")$", "i").test(want) ? want : (Ps[0] ? Ps[0].unit : "atm"); var cp = fromAtm(res, pu); if (cp[1] !== "atm") steps.push("Convert to " + cp[1] + ": " + sciFmt(res, 6) + " atm = " + sciFmt(cp[0], 6) + " " + cp[1]); ans = sciFmt(cp[0], sf) + " " + cp[1]; }
+  else if (target === "T") { var tu = want && /^(k|kelvin|c|°c|celsius|f|°f|fahrenheit)$/i.test(want) ? want : (T[0] && tempUnitKind(T[0].unit) !== "k" && !want ? T[0].unit : "K"); var ct = fromK(res, tu); if (ct[1] !== "K") steps.push("Convert back to " + ct[1] + ": " + sciFmt(res, 6) + " K = " + sciFmt(ct[0], 6) + " " + ct[1]); ans = sciFmt(ct[0], sf) + " " + ct[1]; }
+  else ans = sciFmt(res, sf) + " mol";
+  return done(law.toLowerCase(), "science", sciSteps(law + " (" + formula + ")", given, steps, ans), steps, ans);
+}
+
+/* ---- other chemistry ---- */
+function volLiters(q) { return /^m|millil|cm/i.test(q.unit) ? q.v / 1000 : q.v; }
+function doSolutionChem(text) {
+  var t = fixScienceOCR(text), l = t.toLowerCase(), given = [], steps = [], ans, want = askedUnit(t), asks = questionPart(t).toLowerCase();
+  var Ms = sciFind(t, "(M|mol/L|molar)"), Vs = sciFind(t, "(" + V_UNITS + ")");
+  // dilutions M1V1 = M2V2
+  if (Ms.length >= 1 && /dilut|stock solution|M1|M₂|m1v1/.test(l) && Vs.length >= 1) {
+    var vals = { M1: Ms[0] || null, M2: Ms[1] || null, V1: Vs[0] || null, V2: Vs[1] || null };
+    if (Ms.length === 2 && Vs.length === 1) {
+      // "How many mL of a 6.0 M stock solution are needed to prepare 250 mL of a 1.5 M solution?" -> stock = state 1 (V1 unknown), dilute = state 2
+      var vAfter = Vs[0].i > Ms[1].i, stockFirst = /stock|concentrated|\bof (?:a |the )?\d/i.test(t.slice(0, Ms[0].i + 1)) && Ms[0].i < Vs[0].i;
+      if (/stock|prepare|make|needed/i.test(l) && Ms[0].i < Vs[0].i && (vAfter || /prepare|make|dilut\w*\s+to|of (?:a |the )?(?:dilute|final)/i.test(t.slice(Math.max(0, Vs[0].i - 30), Vs[0].i)))) { vals = { M1: Ms[0], V1: null, M2: Ms[1], V2: Vs[0] }; }
+      else if (Vs[0].i < Ms[0].i) { vals = { M1: Ms[0], V1: Vs[0], M2: Ms[1], V2: null }; }
+    }
+    var target = null;
+    ["M1", "M2", "V1", "V2"].forEach(function (k) { if (!vals[k]) target = target || k; });
+    if (!target) { if (/\bvolume\b/.test(asks)) target = Vs.length < 2 ? "V2" : "V1"; else if (/molarity|concentration/.test(asks)) target = Ms.length < 2 ? "M2" : "M1"; }
+    if (target && Object.keys(vals).filter(function (k) { return vals[k]; }).length === 3) {
+      var M1 = vals.M1 && vals.M1.v, M2 = vals.M2 && vals.M2.v, V1 = vals.V1 && volLiters(vals.V1), V2 = vals.V2 && volLiters(vals.V2), res;
+      Object.keys(vals).forEach(function (k) { if (vals[k]) given.push(k + " = " + vals[k].txt); });
+      given.push("Find: " + target);
+      steps.push("Formula: Dilution equation  M1·V1 = M2·V2");
+      if (target === "V1") { res = M2 * V2 / M1; steps.push("Rearrange: V1 = M2·V2 / M1 = (" + M2 + " × " + sciRoundPlain(V2) + ") / " + M1 + " = " + sciFmt(res, 5) + " L"); }
+      if (target === "V2") { res = M1 * V1 / M2; steps.push("Rearrange: V2 = M1·V1 / M2 = (" + M1 + " × " + sciRoundPlain(V1) + ") / " + M2 + " = " + sciFmt(res, 5) + " L"); }
+      if (target === "M1") { res = M2 * V2 / V1; steps.push("Rearrange: M1 = M2·V2 / V1 = " + sciFmt(res, 5) + " M"); }
+      if (target === "M2") { res = M1 * V1 / V2; steps.push("Rearrange: M2 = M1·V1 / V2 = (" + M1 + " × " + sciRoundPlain(V1) + ") / " + sciRoundPlain(V2) + " = " + sciFmt(res, 5) + " M"); }
+      var sf = minSF(Ms.concat(Vs));
+      if (/^V/.test(target)) { var vu = want || (Vs[0] && /^m|millil/i.test(Vs[0].unit) ? "mL" : "L"); var cv = fromL(res, vu); if (cv[1] !== "L") steps.push("Convert: " + sciFmt(res, 5) + " L = " + sciFmt(cv[0], 5) + " " + cv[1]); ans = sciFmt(cv[0], sf) + " " + cv[1]; }
+      else ans = sciFmt(res, sf) + " M";
+      return done("dilutions", "science", sciSteps("Dilution (M1·V1 = M2·V2)", given, steps, ans), steps, ans);
+    }
+  }
+  // molarity M = n / V
+  if (/\bmolarity|concentration|\bM\b|mol\/L/.test(t) && Vs.length && !/dilut/.test(l)) {
+    var N = molesFrom(t, given, []), Vq = Vs[0], VL = volLiters(Vq), M = Ms[0] || null, res2, sf2 = minSF([Vq, M].concat(sciFind(t, N_UNITS), gramsOf(t)));
+    if (M && /\bmoles?\b/.test(asks) && !/molarity/.test(asks)) { given.push("M = " + M.txt, "V = " + Vq.txt + (VL !== Vq.v ? " = " + sciRoundPlain(VL) + " L" : ""), "Find: moles"); steps.push("Formula: M = n / V,  so n = M × V"); res2 = M.v * VL; steps.push("n = " + M.v + " mol/L × " + sciRoundPlain(VL) + " L = " + sciFmt(res2, 5) + " mol"); ans = sciFmt(res2, sf2) + " mol"; }
+    else if (M && N && /volume/.test(asks)) { given.push("M = " + M.txt, "n = " + sciRoundPlain(N.v) + " mol", "Find: volume"); steps.push("Formula: M = n / V,  so V = n / M"); res2 = N.v / M.v; steps.push("V = " + sciRoundPlain(N.v) + " / " + M.v + " = " + sciFmt(res2, 5) + " L"); var vu2 = want || "L", cv2 = fromL(res2, vu2); ans = sciFmt(cv2[0], sf2) + " " + cv2[1]; }
+    else if (N && !M) { given.push("n = " + sciRoundPlain(N.v) + " mol", "V = " + Vq.txt + (VL !== Vq.v ? " = " + sciRoundPlain(VL) + " L" : ""), "Find: molarity"); steps.push("Formula: M = n / V"); if (VL !== Vq.v) steps.push("Convert volume to liters: " + Vq.txt + " = " + sciRoundPlain(VL) + " L"); res2 = N.v / VL; steps.push("M = " + sciRoundPlain(N.v) + " mol / " + sciRoundPlain(VL) + " L = " + sciFmt(res2, 5) + " mol/L"); ans = sciFmt(res2, sf2) + " M"; }
+    else return null;
+    return done("molarity", "science", sciSteps("Molarity (M = n / V)", given, steps, ans), steps, ans);
+  }
+  return null;
+}
+function doMoleConversions(text) {
+  var t = fixScienceOCR(text), l = t.toLowerCase(), given = [], steps = [], ans, asks = questionPart(t).toLowerCase();
+  if (/molar mass|molecular (mass|weight)|formula mass/.test(l)) return null;
+  if (!/mole|mol\b|atoms|molecules|particles|formula units|avogadro/.test(l) || !/\d/.test(l)) return null;
+  var f = findFormula(t); if (!f) return null;
+  var mm = molarMass(f).total, NA = 6.022e23, gs = gramsOf(t), ns = sciFind(t, N_UNITS);
+  var ps = sciFind(t, "(atoms|molecules|particles|formula units)");
+  var g = gs[0], gv = g ? (/^kg|kilo/i.test(g.unit) ? g.v * 1000 : /^mg/i.test(g.unit) ? g.v / 1000 : g.v) : null;
+  var sf = minSF([g, ns[0], ps[0]].filter(Boolean));
+  steps.push("Molar mass of " + f + " ≈ " + rnd(mm, 3) + " g/mol" + (/atoms|molecules|particles|formula units/.test(asks) || ps.length ? ";  Avogadro's number = 6.022 × 10^23 particles/mol" : ""));
+  if (g && /moles?|\bmol\b/.test(asks) && !/atoms|molecules|particles/.test(asks)) { given.push("mass = " + g.txt + " of " + f, "Find: moles"); var n = gv / mm; steps.push("n = mass / molar mass = " + sciRoundPlain(gv) + " g / " + rnd(mm, 3) + " g/mol = " + sciFmt(n, 5) + " mol"); ans = sciFmt(n, sf) + " mol"; }
+  else if (ns.length && /grams|mass|weigh/.test(asks)) { given.push("n = " + ns[0].txt + " of " + f, "Find: mass"); var m2 = ns[0].v * mm; steps.push("mass = n × molar mass = " + ns[0].v + " mol × " + rnd(mm, 3) + " g/mol = " + sciFmt(m2, 5) + " g"); ans = sciFmt(m2, sf) + " g"; }
+  else if (ns.length && /atoms|molecules|particles|formula units/.test(asks)) { given.push("n = " + ns[0].txt + " of " + f, "Find: particles"); var p = ns[0].v * NA; steps.push("particles = n × 6.022 × 10^23 = " + ns[0].v + " × 6.022 × 10^23 = " + sciFmt(p, 4)); ans = sciFmt(p, sf) + " " + ((asks.match(/atoms|molecules|particles|formula units/) || ["particles"])[0]); }
+  else if (g && /atoms|molecules|particles|formula units/.test(asks)) { given.push("mass = " + g.txt + " of " + f, "Find: particles"); var n3 = gv / mm; steps.push("n = " + sciRoundPlain(gv) + " g / " + rnd(mm, 3) + " g/mol = " + sciFmt(n3, 5) + " mol"); var p3 = n3 * NA; steps.push("particles = " + sciFmt(n3, 5) + " × 6.022 × 10^23 = " + sciFmt(p3, 4)); ans = sciFmt(p3, sf) + " " + ((asks.match(/atoms|molecules|particles|formula units/) || ["particles"])[0]); }
+  else if (ps.length && /moles?|\bmol\b/.test(asks)) { given.push("particles = " + ps[0].txt + " of " + f, "Find: moles"); var n4 = ps[0].v / NA; steps.push("n = particles / 6.022 × 10^23 = " + sciFmt(ps[0].v, 4) + " / 6.022 × 10^23 = " + sciFmt(n4, 5) + " mol"); ans = sciFmt(n4, sf) + " mol"; }
+  else if (ps.length && /grams|mass/.test(asks)) { given.push("particles = " + ps[0].txt + " of " + f, "Find: mass"); var n5 = ps[0].v / NA; steps.push("n = " + sciFmt(ps[0].v, 4) + " / 6.022 × 10^23 = " + sciFmt(n5, 5) + " mol"); var m5 = n5 * mm; steps.push("mass = " + sciFmt(n5, 5) + " × " + rnd(mm, 3) + " = " + sciFmt(m5, 5) + " g"); ans = sciFmt(m5, sf) + " g"; }
+  else return null;
+  return done("mole conversions", "science", sciSteps("Mole Conversions", given, steps, ans), steps, ans);
+}
+function doDensity(text) {
+  var t = fixScienceOCR(text), l = t.toLowerCase(), asks = questionPart(t).toLowerCase();
+  if (!/density|dense|\bg\/mL\b|\bg\/cm/.test(l)) return null;
+  var gs = gramsOf(t), Vs = sciFind(t, "(" + V_UNITS + ")"), Ds = sciFind(t, "(g/mL|g/ml|g/cm³|g/cm3|g/L|kg/m³|kg/m3)");
+  var given = [], steps = [], ans, res;
+  var m = gs[0] ? (/^kg|kilo/i.test(gs[0].unit) ? gs[0].v * 1000 : gs[0].v) : null, V = Vs[0] ? Vs[0].v : null, d = Ds[0] ? Ds[0].v : null;
+  var vu = Vs[0] ? Vs[0].unit : "mL", du = Ds[0] ? Ds[0].unit : "g/" + (/^l$|^lit/i.test(vu) ? "L" : /^m|millil/i.test(vu) ? "mL" : /cm/i.test(vu) ? "cm³" : vu);
+  var sf = minSF([gs[0], Vs[0], Ds[0]].filter(Boolean));
+  steps.push("Formula: density = mass / volume  (d = m / V)");
+  if (m != null && V != null && d == null) { given.push("mass = " + gs[0].txt, "volume = " + Vs[0].txt, "Find: density"); res = m / V; steps.push("d = " + sciRoundPlain(m) + " g / " + sciRoundPlain(V) + " " + vu + " = " + sciFmt(res, 5) + " " + du); ans = sciFmt(res, sf) + " " + du; }
+  else if (d != null && V != null && m == null && /mass|grams|weigh/.test(asks)) { given.push("density = " + Ds[0].txt, "volume = " + Vs[0].txt, "Find: mass"); res = d * V; steps.push("Rearrange: m = d × V = " + d + " × " + sciRoundPlain(V) + " = " + sciFmt(res, 5) + " g"); ans = sciFmt(res, sf) + " g"; }
+  else if (d != null && m != null && V == null && /volume/.test(asks)) { given.push("density = " + Ds[0].txt, "mass = " + gs[0].txt, "Find: volume"); res = m / d; var vunit = (Ds[0].unit.split("/")[1] || "mL"); steps.push("Rearrange: V = m / d = " + sciRoundPlain(m) + " / " + d + " = " + sciFmt(res, 5) + " " + vunit); ans = sciFmt(res, sf) + " " + vunit; }
+  else return null;
+  return done("density", "science", sciSteps("Density (d = m / V)", given, steps, ans), steps, ans);
+}
+function doHeat(text) {
+  var t = fixScienceOCR(text), l = t.toLowerCase();
+  if (!/specific heat|\bheat\b|calorim|energy (?:is |was )?(?:absorbed|released|required)|joules|temperature change|\bq\s*=/.test(l)) return null;
+  var gs = gramsOf(t), Ts = findTemps(t), cs = sciFind(t, "(J/g\\s*°?\\s*C|J/g·°C|J/\\(g·?°?C\\)|J per gram|cal/g\\s*°?\\s*C)");
+  var qs = sciFind(t, "(J|joules|kJ|kilojoules|cal|calories)");
+  var water = /\bwater\b/.test(l);
+  var c = cs[0] ? cs[0].v : (water ? 4.184 : null), m = gs[0] ? (/^kg|kilo/i.test(gs[0].unit) ? gs[0].v * 1000 : gs[0].v) : null;
+  if (c == null || m == null) return null;
+  var dT = null, dTxt = "";
+  var dm = t.match(/(?:change[sd]? (?:in temperature )?(?:by|of)|temperature (?:change|increase[sd]?|decrease[sd]?|rise[s]?|drop[s]?) (?:of|by)?|heated by|cooled by|raises? (?:its )?temperature by|ΔT\s*(?:=|of)?)\s*(\d+(?:\.\d+)?)/i) || t.match(/(\d+(?:\.\d+)?)\s*(?:°\s*C|degrees?(?: celsius)?|C)\s*(?:increase|decrease|change|rise|drop)/i);
+  if (Ts.length >= 2) { dT = Math.abs(Ts[1].v - Ts[0].v); dTxt = "|" + tLabel(Ts[1]) + " − " + tLabel(Ts[0]) + "| = " + sciRoundPlain(rnd(dT, 3)); }
+  else if (dm) { dT = +dm[1]; dTxt = dm[1] + " °C"; }
+  else if (Ts.length === 1 && /change|increase|decrease|rise|drop|heated by|cooled by|Δt/i.test(l)) { dT = Ts[0].v; dTxt = tLabel(Ts[0]); }
+  var given = [], steps = [], asks = questionPart(t).toLowerCase(), sf = minSF([gs[0], cs[0]].filter(Boolean)), res, ans;
+  steps.push("Formula: q = m · c · ΔT");
+  given.push("mass = " + gs[0].txt);
+  if (cs[0]) given.push("specific heat c = " + cs[0].txt); else given.push("specific heat of water c = 4.184 J/(g·°C)");
+  if (Ts.length >= 2) given.push("T initial = " + tLabel(Ts[0]) + ",  T final = " + tLabel(Ts[1]));
+  var q = qs[0] ? (/^k/i.test(qs[0].unit) ? qs[0].v * 1000 : qs[0].v) : null;
+  if (dT != null && (q == null || !/mass|specific heat|temperature change|change in temp/.test(asks))) {
+    given.push("ΔT = " + dTxt, "Find: heat q");
+    if (Ts.length >= 2) steps.push("ΔT = " + dTxt + " °C");
+    res = m * c * dT; steps.push("q = " + sciRoundPlain(m) + " × " + c + " × " + sciRoundPlain(rnd(dT, 3)) + " = " + sciFmt(res, 6) + " J");
+    var want = askedUnit(t); if ((want && /kj/i.test(want)) || /\bin kJ\b/i.test(asks)) { steps.push("Convert to kJ: " + sciFmt(res, 6) + " J / 1000 = " + sciFmt(res / 1000, 6) + " kJ"); ans = sciFmt(res / 1000, sf) + " kJ"; } else ans = sciFmt(res, sf) + " J";
+  } else if (q != null && /mass|grams/.test(asks) && dT != null) { res = q / (c * dT); given.push("q = " + qs[0].txt, "ΔT = " + dTxt, "Find: mass"); steps.push("m = q / (c·ΔT) = " + sciRoundPlain(q) + " / (" + c + " × " + sciRoundPlain(rnd(dT, 3)) + ") = " + sciFmt(res, 5) + " g"); ans = sciFmt(res, sf) + " g"; }
+  else if (q != null && /specific heat/.test(asks) && dT != null) { res = q / (m * dT); given.push("q = " + qs[0].txt, "ΔT = " + dTxt, "Find: specific heat"); steps.push("c = q / (m·ΔT) = " + sciRoundPlain(q) + " / (" + sciRoundPlain(m) + " × " + sciRoundPlain(rnd(dT, 3)) + ") = " + sciFmt(res, 5) + " J/(g·°C)"); ans = sciFmt(res, sf) + " J/(g·°C)"; }
+  else if (q != null && dT == null && /change in temp|temperature change|Δt/.test(asks)) { res = q / (m * c); given.push("q = " + qs[0].txt, "Find: ΔT"); steps.push("ΔT = q / (m·c) = " + sciRoundPlain(q) + " / (" + sciRoundPlain(m) + " × " + c + ") = " + sciFmt(res, 5) + " °C"); ans = sciFmt(res, sf) + " °C"; }
+  else return null;
+  return done("specific heat", "science", sciSteps("Specific Heat (q = m·c·ΔT)", given, steps, ans), steps, ans);
+}
+function doPH(text) {
+  var t = fixScienceOCR(text), l = t.toLowerCase();
+  if (!/\bph\b|\bpoh\b|\[h\+?\]|\[oh-?\]|hydronium|hydroxide ion concentration|\bh\+\]|h\+ concentration|oh- concentration/.test(l)) return null;
+  var asks = questionPart(t).toLowerCase(), given = [], steps = [], ans;
+  var conc = null, cm = t.match(/(-?(?:\d+(?:\.\d+)?|\.\d+)\s*[×x*]\s*10\s*\^?\s*-?\d+|\d*\.?\d+)\s*M\b/);
+  if (cm) conc = sciVal(cm[1].replace(/\s+/g, ""));
+  var phm = l.match(/\bph\s*(?:=|of|is|:)\s*(\d+(?:\.\d+)?)/), pohm = l.match(/\bpoh\s*(?:=|of|is|:)\s*(\d+(?:\.\d+)?)/);
+  var isOH = /\[oh|hydroxide|\bpoh\b.*concentration of hydroxide|base/.test(l) && !/\[h\+|hydronium/.test(l);
+  function r2(x) { return (Math.round(x * 100) / 100).toFixed(2); }
+  if (conc != null && conc > 0 && /\bph\b/.test(asks) && !isOH) { given.push("[H+] = " + cm[1].trim() + " M", "Find: pH"); steps.push("Formula: pH = −log[H+]"); var ph = -Math.log10(conc); steps.push("pH = −log(" + sciFmt(conc, 3) + ") = " + r2(ph)); ans = r2(ph); }
+  else if (conc != null && conc > 0 && /\bph\b/.test(asks) && isOH) { given.push("[OH−] = " + cm[1].trim() + " M", "Find: pH"); var poh = -Math.log10(conc); steps.push("pOH = −log[OH−] = −log(" + sciFmt(conc, 3) + ") = " + r2(poh)); steps.push("pH = 14 − pOH = 14 − " + r2(poh) + " = " + r2(14 - poh)); ans = r2(14 - poh); }
+  else if (conc != null && conc > 0 && /\bpoh\b/.test(asks)) { if (isOH) { var p2 = -Math.log10(conc); given.push("[OH−] = " + cm[1].trim() + " M", "Find: pOH"); steps.push("pOH = −log[OH−] = −log(" + sciFmt(conc, 3) + ") = " + r2(p2)); ans = r2(p2); } else { var p3 = -Math.log10(conc); given.push("[H+] = " + cm[1].trim() + " M", "Find: pOH"); steps.push("pH = −log[H+] = " + r2(p3)); steps.push("pOH = 14 − pH = " + r2(14 - p3)); ans = r2(14 - p3); } }
+  else if (phm && /\[h|hydronium|concentration of h|hydrogen ion/.test(asks)) { var v = +phm[1]; given.push("pH = " + phm[1], "Find: [H+]"); steps.push("[H+] = 10^(−pH) = 10^(−" + phm[1] + ") = " + sciFmt(Math.pow(10, -v), 3) + " M"); ans = sciFmt(Math.pow(10, -v), 3) + " M"; }
+  else if (phm && /\[oh|hydroxide/.test(asks)) { var v2 = +phm[1]; given.push("pH = " + phm[1], "Find: [OH−]"); steps.push("pOH = 14 − pH = " + r2(14 - v2)); steps.push("[OH−] = 10^(−pOH) = " + sciFmt(Math.pow(10, -(14 - v2)), 3) + " M"); ans = sciFmt(Math.pow(10, -(14 - v2)), 3) + " M"; }
+  else if (pohm && /\bph\b/.test(asks)) { given.push("pOH = " + pohm[1], "Find: pH"); steps.push("pH = 14 − pOH = 14 − " + pohm[1] + " = " + r2(14 - +pohm[1])); ans = r2(14 - +pohm[1]); }
+  else if (phm && /\bpoh\b/.test(asks)) { given.push("pH = " + phm[1], "Find: pOH"); steps.push("pOH = 14 − pH = 14 − " + phm[1] + " = " + r2(14 - +phm[1])); ans = r2(14 - +phm[1]); }
+  else if (pohm && /\[oh|hydroxide/.test(asks)) { given.push("pOH = " + pohm[1], "Find: [OH−]"); steps.push("[OH−] = 10^(−pOH) = " + sciFmt(Math.pow(10, -+pohm[1]), 3) + " M"); ans = sciFmt(Math.pow(10, -+pohm[1]), 3) + " M"; }
+  else return null;
+  return done("pH", "science", sciSteps("Acids & Bases (pH / pOH)", given, steps, ans), steps, ans);
+}
+function doPercents(text) {
+  var t = fixScienceOCR(text), l = t.toLowerCase();
+  var given = [], steps = [], ans;
+  if (/percent yield|percentage yield|% yield/.test(l)) {
+    var am = t.match(/actual(?:\s+yield)?[^\d\n]{0,40}?(\d+(?:\.\d+)?)\s*(g|kg|mg|mol|L)?/i), tm = t.match(/theoretical(?:\s+yield)?[^\d\n]{0,40}?(\d+(?:\.\d+)?)\s*(g|kg|mg|mol|L)?/i);
+    if (!am || !tm) return null;
+    var a = +am[1], th = +tm[1], r = a / th * 100;
+    given.push("actual yield = " + am[1] + (am[2] ? " " + am[2] : ""), "theoretical yield = " + tm[1] + (tm[2] ? " " + tm[2] : ""), "Find: percent yield");
+    steps.push("Formula: percent yield = (actual yield / theoretical yield) × 100%");
+    steps.push("= (" + am[1] + " / " + tm[1] + ") × 100% = " + sciFmt(a / th, 5) + " × 100% = " + sciFmt(r, 4) + "%");
+    ans = sciFmt(r, 4) + "%";
+    return done("percent yield", "science", sciSteps("Percent Yield", given, steps, ans), steps, ans);
+  }
+  if (/percent error|percentage error|% error/.test(l)) {
+    var em = t.match(/experimental(?:\s+value)?\s*(?:of|is|was|=|:)?\s*(-?\d+(?:\.\d+)?)/i), ac = t.match(/(?:accepted|theoretical|actual|true)(?:\s+value)?\s*(?:of|is|was|=|:)?\s*(-?\d+(?:\.\d+)?)/i);
+    if (!em || !ac) return null;
+    var e = +em[1], av = +ac[1], pe = Math.abs(e - av) / Math.abs(av) * 100;
+    given.push("experimental value = " + em[1], "accepted value = " + ac[1], "Find: percent error");
+    steps.push("Formula: percent error = |experimental − accepted| / accepted × 100%");
+    steps.push("= |" + em[1] + " − " + ac[1] + "| / " + ac[1] + " × 100% = " + sciFmt(Math.abs(e - av), 5) + " / " + ac[1] + " × 100% = " + sciFmt(pe, 4) + "%");
+    ans = sciFmt(pe, 4) + "%";
+    return done("percent error", "science", sciSteps("Percent Error", given, steps, ans), steps, ans);
+  }
+  return null;
+}
+
+/* ---- physics word problems ---- */
+function unitQ(text, units) { return sciFind(text, "(" + units + ")"); }
+function doPhysicsWP(text) {
+  var t = fixScienceOCR(text).replace(/\bm\/s\/s\b/g, "m/s²"), l = t.toLowerCase();
+  if (!/\d/.test(l)) return null;
+  if (/\b(solve|simplify|factor|derivative|integral)\b|=/.test(l) && !/\b(speed|velocity|acceleration|force|energy)\b/.test(l)) return null;
+  var asks = questionPart(t).toLowerCase(), given = [], steps = [], ans, res;
+  var MS = "m/s|meters per second|metres per second|km/h|km/hr|mi/h|mph|ft/s|cm/s";
+  var DS = "kilometers|kilometres|km|meters|metres|m|centimeters|cm|miles|mi|feet|ft|millimeters|mm";
+  var TS = "seconds|second|sec|s|minutes|minute|min|hours|hour|hr|h";
+  var vs = unitQ(t, MS), ds = unitQ(t, DS), ts = unitQ(t, TS), accs = unitQ(t, "m/s²|m/s\\^2|meters per second squared|m/s/s");
+  var kgs = unitQ(t, "kg|kilograms?|g|grams");
+  function toSec(q) { return /^(m|min)/i.test(q.unit) && !/^m\/s/i.test(q.unit) ? q.v * 60 : /^h/i.test(q.unit) ? q.v * 3600 : q.v; }
+  var sf = minSF(vs.concat(ds, ts, accs, kgs));
+  var g = /9\.81/.test(t) ? 9.81 : 9.8;
+  var freefall = /dropped|falls?|falling|free ?fall|thrown (?:straight )?(?:up|downward)|from rest.*(?:fall|drop)|gravity/.test(l);
+  // ---- kinematics with acceleration ----
+  if (accs.length || freefall || /\bacceleration|accelerat|decelerat|speeds? up|slows? down/.test(l)) {
+    var vi = null, vf = null, a = accs.length ? accs[0].v * (/decelerat|slows? down|brak/.test(l) && accs[0].v > 0 ? -1 : 1) : null, tt = ts.length ? toSec(ts[0]) : null, dd = ds.length ? ds[0].v : null;
+    var viM = t.match(/(?:initial (?:velocity|speed)|starts? (?:at|from|with)|begins? (?:at|with)|moving at|traveling at|travelling at|going)\s*(?:of|a speed of)?\s*(\d+(?:\.\d+)?)\s*(?:m\/s|km\/h|mph)/i);
+    var vfM = t.match(/(?:final (?:velocity|speed)|reaches|speeds? up to|slows? down to|to a speed of|until (?:it|its speed)|ends? at)\s*(?:a speed of|of)?\s*(\d+(?:\.\d+)?)\s*(?:m\/s|km\/h|mph)/i);
+    if (/from rest|starts? at rest|starts? from rest|dropped|drop(?:s|ped)?\b|released from rest|stationary/.test(l)) vi = 0;
+    if (viM) vi = +viM[1];
+    if (vfM) vf = +vfM[1];
+    if (/comes? to (?:a )?(?:stop|rest)|stops\b|stopped/.test(l) && !/starts? from rest/.test(l)) { if (vf == null) vf = 0; }
+    if (freefall && a == null) { a = /thrown (?:straight )?up|upward/.test(l) ? -g : g; }
+    if (vi == null && vs.length === 1 && vf == null && !accs.length && !freefall) vi = null;
+    if (vi == null && vs.length >= 1 && !viM && !vfM) { if (vs.length >= 2) { vi = vs[0].v; vf = vs[1].v; } else if (/initial|starts|begins|moving|traveling|travelling/.test(l)) vi = vs[0].v; }
+    if (vi == null && vs.length >= 2) { vi = vs[0].v; if (vf == null) vf = vs[1].v; }
+    var target = null;
+    if (/acceleration/.test(asks) && !/velocity|speed|distance|how far/.test(asks)) target = "a";
+    else if (/how far|distance|displacement|height|how high|how tall/.test(asks)) target = "d";
+    else if (/final (?:velocity|speed)|how fast|velocity|speed|impact|hits? the ground/.test(asks)) target = "vf";
+    else if (/how long|time/.test(asks)) target = "t";
+    if (target === "a" && vi != null && vf != null && tt) {
+      given.push("vi = " + sciRoundPlain(vi) + " m/s", "vf = " + sciRoundPlain(vf) + " m/s", "t = " + ts[0].txt, "Find: acceleration");
+      steps.push("Formula: a = (vf − vi) / t"); res = (vf - vi) / tt;
+      steps.push("a = (" + sciRoundPlain(vf) + " − " + sciRoundPlain(vi) + ") / " + sciRoundPlain(tt) + " = " + sciRoundPlain(vf - vi) + " / " + sciRoundPlain(tt) + " = " + sciFmt(res, 5) + " m/s²");
+      ans = sciFmt(res, sf) + " m/s²";
+      return done("kinematics", "science", sciSteps("Acceleration", given, steps, ans), steps, ans);
+    }
+    if (target === "vf" && vi != null && a != null && tt) {
+      given.push("vi = " + sciRoundPlain(vi) + " m/s", "a = " + sciRoundPlain(a) + " m/s²" + (freefall && !accs.length ? " (gravity)" : ""), "t = " + ts[0].txt, "Find: final velocity");
+      steps.push("Formula: vf = vi + a·t"); res = vi + a * tt;
+      steps.push("vf = " + sciRoundPlain(vi) + " + (" + sciRoundPlain(a) + ")(" + sciRoundPlain(tt) + ") = " + sciRoundPlain(vi) + " + " + sciRoundPlain(rnd(a * tt, 5)) + " = " + sciFmt(res, 5) + " m/s");
+      ans = sciFmt(res, sf) + " m/s";
+      return done("kinematics", "science", sciSteps("Kinematics (vf = vi + at)", given, steps, ans), steps, ans);
+    }
+    if (target === "vf" && vi != null && a != null && dd != null && !tt) {
+      given.push("vi = " + sciRoundPlain(vi) + " m/s", "a = " + sciRoundPlain(a) + " m/s²", "d = " + ds[0].txt, "Find: final velocity");
+      steps.push("Formula: vf² = vi² + 2·a·d"); res = Math.sqrt(vi * vi + 2 * a * dd);
+      steps.push("vf² = " + sciRoundPlain(vi * vi) + " + 2(" + sciRoundPlain(a) + ")(" + sciRoundPlain(dd) + ") = " + sciRoundPlain(rnd(vi * vi + 2 * a * dd, 5)));
+      steps.push("vf = √" + sciRoundPlain(rnd(vi * vi + 2 * a * dd, 5)) + " = " + sciFmt(res, 5) + " m/s");
+      ans = sciFmt(res, sf) + " m/s";
+      return done("kinematics", "science", sciSteps("Kinematics (vf² = vi² + 2ad)", given, steps, ans), steps, ans);
+    }
+    if (target === "d" && vi != null && a != null && tt) {
+      given.push("vi = " + sciRoundPlain(vi) + " m/s", "a = " + sciRoundPlain(a) + " m/s²" + (freefall && !accs.length ? " (gravity)" : ""), "t = " + ts[0].txt, "Find: distance");
+      steps.push("Formula: d = vi·t + ½·a·t²"); res = vi * tt + 0.5 * a * tt * tt;
+      steps.push("d = (" + sciRoundPlain(vi) + ")(" + sciRoundPlain(tt) + ") + ½(" + sciRoundPlain(a) + ")(" + sciRoundPlain(tt) + ")² = " + sciRoundPlain(rnd(vi * tt, 5)) + " + " + sciRoundPlain(rnd(0.5 * a * tt * tt, 5)) + " = " + sciFmt(res, 5) + " m");
+      ans = sciFmt(res, sf) + " m";
+      return done("kinematics", "science", sciSteps("Kinematics (d = vi·t + ½at²)", given, steps, ans), steps, ans);
+    }
+    if (target === "d" && vi != null && vf != null && a != null && !tt) {
+      given.push("vi = " + sciRoundPlain(vi) + " m/s", "vf = " + sciRoundPlain(vf) + " m/s", "a = " + sciRoundPlain(a) + " m/s²", "Find: distance");
+      steps.push("Formula: vf² = vi² + 2·a·d,  so d = (vf² − vi²) / (2a)"); res = (vf * vf - vi * vi) / (2 * a);
+      steps.push("d = (" + sciRoundPlain(vf * vf) + " − " + sciRoundPlain(vi * vi) + ") / (2 × " + sciRoundPlain(a) + ") = " + sciFmt(res, 5) + " m");
+      ans = sciFmt(Math.abs(res), sf) + " m";
+      return done("kinematics", "science", sciSteps("Kinematics (vf² = vi² + 2ad)", given, steps, ans), steps, ans);
+    }
+    if (target === "t" && vi != null && vf != null && a != null) {
+      given.push("vi = " + sciRoundPlain(vi) + " m/s", "vf = " + sciRoundPlain(vf) + " m/s", "a = " + sciRoundPlain(a) + " m/s²", "Find: time");
+      steps.push("Formula: vf = vi + a·t,  so t = (vf − vi) / a"); res = (vf - vi) / a;
+      steps.push("t = (" + sciRoundPlain(vf) + " − " + sciRoundPlain(vi) + ") / " + sciRoundPlain(a) + " = " + sciFmt(res, 5) + " s");
+      ans = sciFmt(res, sf) + " s";
+      return done("kinematics", "science", sciSteps("Kinematics (vf = vi + at)", given, steps, ans), steps, ans);
+    }
+    if (target === "t" && freefall && dd != null && vi === 0 && !tt) {
+      given.push("vi = 0 m/s (dropped)", "d = " + ds[0].txt, "a = g = " + g + " m/s²", "Find: time");
+      steps.push("Formula: d = ½·g·t²,  so t = √(2d / g)"); res = Math.sqrt(2 * dd / g);
+      steps.push("t = √(2 × " + sciRoundPlain(dd) + " / " + g + ") = √" + sciRoundPlain(rnd(2 * dd / g, 5)) + " = " + sciFmt(res, 5) + " s");
+      ans = sciFmt(res, sf) + " s";
+      return done("kinematics", "science", sciSteps("Free Fall", given, steps, ans), steps, ans);
+    }
+    if (target === "vf" && freefall && dd != null && vi === 0 && !tt) {
+      given.push("vi = 0 m/s (dropped)", "d = " + ds[0].txt, "a = g = " + g + " m/s²", "Find: final velocity");
+      steps.push("Formula: vf² = vi² + 2·g·d,  so vf = √(2·g·d)"); res = Math.sqrt(2 * g * dd);
+      steps.push("vf = √(2 × " + g + " × " + sciRoundPlain(dd) + ") = √" + sciRoundPlain(rnd(2 * g * dd, 5)) + " = " + sciFmt(res, 5) + " m/s");
+      ans = sciFmt(res, sf) + " m/s";
+      return done("kinematics", "science", sciSteps("Free Fall", given, steps, ans), steps, ans);
+    }
+  }
+  // ---- energy / forces / etc ----
+  var mass = kgs[0] ? (/^g|gram/i.test(kgs[0].unit) ? kgs[0].v / 1000 : kgs[0].v) : null;
+  var hs = unitQ(t, "meters|metres|m|km|cm|feet|ft");
+  var newtons = unitQ(t, "N|newtons?"), joules = unitQ(t, "J|joules|kJ"), watts = unitQ(t, "W|watts?");
+  if (/kinetic energy|\bke\b/.test(l) && mass != null && vs.length && /kinetic energy|\bke\b/.test(asks)) {
+    var v = vs[0].v; given.push("m = " + kgs[0].txt, "v = " + vs[0].txt, "Find: kinetic energy");
+    steps.push("Formula: KE = ½·m·v²"); res = 0.5 * mass * v * v;
+    steps.push("KE = ½ × " + sciRoundPlain(mass) + " × (" + sciRoundPlain(v) + ")² = 0.5 × " + sciRoundPlain(mass) + " × " + sciRoundPlain(v * v) + " = " + sciFmt(res, 6) + " J");
+    ans = sciFmt(res, sf) + " J";
+    return done("kinetic energy", "science", sciSteps("Kinetic Energy (KE = ½mv²)", given, steps, ans), steps, ans);
+  }
+  if (/potential energy|\bpe\b/.test(l) && mass != null && hs.length && /potential energy|\bpe\b/.test(asks)) {
+    var h = hs[hs.length - 1].v; given.push("m = " + kgs[0].txt, "h = " + hs[hs.length - 1].txt, "g = " + g + " m/s²", "Find: potential energy");
+    steps.push("Formula: PE = m·g·h"); res = mass * g * h;
+    steps.push("PE = " + sciRoundPlain(mass) + " × " + g + " × " + sciRoundPlain(h) + " = " + sciFmt(res, 6) + " J");
+    ans = sciFmt(res, sf) + " J";
+    return done("potential energy", "science", sciSteps("Potential Energy (PE = mgh)", given, steps, ans), steps, ans);
+  }
+  if (/momentum/.test(l) && mass != null && vs.length && /momentum/.test(asks)) {
+    var v2 = vs[0].v; given.push("m = " + kgs[0].txt, "v = " + vs[0].txt, "Find: momentum");
+    steps.push("Formula: p = m·v"); res = mass * v2;
+    steps.push("p = " + sciRoundPlain(mass) + " × " + sciRoundPlain(v2) + " = " + sciFmt(res, 6) + " kg·m/s");
+    ans = sciFmt(res, sf) + " kg·m/s";
+    return done("momentum", "science", sciSteps("Momentum (p = mv)", given, steps, ans), steps, ans);
+  }
+  if (/\bweight\b/.test(l) && mass != null && /\bweight\b/.test(asks)) {
+    given.push("m = " + kgs[0].txt, "g = " + g + " m/s²", "Find: weight");
+    steps.push("Formula: weight = m·g"); res = mass * g;
+    steps.push("weight = " + sciRoundPlain(mass) + " × " + g + " = " + sciFmt(res, 6) + " N");
+    ans = sciFmt(res, sf) + " N";
+    return done("weight", "science", sciSteps("Weight (W = mg)", given, steps, ans), steps, ans);
+  }
+  var accl = accs.length ? accs[0].v : null;
+  if (/\bforce\b|\bnewton'?s second/.test(l) && !/newton'?s (?:first|third|law of gravitation)/.test(l)) {
+    var F = newtons[0] ? newtons[0].v : null;
+    if (/force/.test(asks) && mass != null && accl != null) { given.push("m = " + kgs[0].txt + (mass !== kgs[0].v ? " = " + sciRoundPlain(mass) + " kg" : ""), "a = " + accs[0].txt, "Find: force"); steps.push("Formula: F = m·a"); res = mass * accl; steps.push("F = " + sciRoundPlain(mass) + " kg × " + sciRoundPlain(accl) + " m/s² = " + sciFmt(res, 6) + " N"); ans = sciFmt(res, sf) + " N"; return done("forces", "science", sciSteps("Newton's Second Law (F = ma)", given, steps, ans), steps, ans); }
+    if (/mass/.test(asks) && F != null && accl) { given.push("F = " + newtons[0].txt, "a = " + accs[0].txt, "Find: mass"); steps.push("Formula: F = m·a,  so m = F / a"); res = F / accl; steps.push("m = " + sciRoundPlain(F) + " / " + sciRoundPlain(accl) + " = " + sciFmt(res, 6) + " kg"); ans = sciFmt(res, sf) + " kg"; return done("forces", "science", sciSteps("Newton's Second Law (F = ma)", given, steps, ans), steps, ans); }
+    if (/acceleration/.test(asks) && F != null && mass != null) { given.push("F = " + newtons[0].txt, "m = " + kgs[0].txt, "Find: acceleration"); steps.push("Formula: F = m·a,  so a = F / m"); res = F / mass; steps.push("a = " + sciRoundPlain(F) + " / " + sciRoundPlain(mass) + " = " + sciFmt(res, 6) + " m/s²"); ans = sciFmt(res, sf) + " m/s²"; return done("forces", "science", sciSteps("Newton's Second Law (F = ma)", given, steps, ans), steps, ans); }
+  }
+  if (/\bwork\b/.test(l) && newtons.length && ds.length && /\bwork\b/.test(asks)) {
+    given.push("F = " + newtons[0].txt, "d = " + ds[0].txt, "Find: work"); steps.push("Formula: W = F·d"); res = newtons[0].v * ds[0].v;
+    steps.push("W = " + sciRoundPlain(newtons[0].v) + " × " + sciRoundPlain(ds[0].v) + " = " + sciFmt(res, 6) + " J"); ans = sciFmt(res, sf) + " J";
+    return done("work", "science", sciSteps("Work (W = Fd)", given, steps, ans), steps, ans);
+  }
+  if (/\bpower\b/.test(l) && /\bpower\b/.test(asks) && !/electric|volt|current|amps|\bcircuit/.test(l)) {
+    var W = joules[0] ? (/^k/i.test(joules[0].unit) ? joules[0].v * 1000 : joules[0].v) : null;
+    if (W != null && ts.length) { var tsec = toSec(ts[0]); given.push("W = " + joules[0].txt, "t = " + ts[0].txt, "Find: power"); steps.push("Formula: P = W / t"); res = W / tsec; steps.push("P = " + sciRoundPlain(W) + " J / " + sciRoundPlain(tsec) + " s = " + sciFmt(res, 6) + " W"); ans = sciFmt(res, sf) + " W"; return done("power", "science", sciSteps("Power (P = W/t)", given, steps, ans), steps, ans); }
+  }
+  // electricity & waves
+  var volts = unitQ(t, "V|volts?"), amps = unitQ(t, "A|amps?|amperes?"), ohms = unitQ(t, "Ω|ohms?");
+  if (/ohm|voltage|current|resistance|volt|circuit|amp/.test(l) && !/wave|frequency/.test(l)) {
+    var Vv = volts[0] ? volts[0].v : null, I = amps[0] ? amps[0].v : null, Rr = ohms[0] ? ohms[0].v : null;
+    if (/power/.test(asks) && Vv != null && I != null) { given.push("V = " + volts[0].txt, "I = " + amps[0].txt, "Find: power"); steps.push("Formula: P = I·V"); res = I * Vv; steps.push("P = " + sciRoundPlain(I) + " × " + sciRoundPlain(Vv) + " = " + sciFmt(res, 6) + " W"); ans = sciFmt(res, sf) + " W"; return done("electric power", "science", sciSteps("Electric Power (P = IV)", given, steps, ans), steps, ans); }
+    if (/\bpower\b/.test(l) && watts.length) { var Pw = watts[0].v;
+      if (/current/.test(asks) && Vv) { res = Pw / Vv; given.push("P = " + watts[0].txt, "V = " + volts[0].txt, "Find: current"); steps.push("Formula: P = I·V,  so I = P / V = " + sciRoundPlain(Pw) + " / " + sciRoundPlain(Vv) + " = " + sciFmt(res, 5) + " A"); ans = sciFmt(res, sf) + " A"; return done("electric power", "science", sciSteps("Electric Power (P = IV)", given, steps, ans), steps, ans); }
+      if (/voltage/.test(asks) && I) { res = Pw / I; given.push("P = " + watts[0].txt, "I = " + amps[0].txt, "Find: voltage"); steps.push("Formula: P = I·V,  so V = P / I = " + sciRoundPlain(Pw) + " / " + sciRoundPlain(I) + " = " + sciFmt(res, 5) + " V"); ans = sciFmt(res, sf) + " V"; return done("electric power", "science", sciSteps("Electric Power (P = IV)", given, steps, ans), steps, ans); }
+    }
+    steps.push("Formula: Ohm's Law  V = I·R");
+    if ((/voltage|potential difference|\bvolts\b/.test(asks) || (Vv == null && I != null && Rr != null && !/current|resistance/.test(asks))) && I != null && Rr != null) { given.push("I = " + amps[0].txt, "R = " + ohms[0].txt, "Find: voltage"); res = I * Rr; steps.push("V = " + sciRoundPlain(I) + " A × " + sciRoundPlain(Rr) + " Ω = " + sciFmt(res, 6) + " V"); ans = sciFmt(res, sf) + " V"; return done("ohm's law", "science", sciSteps("Ohm's Law (V = IR)", given, steps, ans), steps, ans); }
+    if (/current/.test(asks) && Vv != null && Rr) { given.push("V = " + volts[0].txt, "R = " + ohms[0].txt, "Find: current"); steps.push("Rearrange: I = V / R"); res = Vv / Rr; steps.push("I = " + sciRoundPlain(Vv) + " / " + sciRoundPlain(Rr) + " = " + sciFmt(res, 6) + " A"); ans = sciFmt(res, sf) + " A"; return done("ohm's law", "science", sciSteps("Ohm's Law (V = IR)", given, steps, ans), steps, ans); }
+    if (/resistance/.test(asks) && Vv != null && I) { given.push("V = " + volts[0].txt, "I = " + amps[0].txt, "Find: resistance"); steps.push("Rearrange: R = V / I"); res = Vv / I; steps.push("R = " + sciRoundPlain(Vv) + " / " + sciRoundPlain(I) + " = " + sciFmt(res, 6) + " Ω"); ans = sciFmt(res, sf) + " Ω"; return done("ohm's law", "science", sciSteps("Ohm's Law (V = IR)", given, steps, ans), steps, ans); }
+  }
+  var hz = unitQ(t, "Hz|hertz|kHz"), lam = unitQ(t, "nm|meters|m|cm|mm");
+  if (/wave|frequency|wavelength/.test(l)) {
+    var wv = vs[0] ? vs[0].v : null, f = hz[0] ? (/^k/i.test(hz[0].unit) ? hz[0].v * 1000 : hz[0].v) : null, lm = lam[0] ? lam[0].v : null;
+    if (/speed|velocity/.test(asks) && f != null && lm != null) { given.push("f = " + hz[0].txt, "λ = " + lam[0].txt, "Find: wave speed"); steps.push("Formula: v = f·λ"); res = f * lm; steps.push("v = " + sciRoundPlain(f) + " × " + sciRoundPlain(lm) + " = " + sciFmt(res, 6) + " " + lam[0].unit + "/s"); ans = sciFmt(res, sf) + " " + lam[0].unit + "/s"; return done("waves", "science", sciSteps("Wave Speed (v = fλ)", given, steps, ans), steps, ans); }
+    if (/frequency/.test(asks) && wv != null && lm) { given.push("v = " + vs[0].txt, "λ = " + lam[0].txt, "Find: frequency"); steps.push("Formula: v = f·λ,  so f = v / λ"); res = wv / lm; steps.push("f = " + sciRoundPlain(wv) + " / " + sciRoundPlain(lm) + " = " + sciFmt(res, 6) + " Hz"); ans = sciFmt(res, sf) + " Hz"; return done("waves", "science", sciSteps("Wave Speed (v = fλ)", given, steps, ans), steps, ans); }
+    if (/wavelength/.test(asks) && wv != null && f) { given.push("v = " + vs[0].txt, "f = " + hz[0].txt, "Find: wavelength"); steps.push("Formula: v = f·λ,  so λ = v / f"); res = wv / f; steps.push("λ = " + sciRoundPlain(wv) + " / " + sciRoundPlain(f) + " = " + sciFmt(res, 6) + " m"); ans = sciFmt(res, sf) + " m"; return done("waves", "science", sciSteps("Wave Speed (v = fλ)", given, steps, ans), steps, ans); }
+  }
+  // ---- speed = d / t ----
+  if ((/\bspeed\b|\bvelocity\b|how fast|how far|how long|distance|travel/.test(l)) && (vs.length || ds.length || ts.length)) {
+    var d0 = ds[0] ? ds[0].v : null, t0 = ts[0] ? ts[0].v : null, v0 = vs[0] ? vs[0].v : null;
+    function tAbbr(u) { return /^(h|hr|hour)/i.test(u) ? "h" : /^(m|min)/i.test(u) ? "min" : "s"; }
+    var du = ds[0] ? ds[0].unit : "m", tu = ts[0] ? ts[0].unit : "s", vuu = vs[0] ? vs[0].unit : (/^k/i.test(du) ? "km" : /^mi/i.test(du) ? "mi" : du) + "/" + (/^h/i.test(tu) ? "h" : "s");
+    steps.push("Formula: speed = distance / time  (v = d / t)");
+    if ((/how far|distance/.test(asks) || (d0 == null && v0 != null && t0 != null && !/speed|fast|long|time/.test(asks))) && v0 != null && t0 != null) { given.push("v = " + vs[0].txt, "t = " + ts[0].txt, "Find: distance"); steps.push("Rearrange: d = v × t"); res = v0 * t0 * (ts[0] && /^(m|min)/i.test(ts[0].unit) && /\/s$/.test(vs[0].unit) ? 1 : 1); steps.push("d = " + sciRoundPlain(v0) + " × " + sciRoundPlain(t0) + (/^(m|min)/i.test(ts[0].unit) ? " (with " + ts[0].txt + " = " + sciRoundPlain(t0) + " s)" : "") + " = " + sciFmt(res, 6)); var dUnit = vs[0].unit.split("/")[0]; ans = sciFmt(res, sf) + " " + dUnit; return done("speed", "science", sciSteps("Speed, Distance & Time (v = d/t)", given, steps, ans), steps, ans); }
+    if ((/how long|time/.test(asks) || (t0 == null && d0 != null && v0 != null && !/speed|fast|far|distance/.test(asks))) && d0 != null && v0) { given.push("d = " + ds[0].txt, "v = " + vs[0].txt, "Find: time"); steps.push("Rearrange: t = d / v"); res = d0 / v0; steps.push("t = " + sciRoundPlain(d0) + " / " + sciRoundPlain(v0) + " = " + sciFmt(res, 6)); ans = sciFmt(res, sf) + " " + (vs[0].unit.split("/")[1] || "s"); return done("speed", "science", sciSteps("Speed, Distance & Time (v = d/t)", given, steps, ans), steps, ans); }
+    if (d0 != null && t0 && v0 == null) { given.push("d = " + ds[0].txt, "t = " + ts[0].txt + (t0 !== ts[0].v ? " = " + sciRoundPlain(t0) + " s" : ""), "Find: speed"); res = d0 / t0; steps.push("v = " + sciRoundPlain(d0) + " / " + sciRoundPlain(t0) + " = " + sciFmt(res, 6) + " " + du + "/" + tAbbr(tu)); ans = sciFmt(res, sf) + " " + du + "/" + tAbbr(tu); return done("speed", "science", sciSteps("Speed, Distance & Time (v = d/t)", given, steps, ans), steps, ans); }
+  }
+  return null;
+}
+
+function doScienceWP(text) {
+  var r;
+  if ((r = doPercents(text))) return r;
+  if ((r = doPH(text))) return r;
+  if ((r = doHeat(text))) return r;
+  if ((r = doDensity(text))) return r;
+  if ((r = doSolutionChem(text))) return r;
+  if ((r = doGasLaws(text))) return r;
+  if ((r = doMoleConversions(text))) return r;
+  if ((r = doPhysicsWP(text))) return r;
+  return null;
+}
+
+/* ---- smart fallback for unmatched word problems ---- */
+var TOPIC_HINTS = [
+  [/ideal gas|pv\s*=\s*nrt|\bmol\b.*\batm\b|\bgas\b.*\bpressure\b/i, "Ideal Gas Law", "PV = nRT (R = 0.082057 L·atm/(mol·K)). Convert T to kelvin and P to atm, then solve for the missing variable."],
+  [/boyle/i, "Boyle's Law", "P1·V1 = P2·V2 (temperature constant)."],
+  [/charles/i, "Charles's Law", "V1 / T1 = V2 / T2 (pressure constant, T in kelvin)."],
+  [/molarity|\bsolution\b.*\bmoles?\b/i, "Molarity", "M = moles of solute / liters of solution."],
+  [/dilut/i, "Dilutions", "M1·V1 = M2·V2."],
+  [/density/i, "Density", "d = m / V."],
+  [/specific heat|calorim/i, "Specific Heat", "q = m·c·ΔT."],
+  [/\bph\b|\bpoh\b/i, "pH", "pH = −log[H+], and pH + pOH = 14."],
+  [/percent yield/i, "Percent Yield", "percent yield = actual / theoretical × 100%."],
+  [/percent error/i, "Percent Error", "percent error = |experimental − accepted| / accepted × 100%."],
+  [/\bmoles?\b|molar mass|avogadro/i, "Mole Conversions", "moles = grams / molar mass; particles = moles × 6.022 × 10^23."],
+  [/acceleration|velocity|speed|distance|dropped|falls?\b/i, "Kinematics", "v = d / t, a = (vf − vi) / t, vf = vi + at, d = vi·t + ½at², vf² = vi² + 2ad."],
+  [/\bforce\b|newton/i, "Newton's Second Law", "F = m·a."],
+  [/kinetic/i, "Kinetic Energy", "KE = ½mv²."],
+  [/potential energy/i, "Potential Energy", "PE = mgh."],
+  [/momentum/i, "Momentum", "p = mv."],
+  [/voltage|current|resistance|ohm|circuit/i, "Ohm's Law", "V = I·R."],
+  [/wavelength|frequency/i, "Waves", "v = f·λ."],
+  [/stoichio|balanced equation|limiting reactant/i, "Stoichiometry", "Use mole ratios from the balanced equation to convert between substances."],
+  [/half-?life|decay/i, "Half-life", "amount left = initial × (1/2)^(t / half-life)."]
+];
+function looksLikeProblem(text) {
+  var t = String(text || "");
+  if (!/\d/.test(t)) return false;
+  if (/\?|what|find|calculate|determine|how (?:much|many|far|long|fast|high)|solve|compute/i.test(t)) return true;
+  return t.split(/\s+/).length >= 8 && /\d\s*[a-zA-Z°]/.test(t);
+}
+function smartProblemFallback(text) {
+  var t = fixScienceOCR(text), l = t.toLowerCase();
+  var quantities = [], re = new RegExp(SCI_NUM + "\\s*([A-Za-z°Ωµ/%³²][A-Za-z°Ωµ/³²·()]*)?", "g"), m;
+  while ((m = re.exec(t))) quantities.push((m[1] + (m[2] ? " " + m[2] : "")).trim());
+  var topic = null;
+  for (var i = 0; i < TOPIC_HINTS.length; i++) if (TOPIC_HINTS[i][0].test(l)) { topic = TOPIC_HINTS[i]; break; }
+  var ask = questionPart(t).trim();
+  var out = "Here's what I read from the problem:\n\n> " + t.replace(/\n+/g, " ").slice(0, 600) + "\n\n";
+  if (quantities.length) out += "**Numbers & units I found:** " + quantities.slice(0, 12).join(", ") + "\n";
+  if (ask && ask !== t.trim()) out += "**What it's asking:** " + ask + "\n";
+  out += "\n";
+  if (topic) out += "**Likely topic: " + topic[0 + 1] + "**\n**Formula / approach:** " + topic[2] + "\n\nI couldn't pull every value out automatically. If you type the values with their units clearly (for example \"0.659 mol, 257 K, 0.808 atm, what is the volume?\"), I'll work it step-by-step.";
+  else out += "I couldn't match this to one of my step-by-step solvers yet. Try typing the problem with the numbers and units clearly, or tell me the topic (for example \"ideal gas law\", \"molarity\", \"kinematics\") and I'll explain the formula and walk through it.";
+  remember("word problem", { kind: "problem", topic: "word problem", answer: topic ? topic[1] : "unsolved", text: out });
+  return out;
+}
+
+/* ---- command wrappers & screenshot memory ---- */
+var CMD_CORE = "(?:answer|solve|explain|do|complete|finish|work(?:\\s+out)?|figure\\s+out|calculate|help(?:\\s+(?:me\\s+)?)?(?:with|solve|answer)?|show(?:\\s+(?:me|your|the))?\\s*(?:work|steps|solution|answer)?|what(?:'s|\\s+is)\\s+the\\s+answer(?:\\s+to)?|find\\s+the\\s+answer(?:\\s+to)?|give\\s+(?:me\\s+)?the\\s+answer(?:\\s+to)?|tell\\s+me\\s+the\\s+answer(?:\\s+to)?)";
+var CMD_OBJ = "(?:\\s+(?:this|that|it|these|the\\s+(?:problem|question|screenshot|picture|image|one)|this\\s+(?:problem|question|screenshot|one)|the\\s+problem\\s+(?:above|below)))?";
+var CMD_TAIL = "(?:\\s*(?:,|and|then|with|&|please|pls|and\\s+please)?\\s*(?:show\\s+(?:me\\s+)?(?:your\\s+|the\\s+)?(?:work|steps|working)|with\\s+(?:work|steps)|step[\\s-]*by[\\s-]*step|explain(?:\\s+(?:it|this|the\\s+steps))?|please|pls|thanks|thank\\s+you))*";
+var CMD_FULL = new RegExp("^(?:(?:please|pls|hey|yo|ok|okay|so|now|can\\s+you|could\\s+you|would\\s+you|will\\s+you)\\s+)*" + CMD_CORE + CMD_OBJ + CMD_TAIL + "[\\s.?!,:;]*$", "i");
+function isCommandOnly(text) {
+  var s = String(text || "").trim();
+  if (!s) return true;
+  if (/^(?:this|that|it|these|above|the\s+(?:screenshot|problem|question|one)|this\s+(?:problem|question|screenshot))[\s.?!]*$/i.test(s)) return true;
+  return CMD_FULL.test(s);
+}
+function stripWrappers(text) {
+  var s = String(text || "").trim();
+  if (isCommandOnly(s)) return "";
+  return s;
+}
+function problemMemory() {
+  if (ctx.lastScreenshotText) return ctx.lastScreenshotText;
+  if (ctx.lastProblemText) return ctx.lastProblemText;
+  return null;
+}
+
 /* ---------------- main responder ---------------- */
 function respondInner(text) {
   var r;
+  if (/\d/.test(text) && (r = doScienceWP(text))) return r;
   if ((r = doSystem(text))) return r;
   if ((r = doInequality(text))) return r;
   if ((r = doLog(text))) return r;
@@ -1380,9 +2050,37 @@ function respondInner(text) {
 }
 function respond(raw) {
   var text = String(raw || "").trim();
-  var l = norm(text);
   ctx.turns++;
   if (!text) return "Say something and I'll respond!";
+  var fromMemory = false;
+  var stepsOnly = /^(please\s+)?((show|give|explain)\s+(me\s+)?(the\s+|your\s+)?(steps|work)|steps|show work|show your work|show me the steps)[\s.?!]*$/i.test(text);
+  if (!ctx.quiz && isCommandOnly(text) && !(stepsOnly && ctx.last && ctx.last.steps && !ctx.shotPending)) {
+    var mem = problemMemory();
+    if (mem) {
+      // "answer this", "show work", "answer this and show work"... -> solve the remembered screenshot/problem
+      var mr = null;
+      try { mr = respondInner(mem); } catch (e) { mr = null; }
+      if (mr != null) { ctx.lastUser = mem; ctx.shotPending = false; return "Using the problem from your " + (ctx.lastScreenshotText ? "screenshot" : "last message") + ":\n> " + mem.replace(/\n+/g, " ") + "\n\n" + mr; }
+      if (looksLikeProblem(mem)) { ctx.shotPending = false; return smartProblemFallback(mem); }
+      text = mem;
+    } else if (/^(please\s+)?(answer( this| it| that)?( and show (your )?work)?|solve (this|it)|show (your |the )?work|do (this|it)|help( me)?( with this)?|explain this|what'?s the answer)[\s.?!]*$/i.test(text)) {
+      return "I don't have a problem saved to answer yet. Paste or attach the screenshot (or type the problem) and say \"answer this and show work\", and I'll solve it step-by-step.";
+    }
+  } else if (!ctx.quiz) {
+    // message contains a command plus the problem text (e.g. "Show work.\n<problem>") -> drop the command lines
+    var parts = text.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+    if (parts.length > 1) {
+      var keep = parts.filter(function (p) { return !isCommandOnly(p); });
+      if (keep.length && keep.length < parts.length) text = keep.join("\n");
+    } else {
+      var pm = text.match(/^(.*?)[\s,:;\-]+((?:and\s+)?(?:show\s+(?:me\s+)?(?:your\s+|the\s+)?(?:work|steps)|step[\s-]*by[\s-]*step|please))[\s.?!]*$/i);
+      if (pm && /\d/.test(pm[1]) && !isCommandOnly(pm[1])) text = pm[1];
+      var pm2 = text.match(/^((?:please\s+)?(?:can you\s+|could you\s+)?(?:answer|solve|explain|do|help(?: me)?(?: with)?)\s+(?:this|the following)(?:\s+(?:problem|question))?(?:\s+and\s+show\s+(?:your\s+)?work)?\s*[:\-]?\s+)(.+)$/i);
+      if (pm2 && /\d/.test(pm2[2])) text = pm2[2];
+    }
+    if (/\d/.test(text) && looksLikeProblem(text)) ctx.lastProblemText = text;
+  }
+  var l = norm(text);
   var last = ctx.last, m;
 
   if (ctx.quiz) {
@@ -1468,6 +2166,7 @@ function respond(raw) {
   var c = casual(text, l);
   if (c) return c;
 
+  if (looksLikeProblem(text)) { ctx.lastProblemText = text; ctx.unanswered = false; return smartProblemFallback(text); }
   if (text.split(/\s+/).length >= 40) {
     ctx.lastLongText = text;
     return "That's a solid chunk of text. Want me to **summarize** it or **proofread** it? Just say \"summarize\" or \"proofread\".";
@@ -1691,12 +2390,33 @@ var previewEl = document.getElementById("preview"), prevImg = document.getElemen
 function loadImg(src) { return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = src; }); }
 function shrink(im, maxSide, type, q, minSide) {
   var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, maxSide / Math.max(w, h));
-  if (minSide && Math.max(w, h) * k < minSide) k = Math.min(3, minSide / Math.max(w, h));
+  if (minSide && Math.max(w, h) * k < minSide) k = Math.min(4, minSide / Math.max(w, h));
+  // OCR mode: small/medium screenshots get upscaled so text is ~30px+ tall
+  if (minSide && Math.max(w, h) < 1000) k = Math.max(k, Math.min(3, 2000 / Math.max(w, h)));
   var pad = minSide ? Math.round(24 * k) : 0;
   var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)) + pad * 2; c.height = Math.max(1, Math.round(h * k)) + pad * 2;
-  var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, pad, pad, Math.round(w * k), Math.round(h * k));
-  if (minSide) { // grayscale helps OCR
-    try { var d = g.getImageData(0, 0, c.width, c.height), px = d.data; for (var i = 0; i < px.length; i += 4) { var v = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; px[i] = px[i + 1] = px[i + 2] = v; } g.putImageData(d, 0, 0); } catch (e) {}
+  var g = c.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high";
+  g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, pad, pad, Math.round(w * k), Math.round(h * k));
+  if (minSide) { // grayscale + contrast stretch (+ invert dark screenshots) helps OCR
+    try {
+      var d = g.getImageData(0, 0, c.width, c.height), px = d.data, i, v;
+      var hist = new Array(256).fill(0), lum = new Float32Array(px.length / 4);
+      for (i = 0; i < px.length; i += 4) { v = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]; lum[i / 4] = v; hist[Math.round(v)]++; }
+      var n = lum.length, acc = 0, lo = 0, hi = 255;
+      for (i = 0; i < 256; i++) { acc += hist[i]; if (acc >= n * 0.02) { lo = i; break; } }
+      acc = 0;
+      for (i = 255; i >= 0; i--) { acc += hist[i]; if (acc >= n * 0.02) { hi = i; break; } }
+      var dark = 0; for (i = 0; i < n; i++) if (lum[i] < 100) dark++;
+      var invert = dark > n * 0.6;
+      var range = Math.max(1, hi - lo);
+      for (i = 0; i < px.length; i += 4) {
+        v = (lum[i / 4] - lo) * 255 / range; v = v < 0 ? 0 : v > 255 ? 255 : v;
+        v = (v - 128) * 1.25 + 128; v = v < 0 ? 0 : v > 255 ? 255 : v;
+        if (invert) v = 255 - v;
+        px[i] = px[i + 1] = px[i + 2] = v;
+      }
+      g.putImageData(d, 0, 0);
+    } catch (e) {}
   }
   return { url: c.toDataURL(type, q), w: c.width, h: c.height };
 }
@@ -1708,7 +2428,7 @@ function attachFile(file) {
   readFile(file).then(loadImg).then(function (im) {
     var full = shrink(im, 1600, "image/png").url;   // session display
     var thumb = shrink(im, 220, "image/jpeg", 0.55).url;   // small copy kept in localStorage
-    pending = { full: full, ocr: shrink(im, 2400, "image/png", undefined, 1400).url, thumb: thumb, name: file.name || "screenshot" };
+    pending = { full: full, ocr: shrink(im, 3000, "image/png", undefined, 1800).url, thumb: thumb, name: file.name || "screenshot" };
     prevImg.src = full; previewEl.hidden = false;
     inputEl.focus();
   }).catch(function () { addMsg("bot", "Hmm, I couldn't open that image. Try a PNG or JPG screenshot."); });
@@ -1775,7 +2495,8 @@ function fixMathOCR(t) {
   }).join("\n");
 }
 function cleanOCR(t) {
-  t = fixMathOCR(String(t || ""));
+  t = fixScienceOCR(String(t || ""));
+  t = fixMathOCR(t);
   t = t.replace(/[×✕✖⨯]/g, "*").replace(/[÷]/g, "/").replace(/[−–—]/g, "-")
        .replace(/²/g, "^2").replace(/³/g, "^3").replace(/√\s*\(?\s*/g, "sqrt(")
        .replace(/[“”]/g, '"').replace(/[‘’]/g, "'").replace(/\u00a0/g, " ");
@@ -1792,9 +2513,14 @@ function ocrImage(url) {
   return loadTesseract().then(function (T) {
     if (T.createWorker) {
       return T.createWorker("eng").then(function (w) {
-        return w.setParameters({ tessedit_pageseg_mode: "11" }).catch(function () {}).then(function () { return w.recognize(url); }).then(function (r) {
-          try { w.terminate(); } catch (e) {}
-          return r;
+        function score(txt) { txt = String(txt || ""); var words = (txt.match(/[A-Za-z]{2,}/g) || []).length, nums = (txt.match(/\d+(?:\.\d+)?/g) || []).length, junk = (txt.match(/[^\w\s.,?!°%\/()\[\]+\-=²³×·:]/g) || []).length; return words * 2 + nums * 3 - junk * 2 + (/\d\.\d+\s*(mol|atm|kpa|l)\b/i.test(txt) ? 5 : 0); }
+        return w.setParameters({ tessedit_pageseg_mode: "6" }).catch(function () {}).then(function () { return w.recognize(url); }).then(function (r6) {
+          var t6 = r6 && r6.data ? r6.data.text : "";
+          return w.setParameters({ tessedit_pageseg_mode: "11" }).catch(function () {}).then(function () { return w.recognize(url); }).then(function (r11) {
+            var t11 = r11 && r11.data ? r11.data.text : "";
+            try { w.terminate(); } catch (e) {}
+            return { data: { text: score(t11) > score(t6) ? t11 : t6 } };
+          }, function () { try { w.terminate(); } catch (e) {} return r6; });
         }, function (e) { try { w.terminate(); } catch (e2) {} throw e; });
       });
     }
@@ -1809,19 +2535,18 @@ function respondScore(q) {
   return r;
 }
 function combineCaption(caption, ocr) {
-  var c = String(caption || "").trim(), o = String(ocr || "").trim();
+  var c = String(caption || "").trim(), o = fixScienceOCR(String(ocr || "").trim());
   var lines = o.split("\n").map(function (x) { return x.trim(); }).filter(Boolean);
   var cl = c.toLowerCase().replace(/[.!?]+$/, "");
   var wantsSummary = /^(please\s+)?(summarize|summary|sum up|tl;?dr)( this| it)?$/.test(cl);
   var wantsProof = /^(please\s+)?(proofread|check|grammar check|fix)( this| it| my writing| my essay)?$/.test(cl);
   if (wantsSummary) return "summarize: " + o;
   if (wantsProof) return "proofread: " + o;
-  var shortCap = !c || (c.split(/\s+/).length <= 7 && /\b(solve|answer|simplify|evaluate|calculate|factor|what('?s| is) (this|the answer)|help|do this|work( this)? out|explain|find)\b/.test(cl));
-  // whole text as-is (works for questions like "What is the molar mass of H2O?")
+  // any short caption ("Show work.", "answer this", "help", or no caption) means: solve the screenshot
+  var shortCap = !c || isCommandOnly(c) || (c.split(/\s+/).length <= 7 && /\b(solve|answer|simplify|evaluate|calculate|factor|what('?s| is) (this|the answer)|help|do this|work|steps?|explain|find|show)\b/.test(cl));
   var whole = lines.join("\n");
   if (shortCap && respondScore(whole) != null) return whole;
   if (shortCap && lines.length > 1 && respondScore(lines.join(" ")) != null) return lines.join(" ");
-  // try each line (skip instruction lines like "Solve for x:") — prefer lines with math
   if (shortCap) {
     var order = lines.slice().sort(function (a, b) { return (/[=\d]/.test(b) ? 1 : 0) - (/[=\d]/.test(a) ? 1 : 0); });
     for (var i = 0; i < order.length; i++) {
@@ -1830,10 +2555,10 @@ function combineCaption(caption, ocr) {
       if (respondScore(ln) != null) return ln;
       if (/[=\d]/.test(ln) && !/^(solve|simplify|evaluate|factor)\b/i.test(ln) && respondScore("solve " + ln) != null) return "solve " + ln;
     }
-    if (!c) return whole;
-    if (/\bexplain\b/.test(cl) && !/[=\d]/.test(o)) return "explain " + whole.replace(/\n+/g, " ");
-    return c + "\n" + whole;
+    return lines.join(" ") || whole;
   }
+  // longer caption that contains its own problem -> answer the caption; otherwise include the screenshot text
+  if (respondScore(c) != null) return c;
   return c + "\n" + whole;
 }
 function sendImage(caption) {
@@ -1848,15 +2573,17 @@ function sendImage(caption) {
   tp.querySelector(".bubble").innerHTML = '<span class="tlabel">Reading screenshot...</span><span></span><span></span><span></span>';
   var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error("OCR timeout")); }, 60000); });
   Promise.race([ocrImage(img.ocr || img.full), timeout]).then(function (ocr) {
+    ocr = fixScienceOCR(ocr || "");
     if (!ocr || ocr.replace(/[^a-z0-9]/gi, "").length < 2) {
-      finishReply(tp, "Got your screenshot! 📷 I couldn't find any readable text in it, though. Could you type out the problem or question here? If it's a photo, a clearer or more zoomed-in screenshot usually reads better.", "");
+      finishReply(tp, "I got your screenshot, but I couldn't read any text from it. 📷 Try cropping closer to just the problem, zooming in so the text is bigger, or paste/type the problem text here and I'll solve it step-by-step.", "");
       return;
     }
+    ctx.lastScreenshotText = ocr; ctx.shotPending = true;
     var query = combineCaption(caption, ocr);
     return respondSmart(query).then(function (reply) { finishReply(tp, reply, ocr); });
   }).catch(function (e) {
     if (window.console) console.error(e);
-    var msg = "Got your screenshot! 📷 I couldn't read the text in it right now (the text reader needs an internet connection to load the first time). Type out the problem or question and I'll help" + (caption ? ", or tell me more about what you need" : "") + ".";
+    var msg = "I got your screenshot, but the text reader couldn't run" + (typeof navigator !== "undefined" && navigator.onLine === false ? " because you're offline" : " (it has to download the first time, and this network may be blocking it)") + ". 📷 Please paste or type the problem text here" + (caption && !isCommandOnly(caption) ? " (along with your note)" : "") + " and I'll solve it step-by-step.";
     finishReply(tp, msg);
   });
 }
@@ -1866,7 +2593,7 @@ inputEl.addEventListener("input", autosize);
 inputEl.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(inputEl.value); } });
 document.getElementById("modes").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) setMode(b.getAttribute("data-mode"), true); });
 document.getElementById("newchat").onclick = function () {
-  msgs = []; ctx.last = null; ctx.topic = ""; ctx.quiz = null; ctx.lastUser = ""; ctx.lastLongText = ""; ctx.recent = {}; ctx.stepI = 0;
+  msgs = []; ctx.last = null; ctx.topic = ""; ctx.quiz = null; ctx.lastUser = ""; ctx.lastLongText = ""; ctx.lastScreenshotText = ""; ctx.lastProblemText = ""; ctx.shotPending = false; ctx.recent = {}; ctx.stepI = 0;
   chatEl.innerHTML = ""; clearPending(); welcome(); saveState(); inputEl.focus();
 };
 loadState();
@@ -1874,7 +2601,7 @@ if (msgs.length) { msgs.forEach(function (m) { addMsg(m.r, m.t, false, m.thumb |
 setMode(ctx.mode || "grok", false);
 syncUserName(true);
 try { if (window.GrokAuth && GrokAuth.whenReady) GrokAuth.whenReady().then(function () { syncUserName(true); setTimeout(function () { syncUserName(true); }, 800); }); } catch (e) {}
-window.FakeGrok = { respond: respond, ctx: ctx, version: VERSION };
+window.FakeGrok = { respond: respond, respondInner: respondInner, ctx: ctx, version: VERSION, combineCaption: combineCaption, cleanOCR: cleanOCR, fixScienceOCR: fixScienceOCR, isCommandOnly: isCommandOnly };
 inputEl.focus();
 })();
 </script>
