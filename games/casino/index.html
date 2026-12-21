@@ -2642,7 +2642,7 @@ function selfTest() {
 
     const logHtml = logLines.slice(-6).map((l) => "<div>" + l + "</div>").join("");
 
-    el("app").innerHTML = `
+    const pkHtml = `
       <div class="screen play-screen">
         <header class="top">
           <a class="back" href="../../index.html">Back to Grok Games</a>
@@ -2669,6 +2669,7 @@ function selfTest() {
             ${seats}
           </div>
         </div>
+<!--PK_CHAT_SLOT-->
         '<form class="pk-chat" id="pk-chat" autocomplete="off"><input id="pk-chat-in" type="text" maxlength="60" placeholder="Say something (max 60)" aria-label="Table chat"><button class="btn" type="submit">Send</button></form>'
         <div class="log">${logHtml}</div>
         <div class="dock">
@@ -2678,9 +2679,37 @@ function selfTest() {
         <p class="fine dock-fine">XP only. No real money.</p>
       </div>`;
 
+    // v2.4.97: keep the live chat <input> node across re-renders so turn changes never
+    // destroy/blur it or drop what you're typing.
+    const appEl = el("app");
+    const liveScreen = appEl.querySelector(":scope > .play-screen");
+    const liveChat = liveScreen && liveScreen.querySelector(":scope > #pk-chat");
+    let chatKept = false;
+    if (liveChat) {
+      const tmp = document.createElement("template");
+      tmp.innerHTML = pkHtml;
+      const newScreen = tmp.content.firstElementChild;
+      const newChat = newScreen && newScreen.querySelector(":scope > #pk-chat");
+      if (newChat) {
+        // Swap every sibling of the chat bar inside the existing play screen; the chat bar
+        // (and the play screen itself) is never detached, so focus/caret/keyboard survive.
+        newChat.remove();
+        [...liveScreen.childNodes].forEach((n) => { if (n !== liveChat) liveScreen.removeChild(n); });
+        const kids = [...newScreen.childNodes];
+        const ci = kids.findIndex((n) => n.nodeType === 8 && n.nodeValue === "PK_CHAT_SLOT");
+        kids.forEach((n, i) => {
+          if (i === ci) return;
+          if (ci < 0 || i < ci) liveScreen.insertBefore(n, liveChat);
+          else liveScreen.appendChild(n);
+        });
+        chatKept = true;
+      }
+    }
+    if (!chatKept) { appEl.innerHTML = pkHtml; pkChatMount(); }
+    else pkChatPaint();
+
     const nextBtn = el("nextround");
     if (nextBtn) nextBtn.onclick = () => clickNextRound();
-    pkChatMount();
     const lv = el("pk-leave");
     if (lv) lv.onclick = (e) => { e.preventDefault(); onlineLeave(true); };
     fresh.clear();
@@ -2751,6 +2780,12 @@ function selfTest() {
   document.addEventListener("keydown", (e) => {
     if (Casino.room !== "holdem") return;
     if (screen !== "playing" || !humanWait) return;
+    // v2.4.97: never treat keys typed into the chat (or any input) as Fold/Check/Call/All-in hotkeys
+    const tgt = e.target;
+    if (tgt && (tgt.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName || ""))) return;
+    const ae = document.activeElement;
+    if (ae && (ae.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName || "")) && ae.type !== "range") return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === "f" && humanWait.legal.fold) { e.preventDefault(); submitHuman("fold"); }
     else if (k === "c" && humanWait.legal.check) { e.preventDefault(); submitHuman("check"); }
