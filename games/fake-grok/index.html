@@ -106,7 +106,7 @@
 <script>
 (function () {
 "use strict";
-var VERSION = "2.4.92";
+var VERSION = "2.4.93";
 var LS = "gg_fakegrok_v1";
 
 var GBADGE = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><defs><linearGradient id=\"gg1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1a1f28\"/><stop offset=\"1\" stop-color=\"#050608\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"8\" fill=\"url(#gg1)\" stroke=\"#3a414c\"/><path d=\"M20.6 11.1 A5.8 5.8 0 1 0 21.6 15.7\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/><path d=\"M16.4 15.6 H21.8 V19.6\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/></svg>";
@@ -3837,11 +3837,57 @@ function finishReply(tp, reply, ocr) {
   saveState();
   inputEl.focus();
 }
-/* ---------------- v2.4.92: live Grok AI via Cloudflare Worker (falls back to built-in engine) ---------------- */
+/* ---------------- v2.4.93: live Grok AI via Firebase RTDB relay (Cloudflare Worker backup, then built-in engine) ---------------- */
 var LIVE_AI_URL = "https://grok-hub-ai.grokgameshub.workers.dev";
+var RELAY_DB = "https://grok-games-hub-default-rtdb.firebaseio.com/grok_relay";
+var relayState = { alive: false, checkedAt: 0 };
 function setLiveStatus(state) {
   var el = document.getElementById("fine"); if (!el) return;
-  el.textContent = (state === "live" ? "Live AI connected" : state === "offline" ? "Offline mode (live AI blocked/unreachable)" : "Checking live AI connection...") + ". Always double-check important answers.";
+  el.textContent = (state === "live" ? "Live AI connected" : state === "offline" ? "Local mode" : "Checking live AI connection...") + ". Always double-check important answers.";
+}
+function relayClientId() {
+  try {
+    var id = localStorage.getItem("grok_relay_client");
+    if (!id) { id = "c_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10); localStorage.setItem("grok_relay_client", id); }
+    return id;
+  } catch (e) { return "c_" + Math.random().toString(36).slice(2, 12); }
+}
+function fetchT(url, opts, ms) {
+  opts = opts || {};
+  var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  if (ctrl) opts.signal = ctrl.signal;
+  var timer = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) {} }, ms);
+  return fetch(url, opts).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
+}
+function checkRelay() {
+  return fetchT(RELAY_DB + "/status.json", { cache: "no-store" }, 8000).then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
+    .then(function (j) { relayState.alive = !!(j && j.alive && typeof j.ts === "number" && Date.now() - j.ts < 60000); relayState.checkedAt = Date.now(); return relayState.alive; })
+    .catch(function () { relayState.alive = false; relayState.checkedAt = Date.now(); return false; });
+}
+function askRelay(history, imageDataUrl, timeoutMs) {
+  var reqId = "r_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+  var body = { messages: history, mode: ctx.mode || "grok", userName: ctx.name || "", clientId: relayClientId(), ts: Date.now() };
+  if (imageDataUrl) body.imageDataUrl = imageDataUrl;
+  var respUrl = RELAY_DB + "/responses/" + reqId + ".json";
+  var deadline = Date.now() + timeoutMs;
+  return fetchT(RELAY_DB + "/requests/" + reqId + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 20000)
+    .then(function (r) { if (!r.ok) throw new Error("relay put " + r.status); })
+    .then(function () {
+      return new Promise(function (resolve, reject) {
+        (function poll() {
+          if (Date.now() > deadline) { fetch(RELAY_DB + "/requests/" + reqId + ".json", { method: "DELETE" }).catch(function () {}); reject(new Error("relay timeout")); return; }
+          fetchT(respUrl, { cache: "no-store" }, 8000).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+            if (j && typeof j === "object") {
+              fetch(respUrl, { method: "DELETE" }).catch(function () {});
+              if (j.reply && String(j.reply).trim()) resolve(String(j.reply).trim());
+              else reject(new Error("relay error: " + (j.error || "empty")));
+              return;
+            }
+            setTimeout(poll, 400);
+          }, function () { setTimeout(poll, 800); });
+        })();
+      });
+    });
 }
 function liveHistory() {
   var h = [];
@@ -3853,34 +3899,39 @@ function liveHistory() {
   });
   return h.slice(-16);
 }
+function askWorker(body, timeoutMs) {
+  return fetchT(LIVE_AI_URL + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, timeoutMs)
+    .then(function (r) { if (!r.ok) throw new Error("live http " + r.status); return r.json(); })
+    .then(function (j) { if (!j || !j.ok || !j.reply || !String(j.reply).trim()) throw new Error("live empty"); return String(j.reply).trim(); });
+}
 function askLive(text, imageDataUrl, timeoutMs) {
   var history = liveHistory();
   if (text != null && (!history.length || history[history.length - 1].role !== "user")) history.push({ role: "user", content: String(text) });
   var body = { messages: history, mode: ctx.mode || "grok", userName: ctx.name || "" };
   if (imageDataUrl) body.imageDataUrl = imageDataUrl;
-  var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
-  var timer = null;
-  var timeout = new Promise(function (_, rej) { timer = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) {} rej(new Error("live timeout")); }, timeoutMs); });
-  var req = fetch(LIVE_AI_URL + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined })
-    .then(function (r) { if (!r.ok) throw new Error("live http " + r.status); return r.json(); })
-    .then(function (j) { if (!j || !j.ok || !j.reply || !String(j.reply).trim()) throw new Error("live empty"); setLiveStatus("live"); return String(j.reply).trim(); });
-  return Promise.race([req, timeout]).then(function (v) { clearTimeout(timer); return v; }, function (e) { clearTimeout(timer); setLiveStatus("offline"); throw e; });
+  var pre = (relayState.alive || Date.now() - relayState.checkedAt > 30000) ? checkRelay() : Promise.resolve(false);
+  return pre.then(function (alive) {
+    if (!alive) throw new Error("relay offline");
+    return askRelay(history, imageDataUrl, timeoutMs);
+  }).catch(function () {
+    return askWorker(body, Math.min(timeoutMs, 30000));
+  }).then(function (reply) { setLiveStatus("live"); return reply; }, function (e) { setLiveStatus("offline"); throw e; });
 }
 function liveImageData(src) {
   return loadImg(src).then(function (im) {
-    var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, 1280 / Math.max(1, w));
+    var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, 900 / Math.max(1, w, h));
     var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
     var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
-    return c.toDataURL("image/jpeg", 0.82);
+    return c.toDataURL("image/jpeg", 0.78);
   });
 }
 (function () {
-  try {
-    var hc = typeof AbortController !== "undefined" ? new AbortController() : null;
-    var ht = setTimeout(function () { try { if (hc) hc.abort(); } catch (e) {} }, 8000);
-    fetch(LIVE_AI_URL + "/health", { signal: hc ? hc.signal : undefined, cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { clearTimeout(ht); setLiveStatus(j && j.ok ? "live" : "offline"); }, function () { clearTimeout(ht); setLiveStatus("offline"); });
-  } catch (e) { setLiveStatus("offline"); }
+  checkRelay().then(function (alive) {
+    if (alive) { setLiveStatus("live"); return; }
+    fetchT(LIVE_AI_URL + "/health", { cache: "no-store" }, 8000).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { setLiveStatus(j && j.ok ? "live" : "offline"); }, function () { setLiveStatus("offline"); });
+  });
+  setInterval(function () { if (document.visibilityState !== "hidden") checkRelay().then(function (a) { if (a) setLiveStatus("live"); }); }, 30000);
 })();
 function send(text) {
   text = String(text || "").trim();
