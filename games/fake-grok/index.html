@@ -106,7 +106,7 @@
 <script>
 (function () {
 "use strict";
-var VERSION = "2.4.77";
+var VERSION = "2.4.90";
 var LS = "gg_fakegrok_v1";
 
 var GBADGE = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><defs><linearGradient id=\"gg1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1a1f28\"/><stop offset=\"1\" stop-color=\"#050608\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"8\" fill=\"url(#gg1)\" stroke=\"#3a414c\"/><path d=\"M20.6 11.1 A5.8 5.8 0 1 0 21.6 15.7\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/><path d=\"M16.4 15.6 H21.8 V19.6\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/></svg>";
@@ -2048,9 +2048,483 @@ function respondInner(text) {
   if ((r = doArith(text))) return r;
   return null;
 }
+/* ================= in-conversation memory engine (v2.4.90) ================= */
+var MEM_STOP = "a an the is are was were be been am i me my mine you your we our it its that this those these to of in on at for with and or but do does did what what's whats who whom whose when where why how which tell told say said remember remembered please just about have has had can could would should will shall there here so if then than as by from up out also too very really hey grok ok okay know thing things something anything did i'd i'm im ive i've u ur".split(" ");
+function memInit() {
+  if (!ctx.mem || typeof ctx.mem !== "object") ctx.mem = {};
+  var m = ctx.mem;
+  m.facts = m.facts || []; m.vars = m.vars || {}; m.users = m.users || [];
+  if (m.lastNumeric === undefined) m.lastNumeric = null;
+  if (m.lastProblem === undefined) m.lastProblem = null;
+  if (m.lastResponse === undefined) m.lastResponse = null;
+  return m;
+}
+function memNorm(s) { return norm(s).replace(/[?!.,;:]+$/g, "").trim(); }
+function memStem(w) {
+  w = w.toLowerCase().replace(/'s$/, "");
+  if (w.length > 4 && /ies$/.test(w)) w = w.slice(0, -3) + "y";
+  else if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) w = w.slice(0, -1);
+  return w;
+}
+function memWords(s) {
+  return norm(s).replace(/[^a-z0-9'\- ]+/g, " ").split(/\s+/).filter(Boolean).map(memStem).filter(function (w) { return w && MEM_STOP.indexOf(w) < 0 && w.length > 1 || /^\d/.test(w); });
+}
+function memAbbrev(a, b) { // chem ~ chemistry, math ~ mathematics, bio ~ biology
+  if (a === b) return true;
+  var s = a.length < b.length ? a : b, l = a.length < b.length ? b : a;
+  return s.length >= 3 && l.indexOf(s) === 0 && l.length - s.length <= 7;
+}
+function memAddFact(key, value, text, kind) {
+  var m = memInit(), k = memNorm(key);
+  for (var i = m.facts.length - 1; i >= 0; i--) if (memNorm(m.facts[i].key) === k) m.facts.splice(i, 1);
+  m.facts.push({ key: key.trim(), value: String(value).trim(), text: text, kind: kind || "fact" });
+  if (m.facts.length > 60) m.facts.shift();
+}
+function memKeyNice(k) { return k.replace(/\s+/g, " ").trim(); }
+
+/* ---- learning: returns a reply string if the message was a memory statement, else null ---- */
+function explicitRemCheck(t) { return /^(?:please\s+|pls\s+)?(?:remember|don'?t forget|do not forget|note that|keep in mind)\b/i.test(t); }
+function memLearn(text) {
+  var t = String(text).trim(), l = norm(t), m;
+  if (!t || /\?\s*$/.test(t)) return null;
+  if (/\d\s*(?:mol|atm|kpa|l|ml|kg|g|m|s|n|j|v|k)\b/i.test(t) && /\d/.test(t) && (t.match(/\d+(?:\.\d+)?\s*[a-zA-Z]/g) || []).length >= 2 && !explicitRemCheck(t)) return null;
+  var explicitRem = /^(?:please\s+|pls\s+)?(?:remember|don'?t forget|do not forget|note that|keep in mind)\b/i.test(t);
+  if (!explicitRem && (/\b(?:find|calculate|solve|compute|determine|evaluate|convert|how (?:many|much|far|long|fast))\b/i.test(t) || (/\d/.test(t) && /\b(?:if|given|what|when|which)\b/i.test(t)) || (/\d/.test(t) && /\d\s*[a-zA-Z°]/.test(t) && /\b(?:and|of|with|from|at)\b/i.test(t) && !/^(?:my|remember)\b/i.test(t)))) return null;
+  // variable assignment: x = 7, let a = 12, set n = 2.5
+  if ((m = t.match(/^(?:please\s+)?(?:let\s+|set\s+)?([a-zA-Z])\s*(?:=|equals|is)\s*(-?\d+(?:\.\d+)?)\s*([a-zA-Z°%/³²]+)?\s*[.!]?$/)) && !/^(?:solve|what)/i.test(t)) {
+    var vn = m[1].toLowerCase();
+    memInit().vars[vn] = { v: parseFloat(m[2]), unit: m[3] || "" };
+    memAddFact(vn, m[2] + (m[3] ? " " + m[3] : ""), vn + " = " + m[2] + (m[3] ? " " + m[3] : ""), "var");
+    return "Got it, I'll remember **" + vn + " = " + m[2] + (m[3] ? " " + m[3] : "") + "** for this chat. You can ask \"what is " + vn + "?\" or use it in math like \"2" + vn + " + 3\".";
+  }
+  // explicit remember
+  if ((m = t.match(/^(?:please\s+|pls\s+)?(?:remember|don'?t forget|do not forget|note|keep in mind)\s+(?:that\s+|this\s*:?\s*|:\s*)?(.+)$/i)) && !/^(?:to|when|how|what)\b/i.test(m[1])) {
+    var fact = m[1].replace(/[.!]+$/, "").trim();
+    if (!fact) return null;
+    memLearnInner(fact, true);
+    var f = memInit().facts[memInit().facts.length - 1];
+    var shown = f && memNorm(f.text) === memNorm(fact) && f.kind !== "statement" ? memPhrase(f) : fact;
+    return "Got it, I'll remember that " + shown + ". Ask me about it anytime in this chat.";
+  }
+  return memLearnInner(t, false);
+}
+function memPhrase(f) {
+  if (f.kind === "my") return "your " + f.key + " is " + f.value;
+  if (f.kind === "var") return f.text;
+  return f.text;
+}
+function memLearnInner(t, explicit) {
+  var s = t.replace(/[.!]+$/, "").trim(), m, stored = false;
+  // my X is Y / my X's Y is Z
+  if ((m = s.match(/^(?:and\s+|also\s+)?my\s+(.+?)\s+(?:is|are|was|=|will be|is going to be)\s+(.+)$/i)) && !/^(?:name)$/i.test(m[1].trim())) {
+    memAddFact(m[1], m[2], "my " + m[1] + " is " + m[2], "my"); stored = true;
+  } else if ((m = s.match(/^(?:and\s+|also\s+)?(?:call me|my name is|my name's)\s+([A-Za-z][A-Za-z'\- ]{0,30})$/i))) {
+    ctx.name = cap(m[1].toLowerCase()); ctx.customName = true;
+    memAddFact("name", m[1], "my name is " + m[1], "my"); stored = true;
+  } else if ((m = s.match(/^(?:and\s+|also\s+)?i\s+(like|love|hate|play|enjoy|prefer)\s+(.+)$/i))) {
+    memAddFact("things you " + m[1].toLowerCase(), m[2], "you " + m[1].toLowerCase() + " " + m[2], "like"); stored = true;
+  } else if ((m = s.match(/^(?:and\s+|also\s+)?(?:i have|i've got|i got|i'm having|i am having)\s+(.+)$/i)) && !/^(?:a question|no idea|to go|questions?)\b/i.test(m[1])) {
+    memAddFact("you have", m[1], "you have " + m[1], "have"); stored = true;
+  } else if ((m = s.match(/^(?:and\s+|also\s+)?(?:i am|i'm|im)\s+(.+)$/i)) && !/^(?:good|fine|great|okay|ok|alright|doing|tired|bored|sad|happy|stressed|bad|hungry|confused|lost|sick|done|ready|not|going|gonna)\b/i.test(m[1])) {
+    memAddFact("about you", m[1], "you are " + m[1], "iam"); stored = true;
+  } else if ((m = s.match(/^(?:and\s+|also\s+)?(?:the\s+)?([a-z][a-z'\- ]{0,40}?)\s+(?:is|=|equals)\s+(.+)$/i)) && !/^(?:this|that|it|there|here|what|who|which)\b/i.test(s) && !/^(?:answer|problem|question)$/i.test(m[1].trim()) && (explicit || /\d/.test(m[2]) || /^(?:code|password|pin|answer|combination|combo|number|locker|key|username|wifi|secret|mass|volume|temperature|pressure|time|speed|distance|height|length|width|radius|density|moles?|force|energy)\b/i.test(m[1].trim()) || /^(?:let|set)\b/i.test(s))) {
+    var key = m[1].replace(/^(?:let|set)\s+/i, "").trim();
+    memAddFact(key, m[2], "the " + key + " is " + m[2], "is"); stored = true;
+    var num = m[2].match(/^(-?\d+(?:\.\d+)?)\s*([a-zA-Z°%/³²]*)$/);
+    if (num && /^[a-z]$/i.test(key)) memInit().vars[key.toLowerCase()] = { v: parseFloat(num[1]), unit: num[2] || "" };
+  } else if (explicit) {
+    memAddFact(s.slice(0, 40), s, s, "statement"); stored = true;
+  }
+  if (!stored) return null;
+  if (explicit) return "stored";
+  var f = memInit().facts[memInit().facts.length - 1];
+  if (f.kind === "my") return "Got it — I'll remember that your " + f.key + " is " + f.value + ".";
+  if (f.kind === "statement") return "Got it, I'll remember that " + f.text + ".";
+  return "Got it — I'll remember that " + f.text + ".";
+}
+
+/* ---- recall ---- */
+function memListAll() {
+  var m = memInit(), lines = [];
+  m.facts.forEach(function (f) { lines.push("- " + (f.kind === "my" ? "Your " + f.key + " is " + f.value : f.kind === "var" ? f.text : cap(f.text))); });
+  return lines;
+}
+function memUserStatements() {
+  return memInit().users.filter(function (u) { return !/\?\s*$/.test(u) && !/^(?:remember|forget)\b/i.test(u); });
+}
+function memFind(query) {
+  var m = memInit(), qw = memWords(query), best = null, bestScore = 0;
+  function score(text, key) {
+    var tw = memWords(text + " " + (key || "")), hit = 0;
+    qw.forEach(function (q) { if (tw.some(function (w) { return memAbbrev(q, w); })) hit++; });
+    if (!qw.length || !hit) return 0;
+    return hit / qw.length + hit * 0.01;
+  }
+  m.facts.forEach(function (f, i) {
+    var sc = score(f.key + " " + f.value + " " + f.text, f.key);
+    // "my" questions prefer "my" facts
+    if (/\bmy\b/.test(norm(query)) && f.kind === "my") sc += 0.05;
+    if (sc > 0 && sc >= bestScore) { bestScore = sc; best = { f: f, i: i, score: sc }; }
+  });
+  if (best && bestScore >= 0.5) return best;
+  // fall back to things the user said
+  var bs = null, bss = 0;
+  memUserStatements().forEach(function (u) { var sc = score(u); if (sc > 0 && sc >= bss) { bss = sc; bs = u; } });
+  if (bs && bss >= 0.5) return { f: { key: "", value: bs, text: bs, kind: "statement" }, score: bss, said: true };
+  return best && bestScore > 0 ? best : null;
+}
+function memFactAnswer(f) {
+  if (f.kind === "my") return "Your " + f.key + " is **" + f.value + "**.";
+  if (f.kind === "var") return "**" + f.text + "**";
+  if (f.kind === "statement") return "You told me: \"" + f.text + "\"";
+  return cap(f.text).replace(/\.$/, "") + "." ;
+}
+function memRecall(text) {
+  var t = String(text).trim(), l = memNorm(t), m, mm = memInit();
+  // list everything
+  if (/^(?:so\s+)?(?:what (?:do|did) you remember|what do you remember(?: about me| about this chat)?|what did i (?:tell|ask) you to remember|what have i told you(?: to remember)?|what did i tell you|what do you know about me|list (?:what you remember|my memories|the memories)|show (?:me )?(?:what you remember|memory|memories)|what(?:'s| is) in your memory)$/.test(l)) {
+    var lines = memListAll();
+    if (!lines.length) return "I haven't saved anything from this chat yet. Tell me something like \"remember that my locker combo is 14-28-06\" or \"my favorite color is blue\" and I'll keep it until you start a new chat.";
+    return "Here's what I remember from this chat:\n" + lines.join("\n");
+  }
+  if (/^(?:what did we talk about|what have we talked about|summarize (?:our|the|this) (?:chat|conversation)|summary of (?:our|the|this) (?:chat|conversation)|recap(?: (?:our|the) (?:chat|conversation))?|what did we discuss)$/.test(l)) {
+    var us = mm.users.slice(0, -1);
+    if (!us.length) return "We haven't talked about anything yet in this chat.";
+    var out = "Here's what we talked about in this chat:\n" + us.slice(-15).map(function (u) { return "- " + (u.length > 140 ? u.slice(0, 140) + "…" : u); }).join("\n");
+    var lf = memListAll();
+    if (lf.length) out += "\n\nThings I'm remembering:\n" + lf.join("\n");
+    return out;
+  }
+  if (/^what did i (?:just )?say(?: (?:before|last|earlier))?$|^what was my last message$|^what was the last thing i said$/.test(l)) {
+    var prev = mm.users.slice(0, -1);
+    return prev.length ? "You just said: \"" + prev[prev.length - 1] + "\"" : "You haven't said anything before this in this chat.";
+  }
+  if (/^what (?:was|is) the first thing i (?:said|asked)$|^what was my first message$/.test(l)) {
+    return mm.users.length > 1 ? "The first thing you said in this chat was: \"" + mm.users[0] + "\"" : "This is the first thing you've said in this chat.";
+  }
+  // forget
+  if ((m = l.match(/^(?:please\s+)?forget\s+(?:about\s+|that\s+)?(.*)$/)) && !/^(?:it|me not)$/.test(m[1]) || /^(?:please\s+)?forget (?:that|it)$/.test(l)) {
+    var what = (m ? m[1] : "").replace(/^(?:that|it)$/, "").trim();
+    if (/^(?:everything|all|all of it)$/.test(what)) { var n0 = mm.facts.length; mm.facts = []; mm.vars = {}; return n0 ? "Done — I forgot everything I remembered from this chat." : "There was nothing saved to forget."; }
+    if (!mm.facts.length) return "I don't have anything saved from this chat to forget.";
+    if (!what) { var rm = mm.facts.pop(); if (rm.kind === "var") delete mm.vars[rm.key]; return "Okay, I forgot that " + memPhrase(rm) + "."; }
+    var hit = memFind(what);
+    if (hit && hit.i != null && hit.score >= 0.5) { var rf = mm.facts.splice(hit.i, 1)[0]; if (rf.kind === "var") delete mm.vars[rf.key]; return "Okay, I forgot that " + memPhrase(rf) + "."; }
+    return "I couldn't find anything saved about \"" + what + "\" in this chat.";
+  }
+  // variable recall: what is x?
+  if ((m = l.match(/^(?:what(?:'s| is| was)|whats|value of|what(?:'s| is) the value of)\s+(?:the\s+)?([a-z])$/)) && Object.prototype.hasOwnProperty.call(mm.vars, m[1])) {
+    var vv = mm.vars[m[1]]; return "**" + m[1] + " = " + fmt(vv.v) + (vv.unit ? " " + vv.unit : "") + "**";
+  }
+  // last answer
+  if (/^(?:what was|what's|whats|what is|repeat|show me|give me)\s+(?:the |my |your )?(?:last|previous)\s+(?:answer|result)$|^what did you get$/.test(l) && mm.lastNumeric) {
+    return "The last answer was **" + mm.lastNumeric.display + "**.";
+  }
+  // specific recall questions
+  if (/^tell me (?:more|about|a joke|something)\b/.test(l) || /^(?:explain|describe)\b/.test(l)) return null;
+  var isQ = /\?\s*$/.test(t) || /^(?:what|what's|whats|who|who's|when|when's|where|where's|which|do you remember|tell me|remind me)\b/.test(l);
+  if (!isQ) return null;
+  var q = null;
+  if ((m = l.match(/^(?:do you remember|remind me(?: of)?|tell me)\s+(?:what\s+|who\s+|when\s+)?(.+)$/))) q = m[1];
+  else if ((m = l.match(/^(?:what|what's|whats|who|who's|when|when's|where|where's|which|how many|how much)\b\s*(?:is|are|was|were|does|do|did)?\s*(.+)$/))) q = m[1];
+  if (q == null) return null;
+  q = q.replace(/\b(?:again|please)\b/g, "").trim();
+  var personal = /\b(?:my|i|me|mine|you remember)\b/.test(l) || /^(?:do you remember|remind me)/.test(l);
+  var theThing = /^(?:the\s+)?(?:code|password|pin|combination|combo|number|answer|locker combo|locker combination)\b/.test(q);
+  if (!personal && !theThing) {
+    // allow matching a saved key directly, e.g. "what's the code?" / "when is the chem test?"
+    var qw0 = memWords(q);
+    var keyHit = mm.facts.some(function (f) { var fw = memWords(f.key + " " + f.text); return qw0.length && fw.length && qw0.some(function (w) { return fw.some(function (k) { return memAbbrev(w, k); }); }); });
+    if (!keyHit) return null;
+  }
+  if (!mm.facts.length && !memUserStatements().length) return personal ? "I don't have anything saved from this chat yet. Tell me, like \"my favorite color is blue\", and I'll remember it." : null;
+  var h = memFind(q);
+  if (h && h.score >= 0.5) {
+    if (h.said) return "You told me: \"" + h.f.text + "\"";
+    return memFactAnswer(h.f);
+  }
+  if (personal) {
+    var all = memListAll();
+    return "I don't remember anything about \"" + q + "\" from this chat." + (all.length ? " Here's what I do remember:\n" + all.join("\n") : " Tell me and I'll remember it.");
+  }
+  return null;
+}
+
+/* ---- variables in math ---- */
+function memSubstituteVars(text) {
+  var mm = memInit(), names = Object.keys(mm.vars);
+  if (!names.length) return null;
+  var s = String(text).trim().replace(/[=?]\s*$/, "");
+  if (s.indexOf("=") >= 0) return null;
+  var c = cleanMath(s);
+  if (!c || !/^[\d\s+\-*/^×÷%().,a-zπ√²³]+$/i.test(c)) return null;
+  var used = [];
+  var ids = c.match(/[a-z]+/gi) || [];
+  for (var i = 0; i < ids.length; i++) {
+    var id = ids[i].toLowerCase();
+    if (id.length === 1 && Object.prototype.hasOwnProperty.call(mm.vars, id)) { if (used.indexOf(id) < 0) used.push(id); }
+    else if (/^(?:sqrt|sin|cos|tan|log|ln|abs|pi|e|cbrt|round)$/.test(id)) continue;
+    else return null;
+  }
+  if (!used.length) return null;
+  try {
+    var vars = {}; used.forEach(function (u) { vars[u] = mm.vars[u].v; });
+    var r = evalExpr(c.replace(/[a-z]/gi, function (ch, off) { return ch; }), vars, true);
+    var sub = c.replace(/[a-z]/gi, function (ch) { var k = ch.toLowerCase(); return Object.prototype.hasOwnProperty.call(vars, k) ? "(" + fmt(vars[k]) + ")" : ch; });
+    var out = "Using " + used.map(function (u) { return u + " = " + fmt(mm.vars[u].v); }).join(", ") + " from earlier in this chat:\n**" + c.replace(/\*/g, " × ").replace(/\//g, " ÷ ") + " = " + sub.replace(/\*/g, " × ").replace(/\//g, " ÷ ") + " = " + fmt(r) + "**";
+    return done("arithmetic", "arith", out, null, fmt(r));
+  } catch (e) { return null; }
+}
+
+/* ---- numeric follow-ups ---- */
+function memExtractNumeric(reply) {
+  if (typeof reply !== "string") return null;
+  var s = reply.replace(/\*/g, ""), line = null, m;
+  var lines = s.split("\n");
+  for (var i = 0; i < lines.length; i++) if (/final answer/i.test(lines[i])) { line = lines[i]; }
+  if (!line) {
+    for (var j = lines.length - 1; j >= 0 && !line; j--) if (/=\s*-?\d/.test(lines[j]) && !/^\s*\d+\.\s/.test(lines[j]) || /^\s*-?\d[\d,.]*\s*[a-zA-Z°%]/.test(lines[j])) line = lines[j];
+  }
+  if (!line) {
+    var first = lines.filter(function (x) { return x.trim(); })[0] || "";
+    if (/-?\d/.test(first) && first.length < 120) line = first;
+  }
+  if (!line) return null;
+  var re = /-?\d[\d,]*(?:\.\d+)?(?:\s*[×x]\s*10\^?-?\d+)?/g, last = null;
+  while ((m = re.exec(line))) last = m;
+  if (!last) return null;
+  var numStr = last[0].replace(/,/g, ""), val;
+  var sci = numStr.match(/^(-?[\d.]+)\s*[×x]\s*10\^?(-?\d+)$/);
+  val = sci ? parseFloat(sci[1]) * Math.pow(10, parseInt(sci[2], 10)) : parseFloat(numStr);
+  if (!isFinite(val)) return null;
+  var after = line.slice(last.index + last[0].length).trim();
+  var um = after.match(/^(°?[a-zA-ZµΩ%][a-zA-ZµΩ0-9°%/³²·^\-]*)/);
+  var unit = um ? um[1].replace(/[.,]$/, "") : "";
+  if (/^(?:and|or|is|of|the|in|with|to|so|which|seconds?)$/i.test(unit) && !/^s$/.test(unit)) { if (!/^seconds?$/i.test(unit)) unit = ""; }
+  return { value: val, unit: unit, display: fmt(val) + (unit ? " " + unit : "") };
+}
+function memNumFollow(text) {
+  var mm = memInit(), l = memNorm(text), ln = mm.lastNumeric, m, r = null, desc = "";
+  var ref = "(?:that|it|this|the answer|the result|my answer)";
+  if (!ln) {
+    if (/^(?:double|triple|half) (?:that|it|this)$|^(?:add|subtract|multiply|divide)\b.*\b(?:that|it)\b/.test(l)) return "I don't have a previous numeric answer in this chat to work from. Solve something first, like \"15 * 4\".";
+    return null;
+  }
+  var v = ln.value, N = "(-?\\d+(?:\\.\\d+)?)";
+  function num(x) { return parseFloat(x); }
+  if (new RegExp("^(?:please\\s+)?double(?: " + ref + ")?$").test(l)) { r = v * 2; desc = "Double "; }
+  else if (new RegExp("^(?:please\\s+)?triple(?: " + ref + ")?$").test(l)) { r = v * 3; desc = "Triple "; }
+  else if (new RegExp("^(?:please\\s+)?(?:half(?: of)?|halve)(?: " + ref + ")?$").test(l)) { r = v / 2; desc = "Half of "; }
+  else if ((m = l.match(new RegExp("^(?:(?:multiply|times)\\s+(?:" + ref + "\\s+)?(?:by\\s+)?|" + ref + "\\s+times\\s+|times\\s+)" + N + "$") )) || (m = l.match(new RegExp("^" + N + "\\s+times\\s+" + ref + "$")))) { r = v * num(m[1]); desc = fmt(v) + " × " + m[1] + " ="; }
+  else if ((m = l.match(new RegExp("^divide\\s+(?:" + ref + "\\s+)?by\\s+" + N + "$") )) || (m = l.match(new RegExp("^" + ref + "\\s+(?:divided )?by\\s+" + N + "$")))) { var d = num(m[1]); if (d === 0) return "You can't divide by zero — it's undefined."; r = v / d; desc = fmt(v) + " ÷ " + m[1] + " ="; }
+  else if ((m = l.match(new RegExp("^" + N + "\\s+(?:divided )?by\\s+" + ref + "$")))) { if (v === 0) return "You can't divide by zero — it's undefined."; r = num(m[1]) / v; desc = m[1] + " ÷ " + fmt(v) + " ="; }
+  else if ((m = l.match(new RegExp("^(?:add|plus)\\s+" + N + "(?:\\s+(?:to|and)\\s+" + ref + ")?$") )) || (m = l.match(new RegExp("^" + ref + "\\s+(?:plus|add)\\s+" + N + "$") )) || (m = l.match(new RegExp("^\\+\\s*" + N + "$")))) { r = v + num(m[1]); desc = fmt(v) + " + " + m[1] + " ="; }
+  else if ((m = l.match(new RegExp("^(?:subtract|minus)\\s+" + N + "(?:\\s+from\\s+" + ref + ")?$") )) || (m = l.match(new RegExp("^" + ref + "\\s+(?:minus|subtract)\\s+" + N + "$") )) || (m = l.match(new RegExp("^[-−]\\s*" + N + "$")))) { r = v - num(m[1]); desc = fmt(v) + " − " + m[1] + " ="; }
+  else if ((m = l.match(new RegExp("^" + N + "\\s+minus\\s+" + ref + "$")))) { r = num(m[1]) - v; desc = m[1] + " − " + fmt(v) + " ="; }
+  else if ((m = l.match(new RegExp("^[*/x×÷]\\s*" + N + "$")))) { if (/^[÷/]/.test(l)) { if (num(m[1]) === 0) return "You can't divide by zero — it's undefined."; r = v / num(m[1]); desc = fmt(v) + " ÷ " + m[1] + " ="; } else { r = v * num(m[1]); desc = fmt(v) + " × " + m[1] + " ="; } }
+  else if (new RegExp("^(?:square|squared?)(?: " + ref + ")?$|^" + ref + "\\s+squared$").test(l)) { r = v * v; desc = fmt(v) + "² ="; }
+  else if (new RegExp("^(?:cube)(?: " + ref + ")?$|^" + ref + "\\s+cubed$").test(l)) { r = v * v * v; desc = fmt(v) + "³ ="; }
+  else if (new RegExp("^(?:(?:square )?root of|sqrt(?: of)?)\\s+" + ref + "$").test(l)) { r = Math.sqrt(v); desc = "√" + fmt(v) + " ="; }
+  else if ((m = l.match(new RegExp("^(?:" + ref + "\\s+)?(?:\\^|to the power(?: of)?|raised to)\\s*" + N + "$")))) { r = Math.pow(v, num(m[1])); desc = fmt(v) + "^" + m[1] + " ="; }
+  else if (new RegExp("^round(?: " + ref + ")?(?: off)?(?: to (\\d+) decimals?)?$").test(l)) { m = l.match(/to (\d+)/); var dp = m ? +m[1] : 0; r = +v.toFixed(dp); desc = fmt(v) + " rounded ="; }
+  else if (new RegExp("^(?:the )?(?:absolute value of|abs of)\\s+" + ref + "$").test(l)) { r = Math.abs(v); desc = "|" + fmt(v) + "| ="; }
+  if (r == null) return null;
+  if (!isFinite(r)) return null;
+  var unit = ln.unit || "";
+  if (/squared|² =|cubed|³ =|\^/.test(desc)) unit = "";
+  var disp = fmt(r) + (unit ? " " + unit : "");
+  var lead = /=$/.test(desc) ? desc + " " : desc + ln.display + " = ";
+  var out = lead + "**" + disp + "**";
+  remember(ctx.topic || "arithmetic", { kind: "arith", topic: ctx.topic || "arithmetic", answer: disp, text: out, steps: null });
+  mm.lastNumeric = { value: r, unit: unit, display: disp };
+  return out;
+}
+function memConvertFollow(text) {
+  var mm = memInit(), ln = mm.lastNumeric, l = memNorm(text), m;
+  if (!ln || !ln.unit) return null;
+  m = l.match(/^(?:please\s+)?(?:convert\s+)?(?:what(?:'s| is)\s+)?(?:that|it|this|the answer|the result)?\s*(?:in|to|into|as)\s+(?:degrees?\s+)?([a-z°³]+)\??$/) || l.match(/^(?:please\s+)?convert\s+(?:that|it|this|the answer)\s+(?:in|to|into)\s+([a-z°³]+)$/);
+  if (!m) return null;
+  var to = m[1], from = ln.unit, v = ln.value, res = null, toName = to;
+  var fk = tempKey(from.replace("°", "")), tk = tempKey(to.replace("°", ""));
+  if (fk && tk) { res = tempConv(v, fk, tk); toName = { c: "°C", f: "°F", k: "K" }[tk]; }
+  else {
+    var pf = /^(atm|kpa|pa|mmhg|torr|bar|psi)$/i.test(from), pt = /^(atm|kpa|pa|mmhg|torr|bar|psi)$/i.test(to);
+    if (pf && pt) {
+      var atm = /kpa/i.test(from) ? v / 101.325 : /^pa$/i.test(from) ? v / 101325 : /mmhg|torr/i.test(from) ? v / 760 : /bar/i.test(from) ? v / 1.01325 : /psi/i.test(from) ? v / 14.6959 : v;
+      var c = fromAtm(atm, to); res = c[0]; toName = c[1];
+    } else {
+      var a = UNITS[from.toLowerCase().replace("³", "3")], b = UNITS[to.toLowerCase()];
+      if (/^(?:cm3|cm³|ml)$/i.test(from) && !a) a = UNITS.ml;
+      if (/^(?:cm3|cm³)$/i.test(to) && !b) { b = UNITS.ml; }
+      if (a && b && (a[2] || "l") === (b[2] || "l")) { res = v * a[1] / b[1]; toName = b[0]; if (/^cm/i.test(to)) toName = "cm³"; }
+      else if (/^(?:l|liters?)$/i.test(from) && /^(?:cm3|cm³|dm3|m3)$/i.test(to)) { var cc = fromL(v, to); res = cc[0]; toName = cc[1]; }
+    }
+  }
+  if (res == null || !isFinite(res)) return null;
+  var disp = fmt(+res.toPrecision(6)) + " " + toName;
+  var out = "**" + ln.display + " = " + disp + "**";
+  remember("unit conversions", { kind: "convert", topic: "unit conversions", answer: disp, text: out, steps: null });
+  mm.lastNumeric = { value: res, unit: toName, display: disp };
+  return out;
+}
+
+/* ---- parameter tweaks on the last problem ---- */
+var MEM_QKIND = [
+  [/^(?:mol|moles?)$/i, "n"],
+  [/^(?:atm|kpa|pa|mmhg|torr|bar|psi)$/i, "P"],
+  [/^(?:k|kelvin|°c|c|celsius|°f|f|fahrenheit|degrees)$/i, "T"],
+  [/^(?:l|liters?|litres?|ml|milliliters?|cm3|cm³|dm3)$/i, "V"],
+  [/^(?:g|grams?|kg|kilograms?|mg)$/i, "m"]
+];
+var MEM_QWORD = { pressure: "P", volume: "V", temperature: "T", temp: "T", moles: "n", mol: "n", amount: "n", mass: "m", time: "t", distance: "d", speed: "v", velocity: "v", height: "h" };
+function memKindOfUnit(u) { for (var i = 0; i < MEM_QKIND.length; i++) if (MEM_QKIND[i][0].test(u)) return MEM_QKIND[i][1]; return null; }
+function memProblemTweak(text) {
+  var mm = memInit(), l = norm(text).replace(/[?!.]+$/, "").trim(), m;
+  var prob = mm.lastProblem || ctx.lastScreenshotText || ctx.lastProblemText;
+  if (!prob) return null;
+  if (!/^(?:now|what if|if|change|use|try|redo|with|instead|make|set|suppose|assuming|and if|ok now|okay now)\b/.test(l)) return null;
+  var qty = null, val = null, unit = "";
+  if ((m = l.match(/\b(pressure|volume|temperature|temp|moles|mol|amount|mass|time|distance|speed|velocity|height)\b.*?(-?\d+(?:\.\d+)?)\s*([a-z°³]+)?/))) { qty = MEM_QWORD[m[1]]; val = m[2]; unit = m[3] || ""; }
+  else if ((m = l.match(/(-?\d+(?:\.\d+)?)\s*([a-z°³]+)\b/))) { val = m[1]; unit = m[2]; qty = memKindOfUnit(unit); }
+  if (!qty || val == null) return null;
+  // find the old quantity in the problem text
+  var unitSets = { n: "mol(?:es)?", P: "atm|kPa|Pa|mmHg|torr|bar|psi", T: "K|kelvin|°\\s*C|C|celsius|°\\s*F|F|fahrenheit|degrees(?:\\s+(?:celsius|fahrenheit))?", V: "L|l|liters?|litres?|mL|ml|milliliters?|cm3|cm³", m: "kg|g|grams?|kilograms?|mg" };
+  var replaced = null, np = prob;
+  if (unitSets[qty]) {
+    var re = new RegExp("(-?\\d+(?:\\.\\d+)?)(\\s*)(" + unitSets[qty] + ")(?![a-zA-Z])", "g"), hits = [], h;
+    while ((h = re.exec(prob))) {
+      // skip 'T' matching a lone C in other words; ensure temp letter is standalone
+      hits.push(h);
+    }
+    if (hits.length) {
+      var target = hits[0];
+      var newUnit = unit ? (qty === "T" && /^(?:c|celsius)$/.test(unit) ? "°C" : qty === "T" && /^(?:f|fahrenheit)$/.test(unit) ? "°F" : (String(text).match(new RegExp("\\b" + unit.replace(/[.*+?^()|[\]\\]/g, "\\$&") + "\\b", "i")) || [unit])[0]) : target[3];
+      np = prob.slice(0, target.index) + val + target[2] + (unit ? (/^(?:mol|moles)$/.test(unit) ? target[3] : newUnit) : target[3]) + prob.slice(target.index + target[0].length);
+      replaced = target[0];
+    }
+  }
+  if (!replaced) {
+    var wordRe = { P: /pressure/i, V: /volume/i, T: /temperature/i, n: /moles?/i, m: /mass/i, t: /time|seconds|minutes/i, d: /distance/i, v: /speed|velocity/i, h: /height/i }[qty];
+    if (wordRe) {
+      var idx = prob.search(wordRe);
+      if (idx >= 0) {
+        var seg = prob.slice(idx), nm = seg.match(/-?\d+(?:\.\d+)?/);
+        if (nm) { var at = idx + nm.index; np = prob.slice(0, at) + val + prob.slice(at + nm[0].length); replaced = nm[0]; }
+        else {
+          var before = prob.slice(0, idx), bm = null, bmr, bre = /-?\d+(?:\.\d+)?/g;
+          while ((bmr = bre.exec(before))) bm = bmr;
+          if (bm) { np = prob.slice(0, bm.index) + val + prob.slice(bm.index + bm[0].length); replaced = bm[0]; }
+        }
+      }
+    }
+  }
+  if (!replaced || np === prob) return null;
+  var r = null;
+  try { r = respondInner(np); } catch (e) { r = null; }
+  if (r == null || (r && typeof r.then === "function")) return null;
+  mm.lastProblem = np;
+  if (ctx.lastScreenshotText) ctx.lastScreenshotText = np; else ctx.lastProblemText = np;
+  ctx.lastUser = np;
+  return "Re-solving with " + (replaced.trim()) + " changed to " + val + (unit ? " " + ((typeof newUnit === "string" && newUnit) ? newUnit : unit) : "") + ":\n> " + np.replace(/\n+/g, " ") + "\n\n" + r;
+}
+
+/* ---- topic follow-ups ---- */
+function memTopicName() {
+  var t = String(ctx.topic || (ctx.last && ctx.last.topic) || "").replace(/^\w+:/, "").trim();
+  return t;
+}
+function memTopicFollow(text) {
+  var l = memNorm(text), last = ctx.last, topic = memTopicName(), m;
+  // quiz me on that / practice problem on that
+  if (/^(?:please\s+)?(?:quiz me|test me|give me a quiz)(?: on (?:that|it|this|the topic))?$/.test(l) && /\b(?:that|it|this)\b/.test(l)) {
+    var src = (topic + " " + (last && last.text || "")).toLowerCase();
+    var qt = /spanish/.test(src) ? "spanish" : /french/.test(src) ? "french" : /history|war|revolution|president/.test(src) ? "history" : /gas|\bmol|chem|photo|cell|atom|physics|science|acid|density|mitosis|biology/.test(src) ? "science" : /equation|arith|math|geometry|derivative|percent|statistic|algebra|quadratic/.test(src) ? "math" : "mix";
+    return (topic ? "Quiz on **" + topic + "** coming up. " : "") + startQuiz(qt);
+  }
+  if (!last && !topic) return null;
+  if (/^(?:how does (?:that|it|this) work|how does (?:that|it) happen|why(?:'s| is) (?:that|it)|explain (?:that|it|this))$/.test(l) && last) {
+    if (/^why/.test(l)) return null; // existing handler
+    return whyText(last);
+  }
+  if (/^(?:give me |what(?:'s| is) )?an example(?: of (?:that|it|this))?\??$|^what(?:'s| is) an example of (?:that|it|this)$/.test(l) && last) {
+    var key = last.topic && EXAMPLES[last.topic] ? last.topic : null;
+    if (key) { var ex = EXAMPLES[key][ctx.exIdx++ % EXAMPLES[key].length]; var solved = respondInner(/=/.test(ex) ? "solve " + ex : ex); return "Here's an example: **" + ex + "**\n\n" + (solved || ""); }
+    var lines = String(last.text || "").split("\n").filter(function (x) { return /^\s*[-•]/.test(x); });
+    return lines.length ? "Here's an example from what we were talking about:\n" + lines[0] : "Here's an example related to **" + (topic || "that") + "**: " + shorter(last.text || last.answer || "");
+  }
+  if ((m = l.match(/^(?:define|definition of|what does) (?:that|it|this)(?: mean)?$/)) && topic) {
+    var w = topic.toLowerCase();
+    if (typeof lookupDictionary === "function" && /^[a-z][a-z \-]*$/.test(w)) {
+      return lookupDictionary(w.split(" ").pop()).catch(function () { return "**" + cap(topic) + "**: " + shorter(last && (last.text || last.answer) || ""); });
+    }
+    return "**" + cap(topic) + "**: " + shorter(last && (last.text || last.answer) || "");
+  }
+  if (/^(?:tell me more about|more about|explain) (?:that|it|this)$/.test(l) && last) {
+    return "Sure, here's more on **" + (topic || "that") + "**:\n\n" + (last.text || last.answer || "");
+  }
+  return null;
+}
+
+/* ---- main memory hook ---- */
+function memIsProblemReply(reply) {
+  return typeof reply === "string" && /\*\*Final answer|\*\*Steps:\*\*|\*\*Given:\*\*/.test(reply);
+}
+function memBefore(text) {
+  var mm = memInit();
+  mm.users.push(String(text).trim());
+  if (mm.users.length > 60) mm.users.shift();
+  if (ctx.quiz) return null;
+  var r;
+  if ((r = memRecall(text)) != null) return r;
+  if ((r = memLearn(text)) != null) return r;
+  if ((r = memNumFollow(text)) != null) return r;
+  if ((r = memConvertFollow(text)) != null) return r;
+  if ((r = memProblemTweak(text)) != null) return r;
+  if ((r = memSubstituteVars(text)) != null) return r;
+  if ((r = memTopicFollow(text)) != null) return r;
+  return null;
+}
+function memAfter(text, reply) {
+  var mm = memInit();
+  if (typeof reply !== "string") return reply;
+  mm.lastResponse = reply;
+  // remember the last solved problem (for "what if ..." tweaks), but not memory confirmations
+  var t = String(text || "").trim();
+  if (/^Re-solving with /.test(reply)) {
+    // already updated
+  } else if (/\d/.test(t) && (looksLikeProblem(t) || /=/.test(t) && /[a-z]/i.test(t)) && !/^(?:remember|note)\b/i.test(t) && !/^Got it/.test(reply)) {
+    if (memIsProblemReply(reply) || /\*\*=|\*\*[^*]*=/.test(reply)) mm.lastProblem = t;
+  } else if (/^Using the problem from your/.test(reply)) {
+    var pm = problemMemory(); if (pm) mm.lastProblem = pm;
+  }
+  if (!/^Got it/.test(reply) || !/remember/.test(reply)) {
+    var n = memExtractNumeric(/^Re-solving with[^\n]*\n>[^\n]*\n\n([\s\S]*)$/.test(reply) ? reply.replace(/^Re-solving with[^\n]*\n>[^\n]*\n\n/, "") : reply);
+    if (n && !/^(?:Okay, I forgot|Here's what)/.test(reply)) mm.lastNumeric = n;
+  }
+  return reply;
+}
+function memReset() {
+  ctx.mem = { facts: [], vars: {}, users: [], lastNumeric: null, lastProblem: null, lastResponse: null };
+}
+/* ================= end memory engine ================= */
+
 function respond(raw) {
   var text = String(raw || "").trim();
   ctx.turns++;
+  if (text) {
+    var memReply = null;
+    try { memReply = memBefore(text); } catch (e) { memReply = null; if (window.console) console.error(e); }
+    if (memReply != null) {
+      if (typeof memReply.then === "function") return memReply.then(function (v) { return memAfter(text, v); });
+      return memAfter(text, memReply);
+    }
+  }
+  var coreOut = respondCore(text);
+  if (coreOut && typeof coreOut.then === "function") return coreOut.then(function (v) { try { return memAfter(text, v); } catch (e) { return v; } });
+  try { return memAfter(text, coreOut); } catch (e) { return coreOut; }
+}
+function respondCore(raw) {
+  var text = String(raw || "").trim();
   if (!text) return "Say something and I'll respond!";
   var fromMemory = false;
   var stepsOnly = /^(please\s+)?((show|give|explain)\s+(me\s+)?(the\s+|your\s+)?(steps|work)|steps|show work|show your work|show me the steps)[\s.?!]*$/i.test(text);
@@ -2594,14 +3068,15 @@ inputEl.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.s
 document.getElementById("modes").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) setMode(b.getAttribute("data-mode"), true); });
 document.getElementById("newchat").onclick = function () {
   msgs = []; ctx.last = null; ctx.topic = ""; ctx.quiz = null; ctx.lastUser = ""; ctx.lastLongText = ""; ctx.lastScreenshotText = ""; ctx.lastProblemText = ""; ctx.shotPending = false; ctx.recent = {}; ctx.stepI = 0;
-  chatEl.innerHTML = ""; clearPending(); welcome(); saveState(); inputEl.focus();
+  memReset(); ctx.customName = false; ctx.name = ""; ctx.exIdx = 0; ctx.unanswered = false; ctx.turns = 0;
+  chatEl.innerHTML = ""; clearPending(); syncUserName(false); welcome(); saveState(); inputEl.focus();
 };
 loadState();
 if (msgs.length) { msgs.forEach(function (m) { addMsg(m.r, m.t, false, m.thumb || null, m.r === "user" && m.thumb === ""); }); } else welcome();
 setMode(ctx.mode || "grok", false);
 syncUserName(true);
 try { if (window.GrokAuth && GrokAuth.whenReady) GrokAuth.whenReady().then(function () { syncUserName(true); setTimeout(function () { syncUserName(true); }, 800); }); } catch (e) {}
-window.FakeGrok = { respond: respond, respondInner: respondInner, ctx: ctx, version: VERSION, combineCaption: combineCaption, cleanOCR: cleanOCR, fixScienceOCR: fixScienceOCR, isCommandOnly: isCommandOnly };
+window.FakeGrok = { respond: respond, respondInner: respondInner, ctx: ctx, version: VERSION, newChat: function () { document.getElementById("newchat").onclick(); }, combineCaption: combineCaption, cleanOCR: cleanOCR, fixScienceOCR: fixScienceOCR, isCommandOnly: isCommandOnly };
 inputEl.focus();
 })();
 </script>
