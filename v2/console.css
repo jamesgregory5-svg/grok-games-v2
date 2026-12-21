@@ -138,7 +138,7 @@ body.cd .cd-xp { background:#140d29 !important; color:#e879f9 !important; border
 .cd-hero { background:radial-gradient(900px 520px at 78% 48%,rgba(139,92,246,.22) 0%,rgba(236,72,153,.08) 38%,#090714 75%) !important; }
 .cd-hero .bg { display:none !important; }
 .cd-hero .shade { background:linear-gradient(90deg,rgba(9,7,20,.88) 0%,rgba(9,7,20,.35) 52%,rgba(9,7,20,0) 100%),linear-gradient(0deg,#090714 0%,rgba(9,7,20,0) 32%) !important; }
-.cd-hero .art { right:6vw !important; top:52% !important; transform:translateY(-50%) !important; width:min(34vw,380px) !important; aspect-ratio:1 / 1 !important; border-radius:28px !important; background-size:cover !important; background-position:center !important; background-repeat:no-repeat !important; overflow:hidden !important; box-shadow:0 24px 70px rgba(0,0,0,.7),0 0 0 1.5px rgba(168,85,247,.42),0 0 42px rgba(139,92,246,.28) !important; }
+.cd-hero .art { right:6vw !important; top:calc(50% + 34px) !important; transform:translateY(-50%) !important; width:min(28vw,36vh,310px) !important; height:auto !important; aspect-ratio:1 / 1 !important; border-radius:24px !important; background-size:cover !important; background-position:center !important; background-repeat:no-repeat !important; overflow:hidden !important; box-shadow:0 22px 60px rgba(0,0,0,.7),0 0 0 1.5px rgba(168,85,247,.42),0 0 38px rgba(139,92,246,.28) !important; }
 .cd-hero .art::after { display:none !important; }
 .cd-hero .kicker { color:#ec4899 !important; text-shadow:0 0 18px rgba(236,72,153,.45); }
 .cd-hero h2 { color:#faf5ff !important; }
