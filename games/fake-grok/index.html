@@ -1071,7 +1071,7 @@ function whyText(last) {
 function casual(text, l) {
   var m;
   if ((m = text.match(/\b(?:my name is|my name's|call me|name's)\s+([A-Za-z]{2,15})\b/i)) || ((m = text.match(/\b(?:i'm|i am|im)\s+([A-Z][a-z]{1,14})\b/)) && !/^(Tired|Bored|Sad|Happy|Stressed|Good|Fine|Bad|Hungry|Confused|Lost|Sick|Done|Ready)$/.test(m[1]))) {
-    ctx.name = cap(m[1].toLowerCase());
+    ctx.name = cap(m[1].toLowerCase()); ctx.customName = true;
     return pick(["Nice to meet you, " + ctx.name + "! What are we working on?", "Got it, " + ctx.name + ". Homework, questions, or just vibes?", ctx.name + " — noted. What's up?"]);
   }
   if (/^(hi|hello|hey|yo|sup|what'?s up|whats up|wassup|hiya|howdy|hola)\b/.test(l)) return pickFresh("greet", ["Hey" + (nm() ? " " + nm() : "") + "! What's on your mind?", "Yo! Need help with something, or just hanging out?", "Hey there. Math problem? Essay? Or just here to chat?", "What's up" + (nm() ? ", " + nm() : "") + "? Hit me with whatever you've got.", "Hello! Ready when you are."]);
@@ -1622,11 +1622,38 @@ function setMode(mode, announce) {
     else addMsg("bot", "**Grok mode.** Chill conversation, plus homework help whenever you want it.");
   }
 }
-function welcome() {
+function getSignedInFirstName() {
   var n = "";
-  try { if (window.GrokAuth && GrokAuth.currentUser) n = GrokAuth.currentUser() || ""; } catch (e) {}
-  if (n && !ctx.name) ctx.name = String(n).split(" ")[0];
-  addMsg("bot", "Hey" + (ctx.name ? " " + ctx.name : "") + "! I'm **Grok**. I can chat, help with homework (math with steps, science, essays, history), quiz you, and translate Spanish/French vocab. You can also paste a screenshot (Ctrl+V) of your homework and I'll read it. What's up?");
+  try {
+    if (window.GrokAuth && GrokAuth.currentUser) n = GrokAuth.currentUser() || "";
+  } catch (e) {}
+  n = String(n || "").trim();
+  if (!n || /^player$/i.test(n)) return "";
+  return n.split(/\s+/)[0];
+}
+function welcomeText(name) {
+  return "Hey" + (name ? " " + name : "") + "! I'm **Grok**. I can chat, help with homework (math with steps, science, essays, history), quiz you, and translate Spanish/French vocab. You can also paste a screenshot (Ctrl+V) of your homework and I'll read it. What's up?";
+}
+function syncUserName(updateGreeting) {
+  var authName = getSignedInFirstName();
+  if (authName && (!ctx.customName || ctx.authName !== authName)) {
+    ctx.name = authName;
+    ctx.authName = authName;
+    ctx.customName = false;
+  }
+  if (updateGreeting && ctx.name && msgs.length && msgs[0].r === "bot" && /^Hey\b[^!]*! I'm \*\*Grok\*\*/.test(msgs[0].t)) {
+    var nextTxt = welcomeText(ctx.name);
+    if (msgs[0].t !== nextTxt) {
+      msgs[0].t = nextTxt;
+      var firstBubble = chatEl.querySelector(".msg.bot .bubble");
+      if (firstBubble) firstBubble.innerHTML = renderMd(nextTxt);
+      saveState();
+    }
+  }
+}
+function welcome() {
+  syncUserName(false);
+  addMsg("bot", welcomeText(ctx.name));
 }
 function finishReply(tp, reply, ocr) {
   tp.remove();
@@ -1845,7 +1872,8 @@ document.getElementById("newchat").onclick = function () {
 loadState();
 if (msgs.length) { msgs.forEach(function (m) { addMsg(m.r, m.t, false, m.thumb || null, m.r === "user" && m.thumb === ""); }); } else welcome();
 setMode(ctx.mode || "grok", false);
-try { if (window.GrokAuth && GrokAuth.whenReady) GrokAuth.whenReady().then(function () { var n = GrokAuth.currentUser && GrokAuth.currentUser(); if (n && !ctx.name) { ctx.name = String(n).split(" ")[0]; saveState(); } }); } catch (e) {}
+syncUserName(true);
+try { if (window.GrokAuth && GrokAuth.whenReady) GrokAuth.whenReady().then(function () { syncUserName(true); setTimeout(function () { syncUserName(true); }, 800); }); } catch (e) {}
 window.FakeGrok = { respond: respond, ctx: ctx, version: VERSION };
 inputEl.focus();
 })();
