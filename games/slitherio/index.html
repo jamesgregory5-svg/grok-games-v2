@@ -88,14 +88,14 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function angDiff(a, b) { var d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; }
 
 // ---------------- config ----------------
-var ARENA = 2800;
+var ARENA = 5000; // v2.4.96: arena radius 2800 -> 5000 (~1.8x, ~3.2x area)
 var SPACING = 7;          // arc length between stored path points
 var SEG_STEP = 9;         // distance between drawn segments
 var CELL = 180;
 var BASE_SPEED = 165, BOOST_SPEED = 365;
-var BOT_COUNT = 13;
-var FOOD_TARGET = 650;
-var FOOD_MAX = 1100;
+var BOT_COUNT = 22; // v2.4.96: 13 -> 22
+var FOOD_TARGET = 2070; // v2.4.96: 650 -> 2070 (same density on ~3.2x area)
+var FOOD_MAX = 3500; // v2.4.96: 1100 -> 3500
 
 // ---------------- canvas ----------------
 var cv = $("c"), ctx = cv.getContext("2d", { alpha: false });
