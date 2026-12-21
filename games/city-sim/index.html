@@ -27966,7 +27966,7 @@ void main() {
     { id: "glass", name: "Hill Glass", slot: 6, kind: "gun", model: "sniper", dmg: 72, range: 140, rate: 0.72, mag: 5, reserve: 20, price: 1240, spread: 6e-3, recoil: 0.08, sound: "sniper", zoom: 2.6 },
     { id: "lance", name: "Laser Rifle", slot: 6, kind: "gun", model: "laser", dmg: 13, range: 120, rate: 9, mag: 999, reserve: 999, price: 1500, spread: 4e-3, recoil: 6e-3, sound: "mpistol", laser: true, heat: 0.05 },
     { id: "mill", name: "Reach Mill", slot: 6, kind: "gun", model: "lmg", dmg: 18, range: 64, rate: 9.4, mag: 100, reserve: 200, price: 1480, spread: 0.05, recoil: 0.065, sound: "lmg" },
-    { id: "loft", name: "Wharf Loft", slot: 7, kind: "launch", model: "gl", dmg: 110, radius: 5.8, range: 48, rate: 0.65, mag: 1, reserve: 8, price: 1320, spread: 0.02, recoil: 0.1, sound: "gl", fuse: 2.5 },
+    { id: "loft", name: "Wharf Loft", slot: 7, kind: "launch", model: "gl", dmg: 110, radius: 9, range: 48, rate: 0.65, mag: 1, reserve: 8, price: 1320, spread: 0.02, recoil: 0.1, sound: "gl", fuse: 2.5 },
     { id: "bolt", name: "Pier Bolt", slot: 7, kind: "gun", model: "crossbow", dmg: 58, range: 55, rate: 0.85, mag: 1, reserve: 16, price: 740, spread: 0.01, recoil: 0.04, sound: "throw" },
     { id: "kiln", name: "Kiln hose", slot: 7, kind: "flame", model: "kiln", dmg: 7, range: 8.5, rate: 14, mag: 60, reserve: 60, price: 900, spread: 0.08, recoil: 4e-3, sound: "molotov", fire: true },
     { id: "charge", name: "Harbor charge", slot: 8, kind: "throw", model: "charge", dmg: 95, radius: 6.5, rate: 0.9, ammo: 4, price: 110, fuse: 1.6, sound: "throw" },
@@ -31021,6 +31021,87 @@ void main() {
       if (d < t.w.radius) damageCar(c, t.w.dmg * (1 - d / t.w.radius), pos);
     }
     raiseHeat(p, 2);
+    // v2.4.88: bigger Grenade Launcher explosion visuals (radius 5.8 -> 9)
+    if (t.w && t.w.id === "loft" && !t.w.rocket) { try { glBlastFx(pos, t.w.radius || 9); } catch (e) {} }
+  }
+  // ---------- v2.4.88: big Grenade Launcher blast visuals
+  var GLB = null;
+  function glBlastInit() {
+    if (GLB) return GLB;
+    const ringTex = (() => {
+      const c = document.createElement("canvas"); c.width = c.height = 128;
+      const x = c.getContext("2d");
+      const g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(0.72, "rgba(255,255,255,0)");
+      g.addColorStop(0.86, "rgba(255,255,255,0.95)"); g.addColorStop(0.95, "rgba(255,255,255,0.5)"); g.addColorStop(1, "rgba(255,255,255,0)");
+      x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+      return new CanvasTexture(c);
+    })();
+    GLB = {
+      items: [],
+      ballGeo: new SphereGeometry(1, 14, 10),
+      ringGeo: new CircleGeometry(1, 40),
+      ballMat: new MeshBasicMaterial({ color: 16755232, transparent: true, opacity: 0.9, depthWrite: false, blending: AdditiveBlending, toneMapped: false }),
+      coreMat: new MeshBasicMaterial({ color: 16777130, transparent: true, opacity: 1, depthWrite: false, blending: AdditiveBlending, toneMapped: false }),
+      ringMat: new MeshBasicMaterial({ color: 16764040, map: ringTex, transparent: true, opacity: 0.9, depthWrite: false, blending: AdditiveBlending, side: DoubleSide, toneMapped: false })
+    };
+    return GLB;
+  }
+  function glBlastFx(pos, R) {
+    if (!api2 || !api2.worldScene) return;
+    const B = glBlastInit();
+    const gy = api2.groundAt ? api2.groundAt(pos.x, pos.z) : 0;
+    const y = Math.max(pos.y || 0, gy) + 0.9;
+    const mk = (geo, mat) => { const m = new Mesh(geo, mat.clone()); m.frustumCulled = false; m.renderOrder = 8; api2.worldScene.add(m); return m; };
+    const ball = mk(B.ballGeo, B.ballMat); ball.position.set(pos.x, y, pos.z);
+    const core = mk(B.ballGeo, B.coreMat); core.position.set(pos.x, y, pos.z);
+    const ring = mk(B.ringGeo, B.ringMat); ring.rotation.x = -Math.PI / 2; ring.position.set(pos.x, gy + 0.12, pos.z);
+    const light = takeFxLight(16755232, 60, R * 3.2, pos.x, y + 0.6, pos.z, 0.55);
+    B.items.push({ ball, core, ring, light, t: 0, life: 0.75, R });
+    for (let i = 0; i < 26; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 7;
+      ffxFlame(pos.x + Math.cos(a) * 0.4, y + (Math.random() - 0.3) * 0.8, pos.z + Math.sin(a) * 0.4, Math.cos(a) * sp, 1.5 + Math.random() * 5, Math.sin(a) * sp, 0.45 + Math.random() * 0.4, 0.6 + Math.random() * 0.5, 1.8 + Math.random() * 1.4, 1.2);
+    }
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 6 + Math.random() * 10;
+      ffxEmber(pos.x, y, pos.z, Math.cos(a) * sp, 2 + Math.random() * 7, Math.sin(a) * sp);
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = Math.random() * Math.PI * 2, d = Math.random() * R * 0.45;
+      ffxSmoke(pos.x + Math.cos(a) * d, y + 0.4 + Math.random() * 1.6, pos.z + Math.sin(a) * d, true);
+    }
+    try {
+      const pl = api2.player && api2.player(), L = api2.look && api2.look();
+      if (pl && L) {
+        const d = Math.hypot(pl.x - pos.x, pl.z - pos.z);
+        const k = Math.max(0, 1 - d / (R * 3.2)) * 0.16;
+        if (k > 0) { L.pitch = Math.max(-0.85, Math.min(0.85, (L.pitch || 0) + (Math.random() - 0.3) * k)); L.yaw = (L.yaw || 0) + (Math.random() - 0.5) * k; }
+      }
+    } catch (e) {}
+  }
+  function glBlastStep(dt) {
+    if (!GLB) return;
+    const B = GLB;
+    for (let i = B.items.length - 1; i >= 0; i--) {
+      const b = B.items[i];
+      b.t += dt;
+      const k = Math.min(1, b.t / b.life);
+      const e = 1 - Math.pow(1 - k, 2.2);
+      const bs = 0.6 + e * b.R * 0.62;
+      b.ball.scale.setScalar(bs);
+      b.ball.material.opacity = 0.9 * (1 - k) * (1 - k);
+      const cs = 0.4 + Math.min(1, k * 3) * b.R * 0.3;
+      b.core.scale.setScalar(cs * (1 - k * 0.5));
+      b.core.material.opacity = Math.max(0, 1 - k * 2.2);
+      const rs = 0.5 + e * b.R * 1.15;
+      b.ring.scale.set(rs, rs, 1);
+      b.ring.material.opacity = 0.9 * (1 - k);
+      if (b.light && b.light.busy && b.light.light) b.light.light.intensity = 60 * (1 - k);
+      if (k >= 1) {
+        for (const m of [b.ball, b.core, b.ring]) { if (m.parent) m.parent.remove(m); try { m.material.dispose(); } catch (x) {} }
+        B.items.splice(i, 1);
+      }
+    }
   }
   function stepFx(dt) {
     try {
@@ -31110,6 +31191,7 @@ void main() {
       }
     }
     try { ffxStep(dt); } catch (e) {}
+    try { glBlastStep(dt); } catch (e) {}
     try { laserStep(dt); } catch (e) {}
     if (flashT > 0) {
       flashT -= dt;
