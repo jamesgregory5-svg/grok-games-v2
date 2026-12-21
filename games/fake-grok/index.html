@@ -99,14 +99,14 @@
       <textarea id="input" rows="1" placeholder="Ask Grok anything — math, science, essays, history, or just chat" autocomplete="off"></textarea>
       <button class="send" id="send" type="submit" aria-label="Send">&#8593;</button>
     </form>
-    <div class="fine">Grok runs fully offline in your browser. Always double-check important answers.</div>
+    <div class="fine" id="fine">Checking live AI connection... Always double-check important answers.</div>
   </div>
 </footer>
 <div class="dropover" id="dropover" hidden><div>Drop your screenshot to send it to Grok</div></div>
 <script>
 (function () {
 "use strict";
-var VERSION = "2.4.91";
+var VERSION = "2.4.92";
 var LS = "gg_fakegrok_v1";
 
 var GBADGE = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><defs><linearGradient id=\"gg1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1a1f28\"/><stop offset=\"1\" stop-color=\"#050608\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"8\" fill=\"url(#gg1)\" stroke=\"#3a414c\"/><path d=\"M20.6 11.1 A5.8 5.8 0 1 0 21.6 15.7\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/><path d=\"M16.4 15.6 H21.8 V19.6\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/></svg>";
@@ -3837,6 +3837,51 @@ function finishReply(tp, reply, ocr) {
   saveState();
   inputEl.focus();
 }
+/* ---------------- v2.4.92: live Grok AI via Cloudflare Worker (falls back to built-in engine) ---------------- */
+var LIVE_AI_URL = "https://grok-hub-ai.grokgameshub.workers.dev";
+function setLiveStatus(state) {
+  var el = document.getElementById("fine"); if (!el) return;
+  el.textContent = (state === "live" ? "Live AI connected" : state === "offline" ? "Offline mode (live AI blocked/unreachable)" : "Checking live AI connection...") + ". Always double-check important answers.";
+}
+function liveHistory() {
+  var h = [];
+  msgs.forEach(function (m) {
+    var t = String(m.t || "");
+    if (m.thumb !== undefined && m.thumb !== null && m.r === "user") t = (t ? t + " " : "") + "[sent a screenshot]";
+    if (!t.trim()) return;
+    h.push({ role: m.r === "bot" ? "assistant" : "user", content: t });
+  });
+  return h.slice(-16);
+}
+function askLive(text, imageDataUrl, timeoutMs) {
+  var history = liveHistory();
+  if (text != null && (!history.length || history[history.length - 1].role !== "user")) history.push({ role: "user", content: String(text) });
+  var body = { messages: history, mode: ctx.mode || "grok", userName: ctx.name || "" };
+  if (imageDataUrl) body.imageDataUrl = imageDataUrl;
+  var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  var timer = null;
+  var timeout = new Promise(function (_, rej) { timer = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) {} rej(new Error("live timeout")); }, timeoutMs); });
+  var req = fetch(LIVE_AI_URL + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctrl ? ctrl.signal : undefined })
+    .then(function (r) { if (!r.ok) throw new Error("live http " + r.status); return r.json(); })
+    .then(function (j) { if (!j || !j.ok || !j.reply || !String(j.reply).trim()) throw new Error("live empty"); setLiveStatus("live"); return String(j.reply).trim(); });
+  return Promise.race([req, timeout]).then(function (v) { clearTimeout(timer); return v; }, function (e) { clearTimeout(timer); setLiveStatus("offline"); throw e; });
+}
+function liveImageData(src) {
+  return loadImg(src).then(function (im) {
+    var w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, k = Math.min(1, 1280 / Math.max(1, w));
+    var c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.82);
+  });
+}
+(function () {
+  try {
+    var hc = typeof AbortController !== "undefined" ? new AbortController() : null;
+    var ht = setTimeout(function () { try { if (hc) hc.abort(); } catch (e) {} }, 8000);
+    fetch(LIVE_AI_URL + "/health", { signal: hc ? hc.signal : undefined, cache: "no-store" }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { clearTimeout(ht); setLiveStatus(j && j.ok ? "live" : "offline"); }, function () { clearTimeout(ht); setLiveStatus("offline"); });
+  } catch (e) { setLiveStatus("offline"); }
+})();
 function send(text) {
   text = String(text || "").trim();
   if (busy) return;
@@ -3848,7 +3893,7 @@ function send(text) {
   var tp = typing();
   var started = Date.now();
   var cursed = !!(window.GrokBotChat && GrokBotChat.isCurse(text));
-  var job = cursed ? Promise.resolve(GrokBotChat.clapback("grok", {})) : respondSmart(text);
+  var job = cursed ? Promise.resolve(GrokBotChat.clapback("grok", {})) : askLive(text, null, 45000).catch(function () { return respondSmart(text); });
   job.then(function (reply) {
     setTimeout(function () { finishReply(tp, reply); }, Math.max(0, 350 + Math.random() * 400 - (Date.now() - started)));
   }, function () { finishReply(tp, "Oops, something glitched on that one. Try rephrasing it?"); });
@@ -4049,6 +4094,10 @@ function sendImage(caption) {
   var tp = typing();
   tp.querySelector(".bubble").innerHTML = '<span class="tlabel">Reading screenshot...</span><span></span><span></span><span></span>';
   var timeout = new Promise(function (_, rej) { setTimeout(function () { rej(new Error("OCR timeout")); }, 60000); });
+  liveImageData(img.full).then(function (du) { return askLive(null, du, 45000); }).then(function (reply) {
+    finishReply(tp, reply);
+  }, function () {
+  tp.querySelector(".bubble").innerHTML = '<span class="tlabel">Reading screenshot...</span><span></span><span></span><span></span>';
   Promise.race([ocrImage(img.ocr || img.full), timeout]).then(function (ocr) {
     ocr = fixScienceOCR(ocr || "");
     if (!ocr || ocr.replace(/[^a-z0-9]/gi, "").length < 2) {
@@ -4062,6 +4111,7 @@ function sendImage(caption) {
     if (window.console) console.error(e);
     var msg = "I got your screenshot, but the text reader couldn't run" + (typeof navigator !== "undefined" && navigator.onLine === false ? " because you're offline" : " (it has to download the first time, and this network may be blocking it)") + ". 📷 Please paste or type the problem text here" + (caption && !isCommandOnly(caption) ? " (along with your note)" : "") + " and I'll solve it step-by-step.";
     finishReply(tp, msg);
+  });
   });
 }
 function autosize() { inputEl.style.height = "auto"; inputEl.style.height = Math.min(140, inputEl.scrollHeight) + "px"; }
