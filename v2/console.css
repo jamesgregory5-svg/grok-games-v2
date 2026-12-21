@@ -126,3 +126,41 @@ body.cd .cd-box .online-panel { margin:10px auto; max-width:760px; width:100%; b
 body.cd .gs-shop { background:transparent; }
 body.cd.cd-leaving .cd-hero, body.cd.cd-leaving .hub { opacity:0; transform:translateY(10px); }
 body.cd .cd-hero, body.cd .hub { transition:opacity .24s cubic-bezier(0.22,1,0.36,1),transform .24s cubic-bezier(0.22,1,0.36,1); }
+
+/* v2.4.85 Cyber Violet Theme (same layout) */
+html, body.cd, body.cd #app { background:#090714 !important; color:#f3f0ff; }
+body.cd header.nav { background:rgba(15,10,32,.84) !important; border:1px solid rgba(168,85,247,.32) !important; box-shadow:0 10px 34px rgba(10,4,26,.65),0 0 24px rgba(139,92,246,.14) !important; }
+body.cd header.nav .navlinks a, body.cd header.nav .navlinks button { color:#c4b5fd !important; }
+body.cd header.nav .navlinks a:hover, body.cd header.nav .navlinks button:hover { color:#fff !important; }
+body.cd header.nav .navlinks a.on, body.cd header.nav .navlinks button.on { background:linear-gradient(135deg,#8b5cf6,#ec4899) !important; color:#ffffff !important; box-shadow:0 4px 16px rgba(139,92,246,.45); }
+body.cd .userbar #pass-chip { background:rgba(139,92,246,.16) !important; border:1px solid rgba(168,85,247,.28); color:#f3f0ff !important; }
+body.cd .cd-xp { background:#140d29 !important; color:#e879f9 !important; border:1.5px solid #a855f7 !important; box-shadow:0 0 14px rgba(168,85,247,.25); }
+.cd-hero { background:#090714 !important; }
+.cd-hero .shade { background:linear-gradient(90deg,rgba(9,7,20,.94) 0%,rgba(16,10,36,.62) 45%,rgba(9,7,20,.28) 100%),linear-gradient(0deg,#090714 0%,rgba(9,7,20,0) 45%) !important; }
+.cd-hero .art::after { background:linear-gradient(90deg,#090714 0%,rgba(9,7,20,.78) 22%,rgba(9,7,20,0) 60%),linear-gradient(0deg,#090714 0%,rgba(9,7,20,0) 22%),linear-gradient(180deg,#090714 0%,rgba(9,7,20,0) 18%),linear-gradient(270deg,#090714 0%,rgba(9,7,20,0) 10%) !important; }
+.cd-hero .kicker { color:#ec4899 !important; text-shadow:0 0 18px rgba(236,72,153,.45); }
+.cd-hero h2 { color:#faf5ff !important; }
+.cd-hero p { color:#cfc5e8 !important; }
+.cd-play { background:linear-gradient(135deg,#8b5cf6 0%,#ec4899 100%) !important; color:#ffffff !important; box-shadow:0 8px 28px rgba(139,92,246,.45),0 0 18px rgba(236,72,153,.28) !important; }
+.cd-play, .cd-play * { color:#ffffff !important; }
+.cd-xpinfo { background:rgba(139,92,246,.12) !important; color:#ede9fe !important; border:1px solid rgba(168,85,247,.32) !important; }
+.cd-xpinfo b { color:#f472b6 !important; }
+.cd-shelf { background:#090714 !important; }
+.cd-shelf h3 { color:#a78bfa !important; }
+body.cd .cd-row .tile .art, body.cd .cd-row .mini .ic { border-color:rgba(168,85,247,.2) !important; }
+body.cd .cd-row .mini b, body.cd .cd-row .tile::after { color:#d8cef5 !important; }
+body.cd .cd-row .on .art, body.cd .cd-row .on .ic { border-color:#c084fc !important; box-shadow:0 0 0 2px #a855f7,0 0 28px rgba(236,72,153,.55) !important; }
+body.cd .cd-row .on::after, body.cd .cd-row .mini.on b { color:#ffffff !important; }
+.cd-arrow { border-color:rgba(168,85,247,.55) !important; background:rgba(18,12,38,.9) !important; color:#e879f9 !important; }
+body.cd .cd-ov { background:#090714 !important; }
+body.cd .cd-box { background:radial-gradient(1200px 600px at 50% -10%,#24144a 0%,#090714 62%) !important; }
+body.cd .cd-box iframe { background:#090714 !important; }
+body.cd .cd-box .online-panel { background:#151128 !important; border-color:rgba(168,85,247,.35) !important; color:#f3f0ff !important; }
+.gs-cats { border-bottom-color:rgba(168,85,247,.25) !important; }
+.gs-cats button { background:#17112b !important; color:#e9d5ff !important; border-color:rgba(168,85,247,.45) !important; }
+.gs-cats button.on { background:linear-gradient(135deg,#8b5cf6,#ec4899) !important; color:#ffffff !important; border-color:transparent !important; }
+.gs-bal { color:#f472b6 !important; }
+.gs-item { background:#151128 !important; border-color:rgba(168,85,247,.3) !important; }
+.gs-item.eq { border-color:#ec4899 !important; box-shadow:0 0 0 1px #ec4899,0 0 20px rgba(236,72,153,.35) !important; }
+.gs-item button { background:linear-gradient(135deg,#8b5cf6,#ec4899) !important; color:#ffffff !important; }
+.gs-item button.alt { background:#21173d !important; color:#f3f0ff !important; border-color:rgba(168,85,247,.5) !important; }
