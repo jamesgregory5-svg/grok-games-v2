@@ -274,14 +274,4 @@
   }
   new MutationObserver(build).observe(tiles, { childList: true });
   build();
-  // v2.4.79: small Panic button in the hub top bar (shortcut hint)
-  (function () {
-    var nav = document.getElementById("navlinks"); if (!nav || document.getElementById("gg-panic-btn")) return;
-    var b = document.createElement("button");
-    b.type = "button"; b.id = "gg-panic-btn"; b.textContent = "Panic (` / Shift+Esc)";
-    b.title = "Jump straight to CBSD ClassLink (` or Shift+Esc).";
-    b.style.cssText = "margin-left:6px;padding:3px 9px;font:600 11px Arial,Helvetica,sans-serif;color:#9aa3ad;background:transparent;border:1px solid #3a424b;border-radius:999px;cursor:pointer;opacity:.8;white-space:nowrap";
-    b.addEventListener("click", function () { if (window.GGPanic) window.GGPanic.on(); });
-    nav.parentNode.insertBefore(b, nav.nextSibling);
-  })();
 })();

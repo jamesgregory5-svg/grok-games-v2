@@ -1868,7 +1868,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.80";
+    var LOADED = "2.4.81";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -2039,14 +2039,13 @@
     }
     window.addEventListener("keydown", function (e) {
       var isShiftEsc = e.key === "Escape" && e.shiftKey;
-      var isAltP = e.altKey && !e.ctrlKey && !e.metaKey && e.code === "KeyP";
-      var isTick = e.code === "Backquote" && !e.ctrlKey && !e.metaKey && !e.altKey;
-      if (isShiftEsc || isAltP) {
+      var isPeriod = (e.key === "." || e.code === "Period") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey;
+      if (isShiftEsc) {
         e.preventDefault(); e.stopImmediatePropagation();
         if (!e.repeat) go();
         return;
       }
-      if (isTick && !isTyping(document.activeElement)) {
+      if (isPeriod && !isTyping(document.activeElement)) {
         e.preventDefault(); e.stopImmediatePropagation();
         if (!e.repeat) go();
       }
