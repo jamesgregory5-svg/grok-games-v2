@@ -41,7 +41,7 @@
     else if (r > cur + row.clientWidth - 40) glideTo(row, r - row.clientWidth + 60);
   }
 
-  var THUMBS = { plague: "plague.jpg", impostor: "impostor.jpg", uno: "uno.jpg", deeeepio: "deeeepio.svg", holeio: "holeio.svg", slitherio: "slitherio.svg", chess: "chess.svg", hillio: "hillio.jpg", tankio: "tankio.svg", "grok-snake": "grok-snake.svg", g2048: "g2048.svg", "2048": "g2048.svg", "mlb-gm": "../img/mlb.jpg", "grok-blast": "grok-blast.svg", "grok-asylum": "grok-asylum.svg", feed: "feed.svg", "fake-grok": "fake-grok.svg" };
+  var THUMBS = { plague: "plague.jpg", impostor: "impostor.jpg", uno: "uno.jpg", deeeepio: "deeeepio.svg", holeio: "holeio.svg", slitherio: "slitherio.svg", chess: "chess.svg", hillio: "hillio.jpg", tankio: "tankio.svg", "grok-snake": "grok-snake.svg", g2048: "g2048.svg", "2048": "g2048.svg", "mlb-gm": "../img/mlb.jpg", "grok-blast": "grok-blast.svg", "grok-asylum": "grok-asylum.svg", feed: "feed.svg", "fake-grok": "fake-grok.jpg" };
   var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
 
   function entry(el) {
