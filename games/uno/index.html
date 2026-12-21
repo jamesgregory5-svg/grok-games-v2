@@ -111,7 +111,8 @@ input.code{text-transform:uppercase;width:120px;letter-spacing:4px;font-weight:8
 #turnInfo{position:absolute;left:50%;top:44%;transform:translate(-50%,150px);text-align:center;z-index:5;font-weight:800;font-size:15px;text-shadow:0 2px 4px rgba(0,0,0,.6);white-space:nowrap}
 #turnInfo .timer{display:inline-block;margin-left:8px;min-width:34px;color:#ffe066}
 #turnInfo .timer.low{color:#ff6b6b}
-#colorTag{position:absolute;left:50%;top:44%;transform:translate(-50%,-150px);font-weight:900;font-size:13px;letter-spacing:2px;padding:3px 12px;border-radius:999px;background:rgba(0,0,0,.45);z-index:5}
+#colorTag{flex:none;white-space:nowrap;font-weight:900;font-size:13px;letter-spacing:2px;padding:4px 14px;border-radius:999px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.18);margin-right:4px}
+#colorTag:empty{display:none}
 #me{position:absolute;left:0;right:0;bottom:0;height:210px;z-index:10;pointer-events:none}
 #hand{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;align-items:flex-end;justify-content:center;pointer-events:auto;height:170px}
 #hand .card{--cw:92px;margin-left:var(--ov,-30px);transition:transform .18s,filter .18s,box-shadow .18s;cursor:default;transform:translateY(14px)}
@@ -158,6 +159,8 @@ input.code{text-transform:uppercase;width:120px;letter-spacing:4px;font-weight:8
  #dirRing{transform:translate(-50%,-50%) scale(.8)}
  #log{display:none}
  #chat{width:170px}
+ #colorTag{font-size:11px;letter-spacing:1px;padding:3px 9px}
+ .gbar .muted{display:none}
  .opp .av{width:42px;height:42px;font-size:18px}
  #me{height:170px}
 }
@@ -211,6 +214,7 @@ input.code{text-transform:uppercase;width:120px;letter-spacing:4px;font-weight:8
     <span class="code" id="gameCode"></span>
     <span class="muted" id="gameRules"></span>
     <span class="sp"></span>
+    <div id="colorTag"></div>
     <button class="iconbtn" id="btnChat" title="Chat">💬</button>
     <button class="iconbtn" id="muteG" title="Sound">🔊</button>
   </div>
@@ -221,7 +225,6 @@ input.code{text-transform:uppercase;width:120px;letter-spacing:4px;font-weight:8
       <div class="pile" id="discardPile"><div id="colorRing"></div></div>
       <div id="stackBadge" class="hidden"></div>
     </div>
-    <div id="colorTag"></div>
     <div id="turnInfo"></div>
     <div id="log"></div>
     <div id="me">
