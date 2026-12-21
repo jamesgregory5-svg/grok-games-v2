@@ -353,16 +353,19 @@ service cloud.firestore {
     function titleReq() {
       return { "Rookie": 250, "Regular": 1000, "Grinder": 1750, "Sharpshooter": 2250,
                "Duel King": 3000, "Ace": 3750, "Hustler": 4250, "Legend": 5000,
-               "Contender": 5750, "Veteran": 6500, "Hotshot": 7250, "Pro": 8000, "All-Star": 8750, "MVP": 9500, "Champion": 10250, "Master": 11000, "Elite": 11750, "Icon": 12500, "Titan": 13250, "Mythic": 14000, "Immortal": 14750, "GOAT": 15000};
+               "Contender": 5750, "Veteran": 6500, "Hotshot": 7250, "Pro": 8000, "All-Star": 8750, "MVP": 9500, "Champion": 10250, "Master": 11000, "Elite": 11750, "Icon": 12500, "Titan": 13250, "Mythic": 14000, "Immortal": 14750, "GOAT": 15000,
+               "Maverick": 15750, "Striker": 16250, "Clutch": 17000, "Phenom": 17500, "Dynasty": 18250, "Overlord": 18750, "Apex": 19500, "Sovereign": 20000, "Paragon": 20750, "Ascendant": 21250, "Supreme": 22000, "Unstoppable": 22500, "Warlord": 23250, "Virtuoso": 23750, "Luminary": 24500, "Oracle": 25000, "Emperor": 25750, "Celestial": 26250, "Conqueror": 27000, "Invincible": 27500, "Transcendent": 28250, "Ascended": 28750, "Timeless": 29500, "Prestige": 30000};
     }
     function frameReq() {
       return { "silver": 750, "neon": 1500, "gold": 2500, "fire": 3500, "rainbow": 4500, "legend": 5000,
-               "ice": 5500, "sunset": 6250, "toxic": 7000, "royal": 7750, "ocean": 8500, "plasma": 9250, "shadow": 10000, "candy": 10750, "solar": 11500, "aurora": 12250, "diamond": 13000, "galaxy": 13750, "champion": 14500, "goat": 15000};
+               "ice": 5500, "sunset": 6250, "toxic": 7000, "royal": 7750, "ocean": 8500, "plasma": 9250, "shadow": 10000, "candy": 10750, "solar": 11500, "aurora": 12250, "diamond": 13000, "galaxy": 13750, "champion": 14500, "goat": 15000,
+               "storm": 15500, "lava": 16250, "comet": 16750, "pearl": 17500, "ember": 18000, "frost": 18750, "nova": 19250, "prism": 20000, "eclipse": 20500, "cobalt": 21250, "ruby": 21750, "emerald": 22500, "onyx": 23000, "blaze": 23750, "mist": 24250, "crown": 25000, "nebula": 25500, "cosmic": 26250, "phantom": 26750, "infinity": 27500, "eternal": 28000, "ascended": 28750, "radiant": 29250, "prestige": 30000};
     }
     function colorReq() {
       return { "#22d3ee": 500, "#84cc16": 1250, "#fb7185": 2000, "#f59e0b": 2750,
                "#34d399": 3250, "#4f46e5": 4000, "#1e293b": 4750,
-               "#ff3fb4": 5250, "#00f0ff": 6000, "#a855f7": 6750, "#fde047": 7500, "#fb923c": 8250, "#2dd4bf": 9000, "#f472b6": 9750, "#bef264": 10500, "#60a5fa": 11250, "#c084fc": 12000, "#facc15": 12750, "#4ade80": 13500, "#f87171": 14250};
+               "#ff3fb4": 5250, "#00f0ff": 6000, "#a855f7": 6750, "#fde047": 7500, "#fb923c": 8250, "#2dd4bf": 9000, "#f472b6": 9750, "#bef264": 10500, "#60a5fa": 11250, "#c084fc": 12000, "#facc15": 12750, "#4ade80": 13500, "#f87171": 14250,
+               "#0ea5e9": 15250, "#d946ef": 16000, "#14b8a6": 16500, "#f43f5e": 17250, "#8b5cf6": 17750, "#65a30d": 18500, "#ea580c": 19000, "#0891b2": 19750, "#9333ea": 20250, "#be123c": 21000, "#1d4ed8": 21500, "#a21caf": 22250, "#b45309": 22750, "#047857": 23500, "#0369a1": 24000, "#86198f": 24750, "#ca8a04": 25250, "#0f766e": 26000, "#4338ca": 26500, "#dc2626": 27250, "#4d7c0f": 27750, "#e879f9": 28500, "#67e8f9": 29000, "#fda4af": 29750};
     }
     function baseColors() {
       return ["#111111", "#e11d48", "#f97316", "#eab308", "#16a34a", "#0d9488",

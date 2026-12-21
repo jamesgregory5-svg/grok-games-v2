@@ -14,7 +14,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   * { box-sizing: border-box; }
   html, body { margin: 0; background: #fff; color: #111; font-family: "Inter Tight", system-ui, -apple-system, "Segoe UI", sans-serif; font-weight: 500; -webkit-font-smoothing: antialiased; }
   button, select { font: inherit; color: inherit; }
-  .app { width: min(760px, 100%); margin: 0 auto; min-height: 100vh; border-left: 1px solid #f0f0f0; border-right: 1px solid #f0f0f0; padding-bottom: 30px; }
+  .app { width: min(1100px, 100%); margin: 0 auto; min-height: 100vh; border-left: 1px solid #f0f0f0; border-right: 1px solid #f0f0f0; padding-bottom: 30px; }
   .top { display: flex; align-items: center; gap: 10px; min-height: 56px; padding: 10px 14px; border-bottom: 1px solid #ececec; }
   .top h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.04em; flex: 1; }
   .btn { height: 36px; padding: 0 12px; border: 1px solid #e6e6e6; border-radius: 8px; background: #fff; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; text-decoration: none; color: #111; }
@@ -38,6 +38,17 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   .tier .r { font-size: 13px; font-weight: 650; }
   .tier .lock { font-size: 11px; color: #999; margin-top: auto; }
   .tier.got .lock { color: #16a34a; font-weight: 650; }
+  .tier.ms { border-color: #f59e0b; background: linear-gradient(160deg, #fffbeb, #fff); }
+  .tier.ms.got { border-color: #16a34a; background: linear-gradient(160deg, #f3fbf5, #fffbeb); }
+  .tier.ms .n::after { content: " \2605 MILESTONE"; color: #d97706; }
+  .tier.cap { border-color: #7c3aed; background: linear-gradient(160deg, #f5f3ff, #fdf2f8); grid-column: span 2; }
+  .tier.cap .n::after { content: " \1F451 CAPSTONE"; color: #7c3aed; }
+  .trackhead { display: flex; align-items: center; gap: 8px; margin: 22px 16px 8px; flex-wrap: wrap; }
+  .trackhead h2 { margin: 0; flex: 1; }
+  .trackhead .cnt { font-size: 12px; color: #777; }
+  .ovbar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; margin: 0 16px 10px; }
+  .ovbar i { display: block; height: 100%; background: linear-gradient(90deg, #7c3aed, #db2777); }
+  .btn.sm { height: 30px; padding: 0 10px; font-size: 12px; }
   .chipc { width: 24px; height: 24px; border-radius: 50%; display: inline-block; vertical-align: middle; }
   .ttl { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 9px; background: #f1f1f1; }
   .earn { margin: 0 16px; border: 1px solid #f0f0f0; border-radius: 12px; }
@@ -81,11 +92,12 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   "use strict";
   var S = window.GGSocial, $ = function (id) { return document.getElementById(id); }, esc = S.esc;
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var pass = null;
+  var pass = null, scrolled = false;
+  var MAX_TIER = 120;
   function rewardHtml(r) {
     if (r.type === "color") return '<span><span class="chipc" style="background:' + r.v + '"></span> ' + esc(r.label) + '</span>';
     if (r.type === "frame") return '<span>' + S.avatarHtml("x", "A", 26).replace('<span class="gg-av"', '<span class="gg-av" data-frame="' + r.v + '"') + ' ' + esc(r.label) + '</span>';
-    return '<span>Title <span class="ttl">' + esc(r.v) + '</span>' + (r.frame ? " + Legend frame" : "") + '</span>';
+    return '<span>Title <span class="ttl">' + esc(r.v) + '</span>' + (r.frame ? ' + ' + S.avatarHtml("x", "A", 26).replace('<span class="gg-av"', '<span class="gg-av" data-frame="' + r.frame + '"') + ' ' + esc(r.frame.charAt(0).toUpperCase() + r.frame.slice(1)) + ' frame' : "") + '</span>';
   }
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function waysHtml(p, season) {
@@ -114,24 +126,28 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     var p = pass || { xp: 0, top: 0, n: 0, best: 0, days: 0, dayXp: 0, season: GrokAuth.etSeason() };
     var season = GrokAuth.etSeason();
     var xp = p.season === season ? p.xp : 0;
-    var tier = Math.min(60, Math.floor(xp / S.TIER_XP));
-    var into = tier >= 60 ? S.TIER_XP : xp - tier * S.TIER_XP;
+    var tier = Math.min(MAX_TIER, Math.floor(xp / S.TIER_XP));
+    var into = tier >= MAX_TIER ? S.TIER_XP : xp - tier * S.TIER_XP;
     var parts = season.split("-"), y = +parts[0], m = +parts[1];
     var last = new Date(Date.UTC(y, m, 0)).getUTCDate();
     var todayD = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", day: "numeric" }).format(new Date());
     var daysLeft = Math.max(0, last - todayD);
     var prof = S.cachedProfile(S.me()) || {};
     var have = S.unlocked(p.top || 0);
-    var h = '<div class="hero"><div class="k">Season · ' + esc(MONTHS[m - 1] + " " + y) + '</div><div class="t">Tier ' + tier + ' <span style="font-size:16px;opacity:.75">of 60</span></div>' +
-      '<div class="s">' + xp.toLocaleString() + ' XP this season · ' + (tier >= 60 ? "Pass complete!" : (S.TIER_XP - into) + " XP to tier " + (tier + 1)) + '</div>' +
+    var h = '<div class="hero"><div class="k">Season · ' + esc(MONTHS[m - 1] + " " + y) + '</div><div class="t">Tier ' + tier + ' <span style="font-size:16px;opacity:.75">of ' + MAX_TIER + '</span></div>' +
+      '<div class="s">' + xp.toLocaleString() + ' XP this season · ' + (tier >= MAX_TIER ? "Pass complete! Prestige unlocked." : (S.TIER_XP - into) + " XP to tier " + (tier + 1)) + '</div>' +
       '<div class="xpbar"><i style="width:' + Math.round(100 * into / S.TIER_XP) + '%"></i></div>' +
       '<div class="s">Season ends ' + esc(MONTHS[m - 1]) + ' ' + last + ' (' + daysLeft + ' day' + (daysLeft === 1 ? "" : "s") + ' left). Free for everyone. Rewards are cosmetic and stay yours.</div></div>';
     h += '<div class="stats"><div class="stat"><b>' + (p.n || 0) + '</b><span>Day login streak</span></div><div class="stat"><b>' + (p.best || 0) +
       '</b><span>Best streak</span></div><div class="stat"><b>' + (p.season === season ? (p.dayXp || 0) : 0) + '</b><span>XP today · no daily limit</span></div></div>';
     h += waysHtml(p, season);
-    h += '<h2>Rewards</h2><div class="track">' + S.REWARDS.map(function (r) {
+    var unlockedCount = S.REWARDS.filter(function (r) { return (p.top || 0) >= r.tier * S.TIER_XP; }).length;
+    h += '<div class="trackhead"><h2>Rewards</h2><span class="cnt">' + unlockedCount + ' of ' + S.REWARDS.length + ' unlocked</span>' +
+      '<button class="btn sm" id="jump-next" type="button">Jump to my tier</button></div>' +
+      '<div class="ovbar"><i style="width:' + Math.round(100 * unlockedCount / S.REWARDS.length) + '%"></i></div><div class="track">' + S.REWARDS.map(function (r) {
       var need = r.tier * S.TIER_XP, got = (p.top || 0) >= need;
-      return '<div class="tier' + (got ? " got" : "") + (r.tier === tier + 1 ? " next" : "") + '"><span class="n">TIER ' + r.tier + '</span><span class="r">' + rewardHtml(r) + '</span>' +
+      var cls = (got ? " got" : "") + (r.tier === tier + 1 ? " next" : "") + (r.tier === MAX_TIER ? " cap" : (r.tier % 5 === 0 ? " ms" : ""));
+      return '<div class="tier' + cls + '" id="tier-' + r.tier + '"><span class="n">TIER ' + r.tier + '</span><span class="r">' + rewardHtml(r) + '</span>' +
         '<span class="lock">' + (got ? "Unlocked" : need.toLocaleString() + " XP") + '</span></div>';
     }).join("") + '</div>';
     var titles = have.filter(function (r) { return r.type === "title"; });
@@ -151,8 +167,13 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     av = av.replace(/ data-frame="[^"]*"/, "").replace('<span class="gg-av"', '<span class="gg-av"' + (f ? ' data-frame="' + f + '"' : ""));
     el.innerHTML = av + '<div><div style="font-weight:700;font-size:18px">' + esc(S.myName()) + '</div>' + (t ? '<span class="ttl">' + esc(t) + '</span>' : "") + '</div>';
   }
+  function jumpNext() {
+    var el = document.querySelector(".tier.next") || document.getElementById("tier-" + MAX_TIER);
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
   document.addEventListener("change", function (e) { if (e.target.id === "eq-title" || e.target.id === "eq-frame") paintPreview(); });
   document.addEventListener("click", function (e) {
+    if (e.target.id === "jump-next") { jumpNext(); return; }
     if (e.target.id !== "eq-save") return;
     e.target.disabled = true;
     S.saveProfile({ title: $("eq-title").value, frame: $("eq-frame").value }).then(function () {
@@ -162,7 +183,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   });
   S.init().then(function (ok) {
     if (!ok) { $("body").innerHTML = '<div class="empty">The Season Pass works on the online site after you sign in.</div>'; return; }
-    S.db().collection("pass").doc(S.me()).get().then(function (s) { if (s.exists) pass = s.data(); render(); window.__passReady = true; }).catch(function () { render(); });
+    S.db().collection("pass").doc(S.me()).get().then(function (s) { if (s.exists) pass = s.data(); render(); window.__passReady = true; if (!scrolled) { scrolled = true; setTimeout(jumpNext, 300); } }).catch(function () { render(); });
     GrokAuth.onPass(function (p) { pass = p; if (window.__passReady) render(); });
   });
 })();

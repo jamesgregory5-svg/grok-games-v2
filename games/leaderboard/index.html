@@ -169,7 +169,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
           var v = d.data() || {};
           var s = src === "season" ? v.xp : src === "top" ? v.top : src === "streak" ? v.n : v.best;
           if (src === "streak" && v.day < today - 1) return; // streak already broken
-          if (s > 0) rows.push({ uid: d.id, name: v.name || "Player", s: s, sub: src === "season" || src === "top" ? "Tier " + Math.min(20, Math.floor(s / (S.TIER_XP || 250))) : "" });
+          if (s > 0) rows.push({ uid: d.id, name: v.name || "Player", s: s, sub: src === "season" || src === "top" ? "Tier " + Math.min(120, Math.floor(s / (S.TIER_XP || 250))) : "" });
         });
         done(rows);
       };

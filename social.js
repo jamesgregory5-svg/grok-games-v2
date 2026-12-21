@@ -6,7 +6,7 @@
     "#111111", "#e11d48", "#f97316", "#eab308", "#16a34a", "#0d9488",
     "#0284c7", "#2563eb", "#7c3aed", "#c026d3", "#db2777", "#78716c"
   ];
-  // Season pass track: 60 tiers, 250 XP each. Cosmetic only.
+  // Season pass track: 120 tiers, 250 XP each (tiers 61-120 added in v2.4.94). Cosmetic only.
   var TIER_XP = 250;
   var REWARDS = [
     { tier: 1, type: "title", v: "Rookie" }, { tier: 2, type: "color", v: "#22d3ee", label: "Cyan avatar" },
@@ -58,7 +58,67 @@
     { tier: 57, type: "color", v: "#f87171", label: "Crimson avatar" },
     { tier: 58, type: "frame", v: "champion", label: "Champion frame" },
     { tier: 59, type: "title", v: "Immortal" },
-    { tier: 60, type: "title", v: "GOAT", frame: "goat", label: "GOAT title + frame" }
+    { tier: 60, type: "title", v: "GOAT", frame: "goat", label: "GOAT title + frame" },
+    { tier: 61, type: "color", v: "#0ea5e9", label: "Azure avatar" },
+    { tier: 62, type: "frame", v: "storm", label: "Storm frame" },
+    { tier: 63, type: "title", v: "Maverick" },
+    { tier: 64, type: "color", v: "#d946ef", label: "Fuchsia avatar" },
+    { tier: 65, type: "title", v: "Striker", frame: "lava", label: "Striker title + Lava frame" },
+    { tier: 66, type: "color", v: "#14b8a6", label: "Jade avatar" },
+    { tier: 67, type: "frame", v: "comet", label: "Comet frame" },
+    { tier: 68, type: "title", v: "Clutch" },
+    { tier: 69, type: "color", v: "#f43f5e", label: "Ruby avatar" },
+    { tier: 70, type: "title", v: "Phenom", frame: "pearl", label: "Phenom title + Pearl frame" },
+    { tier: 71, type: "color", v: "#8b5cf6", label: "Purple avatar" },
+    { tier: 72, type: "frame", v: "ember", label: "Ember frame" },
+    { tier: 73, type: "title", v: "Dynasty" },
+    { tier: 74, type: "color", v: "#65a30d", label: "Olive avatar" },
+    { tier: 75, type: "title", v: "Overlord", frame: "frost", label: "Overlord title + Frost frame" },
+    { tier: 76, type: "color", v: "#ea580c", label: "Blaze avatar" },
+    { tier: 77, type: "frame", v: "nova", label: "Nova frame" },
+    { tier: 78, type: "title", v: "Apex" },
+    { tier: 79, type: "color", v: "#0891b2", label: "Lagoon avatar" },
+    { tier: 80, type: "title", v: "Sovereign", frame: "prism", label: "Sovereign title + Prism frame" },
+    { tier: 81, type: "color", v: "#9333ea", label: "Amethyst avatar" },
+    { tier: 82, type: "frame", v: "eclipse", label: "Eclipse frame" },
+    { tier: 83, type: "title", v: "Paragon" },
+    { tier: 84, type: "color", v: "#be123c", label: "Garnet avatar" },
+    { tier: 85, type: "title", v: "Ascendant", frame: "cobalt", label: "Ascendant title + Cobalt frame" },
+    { tier: 86, type: "color", v: "#1d4ed8", label: "Cobalt avatar" },
+    { tier: 87, type: "frame", v: "ruby", label: "Ruby frame" },
+    { tier: 88, type: "title", v: "Supreme" },
+    { tier: 89, type: "color", v: "#a21caf", label: "Magenta avatar" },
+    { tier: 90, type: "title", v: "Unstoppable", frame: "emerald", label: "Unstoppable title + Emerald frame" },
+    { tier: 91, type: "color", v: "#b45309", label: "Bronze avatar" },
+    { tier: 92, type: "frame", v: "onyx", label: "Onyx frame" },
+    { tier: 93, type: "title", v: "Warlord" },
+    { tier: 94, type: "color", v: "#047857", label: "Forest avatar" },
+    { tier: 95, type: "title", v: "Virtuoso", frame: "blaze", label: "Virtuoso title + Blaze frame" },
+    { tier: 96, type: "color", v: "#0369a1", label: "Deep sea avatar" },
+    { tier: 97, type: "frame", v: "mist", label: "Mist frame" },
+    { tier: 98, type: "title", v: "Luminary" },
+    { tier: 99, type: "color", v: "#86198f", label: "Plum avatar" },
+    { tier: 100, type: "title", v: "Oracle", frame: "crown", label: "Oracle title + Crown frame" },
+    { tier: 101, type: "color", v: "#ca8a04", label: "Honey avatar" },
+    { tier: 102, type: "frame", v: "nebula", label: "Nebula frame" },
+    { tier: 103, type: "title", v: "Emperor" },
+    { tier: 104, type: "color", v: "#0f766e", label: "Pine avatar" },
+    { tier: 105, type: "title", v: "Celestial", frame: "cosmic", label: "Celestial title + Cosmic frame" },
+    { tier: 106, type: "color", v: "#4338ca", label: "Indigo night avatar" },
+    { tier: 107, type: "frame", v: "phantom", label: "Phantom frame" },
+    { tier: 108, type: "title", v: "Conqueror" },
+    { tier: 109, type: "color", v: "#dc2626", label: "Scarlet avatar" },
+    { tier: 110, type: "title", v: "Invincible", frame: "infinity", label: "Invincible title + Infinity frame" },
+    { tier: 111, type: "color", v: "#4d7c0f", label: "Moss avatar" },
+    { tier: 112, type: "frame", v: "eternal", label: "Eternal frame" },
+    { tier: 113, type: "title", v: "Transcendent" },
+    { tier: 114, type: "color", v: "#e879f9", label: "Orchid glow avatar" },
+    { tier: 115, type: "title", v: "Ascended", frame: "ascended", label: "Ascended title + frame" },
+    { tier: 116, type: "color", v: "#67e8f9", label: "Glacier avatar" },
+    { tier: 117, type: "frame", v: "radiant", label: "Radiant frame" },
+    { tier: 118, type: "title", v: "Timeless" },
+    { tier: 119, type: "color", v: "#fda4af", label: "Blush avatar" },
+    { tier: 120, type: "title", v: "Prestige", frame: "prestige", label: "Prestige title + frame" }
   ];
   var db = null, me = null, myName = "";
   var profCache = {}, profWaiters = {};
@@ -129,6 +189,30 @@
       ".gg-av[data-frame=diamond]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #e0f2fe,0 0 0 6px #7dd3fc,0 0 12px 4px rgba(224,242,254,.7);}" +
       ".gg-av[data-frame=galaxy]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #312e81,0 0 0 6px #c026d3,0 0 12px 4px rgba(192,38,211,.6);}" +
       ".gg-av[data-frame=champion]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #d4a017,0 0 0 6px #fef3c7,0 0 14px 4px rgba(212,160,23,.7);}" +
+      ".gg-av[data-frame=storm]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #64748b,0 0 0 6px #38bdf8,0 0 12px 4px rgba(56,189,248,.6);}" +
+      ".gg-av[data-frame=lava]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #dc2626,0 0 0 6px #f97316,0 0 14px 4px rgba(239,68,68,.7);}" +
+      ".gg-av[data-frame=comet]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #e0f2fe,0 0 12px 5px rgba(125,211,252,.8);}" +
+      ".gg-av[data-frame=pearl]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fdf4ff,0 0 0 6px #f5d0fe,0 0 12px 4px rgba(253,244,255,.8);}" +
+      ".gg-av[data-frame=ember]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #7f1d1d,0 0 0 6px #fb923c,0 0 12px 4px rgba(251,146,60,.6);}" +
+      ".gg-av[data-frame=frost]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #bfdbfe,0 0 0 6px #fff,0 0 12px 4px rgba(191,219,254,.8);}" +
+      ".gg-av[data-frame=nova]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #f0abfc,0 0 0 6px #fde047,0 0 14px 5px rgba(240,171,252,.7);}" +
+      ".gg-av[data-frame=prism]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #f472b6,0 0 0 6px #facc15,0 0 0 8px #22d3ee;}" +
+      ".gg-av[data-frame=eclipse]{box-shadow:0 0 0 2px #f59e0b,0 0 0 4px #050505,0 0 0 6px #f59e0b,0 0 14px 4px rgba(245,158,11,.7);}" +
+      ".gg-av[data-frame=cobalt]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #1d4ed8,0 0 0 6px #93c5fd,0 0 12px 4px rgba(29,78,216,.6);}" +
+      ".gg-av[data-frame=ruby]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #be123c,0 0 0 6px #fda4af,0 0 12px 4px rgba(190,18,60,.65);}" +
+      ".gg-av[data-frame=emerald]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #047857,0 0 0 6px #6ee7b7,0 0 14px 4px rgba(16,185,129,.7);}" +
+      ".gg-av[data-frame=onyx]{box-shadow:0 0 0 2px #9ca3af,0 0 0 5px #050505,0 0 0 7px #374151;}" +
+      ".gg-av[data-frame=blaze]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #facc15,0 0 0 6px #ef4444,0 0 14px 5px rgba(239,68,68,.7);}" +
+      ".gg-av[data-frame=mist]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #e2e8f0,0 0 14px 6px rgba(203,213,225,.7);}" +
+      ".gg-av[data-frame=crown]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fbbf24,0 0 0 6px #7c3aed,0 0 0 8px #fbbf24,0 0 16px 5px rgba(251,191,36,.7);}" +
+      ".gg-av[data-frame=nebula]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #4c1d95,0 0 0 6px #ec4899,0 0 14px 5px rgba(236,72,153,.65);}" +
+      ".gg-av[data-frame=cosmic]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #0f172a,0 0 0 6px #6366f1,0 0 0 8px #22d3ee,0 0 16px 5px rgba(99,102,241,.7);}" +
+      ".gg-av[data-frame=phantom]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #a78bfa,0 0 16px 6px rgba(167,139,250,.75);}" +
+      ".gg-av[data-frame=infinity]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #06b6d4,0 0 0 6px #a855f7,0 0 0 8px #06b6d4,0 0 16px 5px rgba(6,182,212,.7);}" +
+      ".gg-av[data-frame=eternal]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fef9c3,0 0 0 6px #eab308,0 0 0 8px #fef9c3,0 0 16px 5px rgba(234,179,8,.7);}" +
+      ".gg-av[data-frame=ascended]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fff,0 0 0 6px #facc15,0 0 18px 6px rgba(255,255,255,.8);}" +
+      ".gg-av[data-frame=radiant]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fde68a,0 0 0 6px #fb7185,0 0 18px 6px rgba(253,230,138,.8);}" +
+      ".gg-av[data-frame=prestige]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #facc15,0 0 0 6px #fff,0 0 0 8px #7c3aed,0 0 20px 7px rgba(250,204,21,.85);}" +
       ".gg-av[data-frame=goat]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #ff3fb4,0 0 0 6px #27e6ff,0 0 16px 5px rgba(255,63,180,.75);}" +
       ".gg-av[data-frame=neon]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #22d3ee,0 0 10px 3px rgba(34,211,238,.6);}";
     document.head.appendChild(css);
