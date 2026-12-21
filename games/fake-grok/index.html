@@ -106,7 +106,7 @@
 <script>
 (function () {
 "use strict";
-var VERSION = "2.4.90";
+var VERSION = "2.4.91";
 var LS = "gg_fakegrok_v1";
 
 var GBADGE = "<svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><defs><linearGradient id=\"gg1\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1a1f28\"/><stop offset=\"1\" stop-color=\"#050608\"/></linearGradient></defs><rect width=\"32\" height=\"32\" rx=\"8\" fill=\"url(#gg1)\" stroke=\"#3a414c\"/><path d=\"M20.6 11.1 A5.8 5.8 0 1 0 21.6 15.7\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/><path d=\"M16.4 15.6 H21.8 V19.6\" fill=\"none\" stroke=\"#f4f6f8\" stroke-width=\"2.6\"/></svg>";
@@ -2508,6 +2508,1002 @@ function memReset() {
 }
 /* ================= end memory engine ================= */
 
+
+/* ================= v2.4.91 smart engine: OCR cleanup, conceptual science, creative, chat, trivia ================= */
+var S91 = { lastQ: null, lastKind: null, lastReply: null, riddle: null, lastCreative: null };
+
+/* ---------- typo prediction ---------- */
+var TYPO_MAP = {
+  sotry: "story", sotyr: "story", stroy: "story", stor: "story", storie: "story", stroies: "stories", storys: "stories",
+  teh: "the", hte: "the", te: "the", adn: "and", nad: "and", ot: "to", fo: "of", si: "is", ti: "it", taht: "that", thsi: "this", jsut: "just",
+  waht: "what", wat: "what", wht: "what", whta: "what", wut: "what", wats: "whats", whts: "whats",
+  hwo: "how", hw: "how", hwich: "which", wich: "which", whihc: "which", whcih: "which", wehn: "when", whne: "when", wher: "where", whree: "where",
+  becuase: "because", becasue: "because", becouse: "because", bcoz: "because", alot: "a lot", dont: "don't", cant: "can't",
+  favortie: "favorite", favourtie: "favorite", favorit: "favorite", favrite: "favorite", fave: "favorite", fav: "favorite",
+  presure: "pressure", pressue: "pressure", preasure: "pressure", pressur: "pressure", voluem: "volume", vloume: "volume", volme: "volume", volum: "volume",
+  temperture: "temperature", temprature: "temperature", temperatue: "temperature", tempature: "temperature", temperture: "temperature", temperaure: "temperature",
+  genrate: "generate", generte: "generate", geneate: "generate", generat: "generate", genarate: "generate", gnerate: "generate",
+  explian: "explain", expalin: "explain", exlpain: "explain", caluclate: "calculate", calcualte: "calculate", calculat: "calculate", claculate: "calculate",
+  remmeber: "remember", remeber: "remember", rember: "remember", remembr: "remember", queston: "question", quesiton: "question", qestion: "question", qustion: "question",
+  answr: "answer", anser: "answer", anwser: "answer", answre: "answer", anwswer: "answer",
+  wrtie: "write", wirte: "write", wriet: "write", wrtite: "write", poen: "poem", peom: "poem", peoms: "poems", peotry: "poetry",
+  rieddle: "riddle", riddel: "riddle", rndom: "random", radnom: "random",
+  scinece: "science", sceince: "science", sciense: "science", chemsitry: "chemistry", chemisty: "chemistry", chemstry: "chemistry",
+  physcis: "physics", phyiscs: "physics", histroy: "history", hsitroy: "history",
+  baesball: "baseball", basebal: "baseball", gofl: "golf", spprot: "sport",
+  borred: "bored", broed: "bored",
+  abut: "about", aobut: "about", abotu: "about", liek: "like", shoudl: "should", shuld: "should", woudl: "would", coudl: "could",
+  freind: "friend", freinds: "friends", becuase: "because", definately: "definitely", seperate: "separate", recieve: "receive", wierd: "weird",
+  somthing: "something", somethign: "something", anythign: "anything", nothign: "nothing", evreything: "everything",
+  diffrent: "different", differnt: "different", probelm: "problem", porblem: "problem", problme: "problem", problm: "problem",
+  solvre: "solve", sove: "solve", mkae: "make", maek: "make", amke: "make", tlel: "tell", tlell: "tell", gvie: "give", giev: "give",
+  numebr: "number", nubmer: "number", numbr: "number", equaiton: "equation", equasion: "equation", eqation: "equation",
+  molecul: "molecule", moelcule: "molecule", elment: "element", elemnt: "element",
+  worlld: "world", wrold: "world", sereis: "series", seires: "series",
+  poplation: "population", govrnment: "government", govenment: "government",
+  u: "you", ur: "your", urs: "yours", r: "are", wat: "what",
+  pls: "please", plz: "please", thx: "thanks",
+  shwo: "show", shw: "show", wrk: "work", hepl: "help", halp: "help",
+  idaes: "ideas", idaes: "ideas", ides: "ideas",
+  movi: "movie", moive: "movie", moives: "movies", son: "son",
+  jokes: "jokes", jok: "joke",
+  essy: "essay", esay: "essay", paragaph: "paragraph", pargraph: "paragraph", paragrap: "paragraph"
+};
+var TYPO_DICT = ("a about above across add after again against age ago air all almost alone along already also always am among an and animal animals another answer any anyone anything are area arm army around art artist as ask asked at atom atoms away baby back bad ball band base baseball be bear beat beautiful became because become bed been before began begin behind being believe below best better between big bird birds birthday bit black blood blue board boat body book books born both bottom box boy boys brain branch bread break bridge bright bring broke brother brought brown build building built burn bus business but buy by call called came can capital car card care careful carry case cat catch caught cause cell cells center century certain chance change character charge charles check chemistry chief child children choice choose chose church circle city class clean clear close cloud coast cold college color come comedy common company complete computer consider constant contain control cook cool corn corner correct could count country course cover cow crazy create cross crowd cry cup current cut dad dance danger dark date daughter day days dead deal dear death decide deep degree describe desert design desk determine did die died difference different difficult dinner direct direction discover distance divide do doctor does dog dogs dollar done door double down dozen draw dream dress drew drink drive drop dry duck during each ear early earth east easy eat edge effect egg eight either electric element else end energy english enjoy enough enter equal equation escape especially europe even evening event ever every everyone everything exactly example except excited exercise expect explain eye eyes face fact factory fall family famous far farm fast father fear feel feet fell felt few field fight figure fill film final finally find fine finger finish fire first fish fit five fix flag flat floor flow flower fly follow food foot football for force forest forever forget form fort forth forward found four free fresh friend friends friends from front fruit full fun funny future game games garden gas gave general gentle geometry get giant gift girl girls give given glad glass go god goes gold gone good got government grade grand grass gravity great green grew ground group grow grown guess guide gun had hair half hall hand hands hang happen happy hard has hat have he head hear heard heart heat heavy held hello help her here hers herself hide high hill him himself his history hit hold hole holiday home hope horse hospital hot hour hours house how however huge human hundred hunt hurry hurt husband i ice idea ideas if imagine important in inch include increase increased indian insect inside instead instrument interest into invent iron is island it its itself jacket job join joke jokes joy judge jump just keep kept key kid kill kind king kiss kitchen knee knew knife knock know known lady laid lake land language large last late laugh law lay lead leader learn least leave led left leg length less lesson let letter level lie life lift light like line lion lip list listen little live lived lives long look lost lot loud love lovely low luck lunch machine mad made magic main make man many map mark market marriage mass master match math material matter may maybe me mean measure meat meet melody melt member men metal method middle might mile milk million mind mine minute minutes mirror miss mission mistake mix model modern mole moment money monkey month moon more morning most mother motion mountain mouse mouth move movie movies much music must my myself name narrow nation natural nature near necessary neck need neighbor neither nerve nest never new news next nice night nine no nobody noise none noon nor north nose not note nothing notice now number object ocean of off offer office often oh oil old on once one only open opposite or orange order other our out outside over own oxygen page paid pain paint pair paper paragraph parent park part party pass past path pattern pay peace pen pencil people perfect perhaps period person pet photo pick picture piece pig pile pink pipe place plain plan plane planet plant play player please poem poems point pole police pond pool poor popular position possible post potato pound pour power practice prepare present president press pressure pretty price prince princess print prize probably problem produce product promise proof proper protect proud prove provide public pull pupil pure purple push put quarter queen question quick quickly quiet quite rabbit race radio rail rain raise ran ranch ranch range rapid rather reach read ready real really reason receive record red refuse region regular remain remember remove repeat reply report rest result return rich ride right ring rise river road roar rock rocket rode roll roof room root rope rose rough round row royal rub rule run rush sad safe said sail salt same sand sang sat save saw say scale scared scene school science score sea search season seat second secret see seed seek seem seen seldom self sell send sense sent sentence separate serve set settle seven several shade shadow shake shall shape share sharp she sheep sheet shelf shell shine ship shirt shoe shoot shop shore short shot should shoulder shout show shut sick side sight sign silence silent silk silver similar simple since sing single sink sister sit six size skill skin sky slave sleep slept slip slow small smell smile smoke smooth snake snow so soap social sock soft soil soldier solid solve solution some someone something sometimes son song soon sorry sort sound soup south space speak special speech speed spell spend spent spoke spoon sport sports spot spread spring square stage stair stamp stand star stars start state station stay steam steel steep step stick still stone stood stop store storm story stove straight strange stream street stretch strike strong student study subject substance such sudden sugar suggest suit summer sun supply suppose sure surface surprise sweet swim swing symbol system table tail take taken tale talk tall tank tape task taste taught tax tea teach teacher team tear teeth telephone tell temperature ten term test than thank that the their them then there these they thick thin thing things think third this those though thought thousand three threw throat through throw thumb thus tide tie tight till time tiny tip tire tired title to today toe together told tomorrow tone tongue tonight too took tool tooth top total touch toward town toy track trade train trap travel tray treasure treat tree triangle tribe trick tried trip trouble truck true trunk trust truth try tube turn twelve twenty twice twin two type ugly uncle under understand unit until up upon upper upset us use useful usual valley value vapor various vegetable very vessel victory view village visit voice volume vote vowel voyage wait wake walk wall want war warm warn was wash waste watch water wave waves way we weak wealth weapon wear weather week weight welcome well went were west wet whale what wheat wheel when where whether which while white who whole whom whose why wide wife wild will win wind window wing winter wipe wire wise wish with within without wolf woman women won wonder wood wooden wool word words wore work worker world worm worry worse worth would wrap write written wrong wrote yard year years yellow yes yesterday yet you young your yours yourself youth zero zone zoo boy ride").split(" ");
+var TYPO_SET = {}; TYPO_DICT.forEach(function (w) { TYPO_SET[w] = 1; });
+"story stories generate rap lyrics haiku haiku roast riddle trivia joke bored favorite favourite movie movies song songs artist rapper band team food color season subject animal sport baseball golf chemistry physics math science history essay paragraph outline speech email ideas brainstorm list coin dice flip roll d20 pizza tacos homework grok series mets yankees phillies eagles super bowl world logic multiple choice option options screenshot logic constant increased decreases increase decrease pressure volume temperature moles gas gases boyle charles lussac avogadro newton kinetic gravitational coulomb density molarity momentum wavelength frequency wave remember conversation variable variables unit units atm kpa torr ml liter liters kelvin celsius fahrenheit gram grams explain calculate solve show steps work answer question".split(" ").forEach(function (w) { TYPO_SET[w] = 1; });
+var TYPO_PROTECT = /^(?:h2o|co2|o2|n2|h2|nacl|hcl|naoh|ch4|nh3|c6h12o6|atm|kpa|mol|ml|mm|cm|km|kg|mg|kj|kw|hz|ph|dna|rna|usa|nba|nfl|mlb|nhl|nyc|tv|ok|lol|omg|idk|btw|jk|ai|xo|ps|mph|rpm)$/i;
+function dlDist(a, b) {
+  var la = a.length, lb = b.length, d = [], i, j;
+  if (Math.abs(la - lb) > 2) return 9;
+  for (i = 0; i <= la; i++) { d[i] = [i]; }
+  for (j = 0; j <= lb; j++) d[0][j] = j;
+  for (i = 1; i <= la; i++) for (j = 1; j <= lb; j++) {
+    var c = a[i - 1] === b[j - 1] ? 0 : 1;
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c);
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[la][lb];
+}
+function typoFixWord(w, isFirst) {
+  var lw = w.toLowerCase();
+  if (!/^[a-z']+$/.test(lw) || lw.length < 3) {
+    if ((lw === "u" || lw === "ur") && TYPO_MAP[lw]) return TYPO_MAP[lw];
+    return w;
+  }
+  if (TYPO_SET[lw] || TYPO_PROTECT.test(lw)) return w;
+  if (TYPO_MAP[lw]) return TYPO_MAP[lw];
+  if (/[A-Z]/.test(w[0]) && !isFirst) return w; // proper noun
+  if (/[A-Z]/.test(w.slice(1))) return w;
+  if (lw.length < 4) return w;
+  var best = null, bd = 9, ties = 0;
+  var maxD = lw.length >= 6 ? 2 : 1;
+  for (var i = 0; i < TYPO_DICT.length; i++) {
+    var c = TYPO_DICT[i];
+    if (Math.abs(c.length - lw.length) > maxD) continue;
+    if (c[0] !== lw[0] && !(lw.length >= 5)) continue;
+    var dd = dlDist(lw, c);
+    if (dd < bd) { bd = dd; best = c; ties = 1; } else if (dd === bd) ties++;
+  }
+  var infl = lw.replace(/(?:s|es|ed|d|ing|ly)$/, "");
+  if (TYPO_SET[infl] || TYPO_SET[lw + "e"] || TYPO_SET[infl + "e"]) return w; // valid inflected word
+  return w; // fuzzy matching disabled: it mangled valid words (sample->simple, project->protect)
+  return w;
+}
+function typoCorrect(text) {
+  var t = String(text || "");
+  if (!t || t.length > 600) return t;
+  // don't touch code or long pasted passages
+  if (/[{};]|=>|function\s*\(/.test(t)) return t;
+  var first = true;
+  return t.replace(/[A-Za-z']+/g, function (w, off, s) {
+    var isFirst = first; first = false;
+    var before = s[off - 1] || "", after = s[off + w.length] || "";
+    if (/\d/.test(before) || /\d/.test(after)) return w; // chemical / unit attached to number
+    if (/=/.test(s) && w.length <= 2) return w;
+    // single-letter variable in equation
+    return typoFixWord(w, isFirst);
+  });
+}
+
+/* ---------- OCR cleanup: columns, dehyphenation, UI junk ---------- */
+function s91Dehyphen(t) {
+  t = String(t || "");
+  t = t.replace(/([A-Za-z]{1,})-[ \t]*\n[ \t]*([a-z]{1,})/g, "$1$2");
+  // "in- creased", "in- 1 creased", "tem- 2 perature"
+  t = t.replace(/\b([A-Za-z]{2,})-\s+(?:(?:[1-9]|[A-Da-d])[.):]?\s+|[A-Za-z][.):]?\s+)?([a-z]{2,})\b/g, function (m, a, b) {
+    var joined = (a + b).toLowerCase();
+    if (TYPO_SET[joined] || /(?:ed|ing|ly|tion|sure|ture|ment|ness|ous|ive|al|er|est|ity|ence|ance)$/.test(b)) return a + b;
+    return m;
+  });
+  return t;
+}
+function s91StripUI(t) {
+  t = String(t || "");
+  t = t.replace(/\bQ\s*\d*\s*INSTRUCTIONS\b/gi, " ").replace(/\bINSTRUCTIONS\b/g, " ").replace(/\bINSTRUCTIONS\b/gi, " ");
+  t = t.replace(/\(\s*[Xx✓✔•●]?\s*\)/g, " ").replace(/\[\s*[Xx✓✔•●]?\s*\]/g, " ").replace(/[○◯●◦◉◎☐☑✓✔]/g, " ");
+  t = t.replace(/(^|\s)[O0o]\s+(?=(?:[1-9]|[A-D])[.)])/g, "$1 ");
+  t = t.replace(/[ \t]+/g, " ");
+  return t;
+}
+var WRAP_RES = [
+  /\bthis is (?:a|an) (?:logic|multiple[- ]choice|science|chemistry|physics|math|school|test|quiz|hard|easy|trick)?\s*(?:question|problem)\b[,.:;]?\s*/gi,
+  /\b(?:please\s+)?answer (?:it |this )?(?:based )?on (?:what|which(?: one)?|whatever) is (?:correct|right|true)\b[,.:;]?\s*/gi,
+  /\b(?:please\s+)?(?:pick|choose|select) the (?:right|correct|best) (?:answer|choice|option)\b[,.:;]?\s*/gi,
+  /\bwhich (?:choice|answer|option|one) is (?:right|correct)\b[?.,:;]?\s*/gi,
+  /\b(?:it's |its |this is )?(?:a )?multiple[- ]choice(?: question)?\b[,.:;]?\s*/gi,
+  /\banswer (?:this|it|the question|the problem)\b[,.:;]?\s*/gi,
+  /\bwhat(?:'s| is) the (?:correct |right )?answer\b[?.,:;]?\s*/gi
+];
+function s91StripWrappers(t) {
+  var s = String(t || "");
+  var hadProblem = /\?|\b(?:if|what|which|how|why|calculate|find)\b/i.test(s.replace(WRAP_RES[0], " "));
+  WRAP_RES.forEach(function (re) { s = s.replace(re, function (m) { return hadProblem ? " " : m; }); });
+  return s.replace(/[ \t]{2,}/g, " ").trim();
+}
+var OPT_START = /(?:^|[\s"'“(\[])\(?([1-9]|[A-Da-d])\)?\s*[.):]\s+(?=[A-Za-z(])/g;
+function s91FindOptions(t) {
+  var marks = [], m;
+  OPT_START.lastIndex = 0;
+  while ((m = OPT_START.exec(t))) marks.push({ at: m.index + (m[0].length - m[0].replace(/^[\s"'“(\[]+/, "").length), label: m[1].toUpperCase(), body: m.index + m[0].length });
+  // need consecutive labels like 1,2,3 or A,B,C
+  if (marks.length < 2) return null;
+  var labels = marks.map(function (x) { return x.label; });
+  var numeric = labels.every(function (x) { return /\d/.test(x); });
+  var alpha = labels.every(function (x) { return /[A-Z]/.test(x); });
+  if (!numeric && !alpha) return null;
+  return marks;
+}
+var STEM_CUES = /\s+(?=(?:If|What|Which|How|Why|When|Where|Who|A|An|The|Calculate|Find|Determine|Suppose|Consider|Given|In|During|Two|One)\b)/;
+var STEM_CONT = /^(?:temperature|volume|pressure|the|what|to|of|is|are|was|sample|gas|while|constant|held|original|and|in|for|with|that|amount|mass|then)$/i;
+function s91SplitOption(seg) {
+  // seg = option text possibly followed by stem text
+  var opt = seg, rest = "";
+  var pm = seg.match(/^([\s\S]*?[.?!])(\s+[\s\S]*)$/);
+  if (pm && !/\d\.$/.test(pm[1])) { opt = pm[1]; rest = pm[2]; }
+  var cm = opt.search(STEM_CUES);
+  if (cm > 0) { rest = opt.slice(cm) + rest; opt = opt.slice(0, cm); }
+  // lowercase continuation after a finished short option: "... by 1/5 temperature is held"
+  var toks = opt.split(/\s+/), cut = -1;
+  for (var i = 2; i < toks.length; i++) {
+    var prev = toks[i - 1];
+    if (/^\d+(?:\/\d+)?[.,]?$/.test(prev) && /^[a-z]/.test(toks[i]) && STEM_CONT.test(toks[i].replace(/[^a-z]/gi, "")) && !/^(?:times|of|the)$/i.test(toks[i])) {
+      // allow "5 times" etc to stay in option
+      cut = i; break;
+    }
+    if (/^(?:same|original|pressure|volume|temperature|constant)[.,]$/i.test(prev)) { cut = i; break; }
+  }
+  if (cut > 0) { rest = toks.slice(cut).join(" ") + " " + rest; opt = toks.slice(0, cut).join(" "); }
+  return { opt: opt.trim(), rest: rest.trim() };
+}
+function s91ExtractMC(t) {
+  var marks = s91FindOptions(t);
+  if (!marks) return { stem: t, options: [] };
+  var options = [], stemParts = [t.slice(0, marks[0].at)];
+  for (var i = 0; i < marks.length; i++) {
+    var end = i + 1 < marks.length ? marks[i + 1].at : t.length;
+    var seg = t.slice(marks[i].body, end);
+    var sp = s91SplitOption(seg);
+    options.push({ label: marks[i].label, text: sp.opt.replace(/\s+/g, " ").replace(/["“”]+$/, "").trim() });
+    if (sp.rest) stemParts.push(sp.rest);
+  }
+  return { stem: stemParts.join(" ").replace(/\s+/g, " ").trim(), options: options };
+}
+function s91CleanJunk(stem) {
+  var s = " " + stem + " ";
+  // stray single letters (radio buttons / OCR noise) not articles used normally: keep "a"/"I"
+  s = s.replace(/\s[b-hj-zB-HJ-Z]\s(?=[a-z])/g, " ");
+  s = s.replace(/\s[A-Z]\s(?=\d[.)])/g, " ");
+  s = s.replace(/["“”]/g, " ");
+  // stray digits: a digit not part of a quantity ("5 times", "1/5", "2.5", units)
+  s = s.replace(/(\s)(\d{1,2})(?=\s+\d{1,2}\s)(?!\s*\/)/g, "$1");
+  s = s.replace(/\s(\d{1,2})\s(?=(?:to|the|of|and|in|is|what|a)\b)/g, function (m, d, off, all) {
+    var before = all.slice(0, off).trim().split(/\s+/).pop() || "";
+    if (/^(?:by|of|factor|than|times)$/i.test(before)) return m;
+    return " ";
+  });
+  return s.replace(/\s+/g, " ").replace(/\s+([?.,])/g, "$1").trim();
+}
+function s91CleanProblemText(t) {
+  var s = String(t || "").replace(/\r/g, "");
+  s = s91StripWrappers(s);
+  s = s91StripUI(s);
+  s = s91Dehyphen(s);
+  s = s.replace(/\n+/g, " ");
+  var mc = s91ExtractMC(s);
+  var stem = s91CleanJunk(mc.stem);
+  return { stem: stem, options: mc.options, text: stem + (mc.options.length ? " " + mc.options.map(function (o) { return o.label + ". " + o.text; }).join(" ") : "") };
+}
+
+/* column detection from Tesseract words */
+function s91ColumnsFromWords(words) {
+  if (!words || words.length < 8) return null;
+  var ws = words.filter(function (w) { return w && w.text && String(w.text).trim() && (w.confidence == null || w.confidence > 25) && w.bbox; });
+  if (ws.length < 8) return null;
+  var minX = Infinity, maxX = -Infinity;
+  ws.forEach(function (w) { minX = Math.min(minX, w.bbox.x0); maxX = Math.max(maxX, w.bbox.x1); });
+  var W = maxX - minX;
+  if (W <= 0) return null;
+  // find vertical gap: x positions covered by words
+  var N = 200, cover = new Array(N).fill(0);
+  ws.forEach(function (w) {
+    var a = Math.floor((w.bbox.x0 - minX) / W * N), b = Math.ceil((w.bbox.x1 - minX) / W * N);
+    for (var i = Math.max(0, a); i < Math.min(N, b); i++) cover[i]++;
+  });
+  var best = null, i = Math.floor(N * 0.3);
+  while (i < N * 0.75) {
+    if (cover[i] === 0) {
+      var j = i; while (j < N && cover[j] === 0) j++;
+      if (!best || j - i > best.b - best.a) best = { a: i, b: j };
+      i = j;
+    } else i++;
+  }
+  if (!best || best.b - best.a < N * 0.035) return null;
+  var split = minX + (best.a + best.b) / 2 / N * W;
+  var left = ws.filter(function (w) { return (w.bbox.x0 + w.bbox.x1) / 2 < split; });
+  var right = ws.filter(function (w) { return (w.bbox.x0 + w.bbox.x1) / 2 >= split; });
+  if (left.length < 4 || right.length < 3) return null;
+  var rt = right.map(function (w) { return w.text; }).join(" ");
+  var opts = (rt.match(/(?:^|\s)\(?[1-9A-Da-d][.):]/g) || []).length;
+  if (opts < 2 && right.length > left.length) return null;
+  function lines(arr) {
+    arr = arr.slice().sort(function (a, b) { return (a.bbox.y0 + a.bbox.y1) / 2 - (b.bbox.y0 + b.bbox.y1) / 2; });
+    var out = [], cur = [], cy = null, ch = 0;
+    arr.forEach(function (w) {
+      var y = (w.bbox.y0 + w.bbox.y1) / 2, h = w.bbox.y1 - w.bbox.y0;
+      if (cy != null && Math.abs(y - cy) > Math.max(ch, h) * 0.6) { out.push(cur); cur = []; }
+      cur.push(w); cy = cur.length === 1 ? y : cy; ch = h;
+    });
+    if (cur.length) out.push(cur);
+    return out.map(function (ln) { return ln.sort(function (a, b) { return a.bbox.x0 - b.bbox.x0; }).map(function (w) { return w.text; }).join(" "); }).join("\n");
+  }
+  return lines(left) + "\n" + lines(right);
+}
+
+/* ---------- conceptual / proportional solver ---------- */
+var NUMWORD = { one: 1, two: 2, twice: 2, double: 2, doubled: 2, three: 3, triple: 3, tripled: 3, thrice: 3, four: 4, quadruple: 4, quadrupled: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, half: 0.5 };
+function s91Num(s) { s = String(s).toLowerCase(); if (NUMWORD[s] != null) return NUMWORD[s]; if (/^\d+\/\d+$/.test(s)) { var p = s.split("/"); return (+p[0]) / (+p[1]); } return parseFloat(s); }
+var NW = "(?:\\d+(?:\\.\\d+)?|\\d+\\/\\d+|one|two|three|four|five|six|seven|eight|nine|ten|twice|double|triple|quadruple|half)";
+function s91ChangeFactor(phrase) {
+  // returns multiplier applied to the variable, or null
+  var p = phrase.toLowerCase(), m;
+  if (/\b(?:doubled|doubles|is double|twice)\b/.test(p) && !/hal/.test(p)) return 2;
+  if (/\b(?:tripled|triples)\b/.test(p)) return 3;
+  if (/\b(?:quadrupled|quadruples)\b/.test(p)) return 4;
+  if (/\b(?:halved|halves|cut in half|half of|reduced to half|is half)\b/.test(p)) return 0.5;
+  if ((m = p.match(new RegExp("(?:reduced|decreased|lowered|cut|dropped|falls?|shrinks?|shrunk)\\s+to\\s+(?:a\\s+)?(" + NW + ")(?:\\s*(?:of|the))?")))) { var v = s91Num(m[1]); return v; }
+  if ((m = p.match(new RegExp("(?:increased|raised|multiplied|expanded|grown|grows|goes up|increases)\\s+(?:by\\s+)?(?:a\\s+factor\\s+of\\s+)?(" + NW + ")\\s*(?:times|x|fold)?"))) ) {
+    var k = s91Num(m[1]);
+    if (/factor|times|x|fold|original/.test(m[0]) || /multiplied/.test(m[0])) return k;
+    return k;
+  }
+  if ((m = p.match(new RegExp("(" + NW + ")\\s*times\\s*(?:the|its|as)?\\s*(?:original|much|large|big|great)?")))) return s91Num(m[1]);
+  if ((m = p.match(new RegExp("(?:increased|raised)\\s+by\\s+a\\s+factor\\s+of\\s+(" + NW + ")")))) return s91Num(m[1]);
+  if ((m = p.match(new RegExp("factor\\s+of\\s+(" + NW + ")")))) { var f = s91Num(m[1]); return /decreas|reduc|lower/.test(p) ? 1 / f : f; }
+  return null;
+}
+function s91FmtFactor(f) {
+  if (Math.abs(f - Math.round(f)) < 1e-9) return String(Math.round(f));
+  for (var d = 2; d <= 12; d++) { var n = f * d; if (Math.abs(n - Math.round(n)) < 1e-9) return (Math.round(n) === 1 ? "1/" + d : Math.round(n) + "/" + d); }
+  return String(Math.round(f * 1000) / 1000);
+}
+function s91Describe(f) {
+  if (Math.abs(f - 1) < 1e-9) return "stays the same";
+  if (f > 1) return "increases by a factor of " + s91FmtFactor(f) + " (" + s91FmtFactor(f) + " times the original)";
+  return "decreases to " + s91FmtFactor(f) + " of the original (" + s91FmtFactor(f) + " times as much)";
+}
+var S91_VARS = [
+  { k: "volume", re: /\bvolumes?\b|\bv\b/i, name: "volume" },
+  { k: "pressure", re: /\bpressures?\b|\bp\b/i, name: "pressure" },
+  { k: "temperature", re: /\btemperatures?\b|\bt\b/i, name: "temperature" },
+  { k: "amount", re: /\b(?:amount of gas|moles|number of moles|quantity of gas|molecules)\b/i, name: "amount of gas" },
+  { k: "force", re: /\b(?:net )?force\b/i, name: "force" },
+  { k: "mass", re: /\bmass\b/i, name: "mass" },
+  { k: "acceleration", re: /\bacceleration\b/i, name: "acceleration" },
+  { k: "velocity", re: /\b(?:velocity|speed)\b/i, name: "speed" },
+  { k: "distance", re: /\b(?:distance|separation|radius)\b/i, name: "distance" },
+  { k: "kinetic", re: /\bkinetic energy\b/i, name: "kinetic energy" },
+  { k: "potential", re: /\bpotential energy\b/i, name: "potential energy" },
+  { k: "height", re: /\bheight\b/i, name: "height" },
+  { k: "density", re: /\bdensity\b/i, name: "density" },
+  { k: "current", re: /\bcurrent\b/i, name: "current" },
+  { k: "voltage", re: /\b(?:voltage|potential difference)\b/i, name: "voltage" },
+  { k: "resistance", re: /\bresistance\b/i, name: "resistance" },
+  { k: "frequency", re: /\bfrequency\b/i, name: "frequency" },
+  { k: "wavelength", re: /\bwavelength\b/i, name: "wavelength" },
+  { k: "momentum", re: /\bmomentum\b/i, name: "momentum" },
+  { k: "concentration", re: /\b(?:molarity|concentration)\b/i, name: "molarity" }
+];
+function s91VarIn(s) { for (var i = 0; i < S91_VARS.length; i++) if (S91_VARS[i].re.test(s)) return S91_VARS[i].k; return null; }
+
+// laws: target = product of (var^exponent). exponents relative.
+var S91_LAWS = [
+  { id: "boyle", name: "Boyle's Law", formula: "P₁V₁ = P₂V₂ (P ∝ 1/V at constant T and n)", test: function (s, target) { return /\bgas/.test(s) && target === "pressure" && /\bvolume/.test(s) && /temperature[^.]*constant|constant[^.]*temperature|temperature (?:is |remains |stays )?(?:held |kept )?(?:constant|the same)/.test(s) && !/moles|amount of gas/.test(s.replace(/sample of a gas/, "")); }, target: "pressure", exps: { volume: -1 }, why: "At constant temperature, pressure and volume are inversely proportional: squeezing the gas into less space means more collisions, and giving it more room means fewer. So if the volume is multiplied by k, the pressure is multiplied by 1/k." },
+  { id: "boyleV", name: "Boyle's Law", formula: "P₁V₁ = P₂V₂ (V ∝ 1/P at constant T and n)", test: function (s, target) { return /\bgas/.test(s) && target === "volume" && /\bpressure/.test(s) && /temperature[^.]*constant|constant[^.]*temperature/.test(s); }, target: "volume", exps: { pressure: -1 }, why: "At constant temperature, volume and pressure are inversely proportional: if the pressure is multiplied by k, the volume is multiplied by 1/k." },
+  { id: "charles", name: "Charles's Law", formula: "V₁/T₁ = V₂/T₂ (V ∝ T at constant P and n)", test: function (s, target) { return /\bgas/.test(s) && target === "volume" && /\btemperature/.test(s) && /pressure[^.]*constant|constant[^.]*pressure/.test(s); }, target: "volume", exps: { temperature: 1 }, kelvin: true, why: "At constant pressure, volume is directly proportional to the absolute temperature (in kelvin): heating the gas makes the particles move faster and push the volume out." },
+  { id: "gay", name: "Gay-Lussac's Law", formula: "P₁/T₁ = P₂/T₂ (P ∝ T at constant V and n)", test: function (s, target) { return /\bgas/.test(s) && target === "pressure" && /\btemperature/.test(s) && /volume[^.]*constant|constant[^.]*volume/.test(s); }, target: "pressure", exps: { temperature: 1 }, kelvin: true, why: "At constant volume, pressure is directly proportional to the absolute temperature (kelvin): hotter particles hit the walls harder and more often." },
+  { id: "avogadro", name: "Avogadro's Law", formula: "V₁/n₁ = V₂/n₂ (V ∝ n at constant P and T)", test: function (s, target) { return target === "volume" && /\b(?:moles|amount of gas|number of moles)\b/.test(s); }, target: "volume", exps: { amount: 1 }, why: "At constant pressure and temperature, volume is directly proportional to the number of moles of gas." },
+  { id: "gasP", name: "the Ideal Gas Law (combined gas law)", formula: "PV = nRT → P ∝ nT/V", test: function (s, target) { return /\bgas/.test(s) && target === "pressure"; }, target: "pressure", exps: { volume: -1, temperature: 1, amount: 1 }, kelvin: true, why: "From PV = nRT, pressure is proportional to nT/V, so changes in temperature, moles and volume all combine." },
+  { id: "gasV", name: "the Ideal Gas Law (combined gas law)", formula: "PV = nRT → V ∝ nT/P", test: function (s, target) { return /\bgas/.test(s) && target === "volume"; }, target: "volume", exps: { pressure: -1, temperature: 1, amount: 1 }, kelvin: true, why: "From PV = nRT, volume is proportional to nT/P." },
+  { id: "newton_a", name: "Newton's Second Law", formula: "F = ma → a = F/m", test: function (s, target) { return target === "acceleration"; }, target: "acceleration", exps: { force: 1, mass: -1 }, why: "Acceleration equals net force divided by mass, so it grows with force and shrinks with mass." },
+  { id: "newton_f", name: "Newton's Second Law", formula: "F = ma", test: function (s, target) { return target === "force" && /\b(?:mass|acceleration)\b/.test(s) && !/gravit|electric|coulomb|charge|distance|apart/.test(s); }, target: "force", exps: { mass: 1, acceleration: 1 }, why: "Net force equals mass times acceleration." },
+  { id: "ke", name: "Kinetic Energy", formula: "KE = ½mv²", test: function (s, target) { return target === "kinetic"; }, target: "kinetic", exps: { mass: 1, velocity: 2 }, why: "Kinetic energy depends on mass directly and on speed squared, so doubling speed quadruples KE." },
+  { id: "grav", name: "Newton's Law of Gravitation (inverse-square law)", formula: "F = G·m₁m₂/r²", test: function (s, target) { return target === "force" && /gravit/.test(s); }, target: "force", exps: { distance: -2, mass: 2 }, why: "Gravitational force falls with the square of the distance." },
+  { id: "coulomb", name: "Coulomb's Law (inverse-square law)", formula: "F = k·q₁q₂/r²", test: function (s, target) { return target === "force" && /electric|coulomb|charge/.test(s); }, target: "force", exps: { distance: -2 }, why: "Electric force falls with the square of the distance between charges." },
+  { id: "invsq", name: "the inverse-square law", formula: "F ∝ 1/r²", test: function (s, target) { return target === "force" && /\bdistance|apart|separation/.test(s); }, target: "force", exps: { distance: -2 }, why: "Forces like gravity and electric force fall with the square of the distance." },
+  { id: "pe", name: "Gravitational Potential Energy", formula: "PE = mgh", test: function (s, target) { return target === "potential"; }, target: "potential", exps: { mass: 1, height: 1 }, why: "Potential energy is directly proportional to mass and height." },
+  { id: "density", name: "Density", formula: "d = m/V", test: function (s, target) { return target === "density"; }, target: "density", exps: { mass: 1, volume: -1 }, why: "Density is mass divided by volume." },
+  { id: "ohmI", name: "Ohm's Law", formula: "V = IR → I = V/R", test: function (s, target) { return target === "current"; }, target: "current", exps: { voltage: 1, resistance: -1 }, why: "Current equals voltage divided by resistance." },
+  { id: "waveF", name: "Wave Speed", formula: "v = fλ → f = v/λ", test: function (s, target) { return target === "frequency" && /constant|same|speed/.test(s); }, target: "frequency", exps: { wavelength: -1 }, why: "If wave speed stays constant, frequency and wavelength are inversely proportional." },
+  { id: "waveL", name: "Wave Speed", formula: "v = fλ → λ = v/f", test: function (s, target) { return target === "wavelength" && /constant|same|speed/.test(s); }, target: "wavelength", exps: { frequency: -1 }, why: "If wave speed stays constant, wavelength and frequency are inversely proportional." },
+  { id: "mom", name: "Momentum", formula: "p = mv", test: function (s, target) { return target === "momentum"; }, target: "momentum", exps: { mass: 1, velocity: 1 }, why: "Momentum is mass times velocity." },
+  { id: "molarity", name: "Molarity", formula: "M = n/V", test: function (s, target) { return target === "concentration"; }, target: "concentration", exps: { amount: 1, volume: -1 }, why: "Molarity is moles of solute divided by liters of solution." }
+];
+
+function s91Changes(stem) {
+  // find clauses describing changes: split on commas / and / while
+  var changes = {};
+  var clauses = stem.split(/,|;|\band\b|\bwhile\b|\bwhereas\b/i);
+  clauses.forEach(function (c) {
+    if (/constant|held|same|unchanged|remains/.test(c) && !/increas|decreas|doubl|tripl|halv|times|reduc/.test(c)) return;
+    if (!/increas|decreas|doubl|tripl|quadrupl|halv|halves|times|reduc|raised|lowered|cut|multiplied|expanded|compress|factor/.test(c)) return;
+    var v = s91VarIn(c);
+    if (!v) return;
+    var f = s91ChangeFactor(c);
+    if (f == null || !isFinite(f) || f <= 0) return;
+    changes[v] = { factor: f, clause: c.trim() };
+  });
+  return changes;
+}
+function s91Target(stem) {
+  var m = stem.match(/what (?:happens to|is the effect on|will happen to)\s+(?:the\s+)?([^?.,]+)/i)
+    || stem.match(/how (?:does|will|would)\s+(?:the\s+)?([^?.,]+?)\s+(?:change|be affected)/i)
+    || stem.match(/(?:the\s+)?(pressure|volume|temperature|acceleration|kinetic energy|force|density|current|frequency|wavelength|momentum|potential energy)\s+(?:of|is)\b[^?]*\?/i);
+  if (!m) return null;
+  return s91VarIn(m[1]);
+}
+function s91OptFactor(text) {
+  // interpret an option as a resulting multiplier, plus direction
+  var t = text.toLowerCase();
+  if (/stay|same|unchanged|no change|not change|remain/.test(t)) return { f: 1 };
+  var dir = /decreas|reduc|lower|less|smaller|drop|half|fourth|quarter/.test(t) ? -1 : (/increas|raise|greater|more|larger|bigger|double|triple|quadruple/.test(t) ? 1 : 0);
+  var m, f = null;
+  if ((m = t.match(/(\d+)\s*\/\s*(\d+)/))) f = (+m[1]) / (+m[2]);
+  else if (/\bhalf\b/.test(t)) f = 0.5;
+  else if (/\bquarter\b|\bfourth\b/.test(t)) f = 0.25;
+  else if (/\bdouble[sd]?\b|\btwice\b/.test(t)) f = 2;
+  else if (/\btriple[sd]?\b/.test(t)) f = 3;
+  else if (/\bquadruple[sd]?\b/.test(t)) f = 4;
+  else if ((m = t.match(/(\d+(?:\.\d+)?)\s*(?:times|x\b|fold)/))) f = +m[1];
+  else if ((m = t.match(/factor of (\d+(?:\.\d+)?)/))) f = +m[1];
+  if (f == null) return { dir: dir, f: null };
+  var by = /\bby\b/.test(t) && !/\bfactor\b/.test(t);
+  return { dir: dir, f: f, by: by };
+}
+function s91PickOption(options, f) {
+  var best = null;
+  options.forEach(function (o) {
+    var p = s91OptFactor(o.text), sc = -5;
+    var dir = f > 1.0001 ? 1 : (f < 0.9999 ? -1 : 0);
+    if (p.f === 1) sc = dir === 0 ? 10 : -3;
+    else if (dir === 0) sc = -3;
+    else {
+      if (p.dir && p.dir !== dir) sc = -4;
+      else {
+        sc = p.dir === dir ? 3 : 0;
+        if (p.f != null) {
+          var want = dir > 0 ? f : f; // resulting multiplier
+          var cands = [p.f];
+          if (dir < 0) { cands.push(1 / p.f); if (p.by && p.f < 1) cands.push(1 - p.f); }
+          if (dir > 0 && p.by) cands.push(1 + p.f);
+          var hit = cands.some(function (c) { return Math.abs(c - want) < 1e-6; });
+          sc += hit ? 6 : -2;
+        }
+      }
+    }
+    if (!best || sc > best.sc) best = { o: o, sc: sc };
+  });
+  return best && best.sc >= 3 ? best.o : null;
+}
+function s91Conceptual(raw) {
+  var cleaned = s91CleanProblemText(raw);
+  var stem = cleaned.stem, options = cleaned.options;
+  var s = stem.toLowerCase();
+  if (!/increas|decreas|doubl|tripl|quadrupl|halv|halves|times|reduc|raised|lowered|cut in|multiplied|factor/.test(s)) return null;
+  var target = s91Target(stem);
+  if (!target) return null;
+  var changes = s91Changes(stem);
+  delete changes[target];
+  var keys = Object.keys(changes);
+  if (!keys.length) return null;
+  var law = null;
+  for (var i = 0; i < S91_LAWS.length; i++) {
+    var L = S91_LAWS[i];
+    if (L.target !== target) continue;
+    if (!L.test(s, target)) continue;
+    var ok = keys.every(function (k) { return L.exps[k] != null || k === "temperature" && /constant/.test(s); });
+    if (ok) { law = L; break; }
+  }
+  if (!law) return null;
+  var f = 1, steps = [];
+  keys.forEach(function (k) {
+    var e = law.exps[k];
+    if (e == null) return;
+    var cf = changes[k].factor;
+    var eff = Math.pow(cf, e);
+    f *= eff;
+    var vname = (S91_VARS.filter(function (v) { return v.k === k; })[0] || { name: k }).name;
+    var rel = e === 1 ? "directly proportional" : (e === -1 ? "inversely proportional" : (e === 2 ? "proportional to the square of" : "inversely proportional to the square of"));
+    steps.push("The " + vname + " is multiplied by " + s91FmtFactor(cf) + ". The " + (S91_VARS.filter(function (v) { return v.k === law.target; })[0] || { name: target }).name + " is " + rel + (/ of$/.test(rel) ? " " : " to ") + (Math.abs(e) === 2 ? "the " : "the ") + vname + ", so that multiplies it by " + (Math.abs(e) === 2 ? s91FmtFactor(cf) + (e < 0 ? "² in the denominator" : "²") + " = " : "") + s91FmtFactor(eff) + ".");
+  });
+  if (!steps.length) return null;
+  var tname = (S91_VARS.filter(function (v) { return v.k === target; })[0] || { name: target }).name;
+  var out = "**" + law.name + ":** " + law.formula + "\n\n**Question:** " + stem + "\n\n**Steps:**\n";
+  out += "1. Figure out what's held constant and which law applies: **" + law.name + "**. " + law.why + "\n";
+  steps.forEach(function (st, i) { out += (i + 2) + ". " + st + "\n"; });
+  if (law.kelvin && changes.temperature) out += "\n(Temperature ratios must use kelvin, so \"doubled\" means the kelvin temperature doubles.)\n";
+  out += "\n**Result:** The " + tname + " " + s91Describe(f) + ".";
+  var pick = options.length ? s91PickOption(options, f) : null;
+  if (options.length) {
+    out += "\n\n**Choices:**\n" + options.map(function (o) { return "- " + o.label + ". " + o.text + (pick === o ? " ✅" : ""); }).join("\n");
+  }
+  if (pick) out = "**Answer: Option " + pick.label + " — " + pick.text.replace(/[.]$/, "") + "**\n\n" + out;
+  else out = "**Answer: The " + tname + " " + s91Describe(f) + ".**\n\n" + out;
+  remember("conceptual science", { kind: "concept", topic: law.name, answer: pick ? "Option " + pick.label + " — " + pick.text : "The " + tname + " " + s91Describe(f), text: out, steps: steps });
+  S91.lastKind = "science";
+  return out;
+}
+
+/* ---------- creative generation ---------- */
+function s91Rand(a) { return a[Math.floor(Math.random() * a.length)]; }
+var STORY_GENRES = {
+  scary: { open: ["The old house at the end of Hollow Lane had been empty for forty years, or so everyone said.", "The flashlight flickered twice, and Maya realized she was no longer alone in the basement."], turn: "Then came the sound: three slow knocks from inside the walls.", end: "By morning the house was quiet again. But on the dusty hallway mirror, someone had written a single word in fog: *soon*." },
+  funny: { open: ["Nobody expected the school talent show to go this wrong, but nobody expected a goat either.", "It started, as most disasters do, with a group chat and a terrible idea."], turn: "That's when the sprinklers turned on, the principal slipped, and the goat ate the trophy.", end: "Somehow, they won first place. The goat got the trophy anyway." },
+  scifi: { open: ["The signal came from a moon that wasn't supposed to have anything on it.", "In the year 2199, Earth finally answered a message it had received a century earlier."], turn: "The ship's AI went silent, then said in a voice nobody recognized, \"Welcome home.\"", end: "They never figured out who sent the message. But every night after, the stars seemed a little closer." },
+  baseball: { open: ["Two outs, bottom of the ninth, bases loaded, and the county championship on the line.", "Eli had been riding the bench all season, counting every pitch from the end of the dugout."], turn: "The pitcher wound up with a fastball right down the middle, and for one heartbeat the whole stadium went silent.", end: "The ball sailed over the fence, and Eli rounded the bases while his team poured onto the field. He never sat on the bench again." },
+  golf: { open: ["The final hole was a long par 4 into the wind, and Sam trailed by one shot.", "The course was quiet that morning, dew still clinging to the fairways."], turn: "Sam pulled a club most golfers would never dare, took a slow breath, and swung.", end: "The ball landed softly, rolled, and dropped into the cup. It wasn't the longest drive or the fanciest shot, just the one that mattered." },
+  school: { open: ["It was the morning of the biggest test of the year, and Jordan had studied everything except the one chapter that mattered.", "The new kid walked into homeroom carrying a backpack that beeped."], turn: "Halfway through class, the fire alarm went off, and everything changed.", end: "In the end, Jordan learned that the best answers aren't always the ones in the textbook, and made a friend along the way." },
+  adventure: { open: ["The map was torn in half, and the half they had pointed to an island no one had visited in a hundred years.", "Legend said the cave behind the waterfall held treasure, and trouble."], turn: "The ground shook, the torches went out, and a hidden door creaked open.", end: "The real treasure turned out to be the courage they found along the way, though the gold coins didn't hurt either." },
+  fantasy: { open: ["In the kingdom of Alderwyn, dragons were supposed to be extinct.", "The sword in the stone had been stuck there so long that people used it as a coat rack."], turn: "A shadow passed over the village, and a dragon landed in the town square, holding a letter.", end: "The kingdom was saved, the dragon became the royal mail carrier, and the sword finally came loose for someone who wasn't even trying." },
+  general: { open: ["Every great story starts with an ordinary day that suddenly isn't.", "Nobody in the small town of Millbrook noticed the strange package until it started humming."], turn: "That's when everything went sideways, and the only way out was forward.", end: "When it was all over, nothing was quite the same, and that turned out to be a good thing." }
+};
+function s91Story(req) {
+  var l = req.toLowerCase(), genre = "general", about = "";
+  var m = req.match(/\b(?:about|featuring|with|where|starring)\s+(.+)$/i);
+  if (m) about = m[1].replace(/[.!?]+$/, "").trim();
+  if (/scary|horror|ghost|haunted|creepy/.test(l)) genre = "scary";
+  else if (/funny|comedy|hilarious/.test(l)) genre = "funny";
+  else if (/sci-?fi|space|robot|alien|future/.test(l)) genre = "scifi";
+  else if (/baseball|pitcher|batter|home run/.test(l)) genre = "baseball";
+  else if (/golf/.test(l)) genre = "golf";
+  else if (/school|teacher|homework|class/.test(l)) genre = "school";
+  else if (/fantasy|dragon|magic|knight|wizard/.test(l)) genre = "fantasy";
+  else if (/adventure|treasure|quest|pirate/.test(l)) genre = "adventure";
+  if (about) {
+    if (/baseball/.test(about)) genre = "baseball"; else if (/golf/.test(about)) genre = "golf";
+    else if (/dragon|magic|wizard|knight/.test(about)) genre = "fantasy"; else if (/space|alien|robot/.test(about)) genre = "scifi";
+    else if (/ghost|haunt|scary/.test(about)) genre = "scary";
+  }
+  var g = STORY_GENRES[genre];
+  var hero = about ? about.replace(/^(?:a|an|the)\s+/i, "") : "";
+  var heroName = hero ? "the " + hero : s91Rand(["Riley", "Casey", "Morgan", "Avery", "Jordan"]);
+  var title = about ? "The Tale of " + cap(hero) : s91Rand(["The Unexpected Turn", "One Strange Morning", "The Last Chance", "Beyond the Hill"]);
+  var p1 = s91Rand(g.open) + (hero ? " That's when " + heroName + " showed up, and nothing about the day stayed normal." : "");
+  var p2 = (hero ? cap(heroName) : "Our hero") + " had a problem to solve, and not much time to solve it. " + s91Rand(["Friends doubted it could be done.", "Everyone said it was impossible.", "The odds were terrible, and the clock was ticking.", "A rival was determined to get there first."]) + " But giving up was never really an option.";
+  var p3 = g.turn + " " + (hero ? cap(heroName) : "Our hero") + " had to make a choice, fast, and chose to be brave.";
+  var p4 = g.end;
+  var out = "**" + title + "**\n\n" + p1 + "\n\n" + p2 + "\n\n" + p3 + "\n\n" + p4 + "\n\nWant another one? Say \"another story\" or give me a topic, like \"story about a dragon\".";
+  S91.lastCreative = "story"; S91.lastStoryReq = req;
+  return out;
+}
+function s91TopicOf(req, fallback) {
+  var m = req.match(/\b(?:about|on|for|of)\s+(.+)$/i);
+  var t = m ? m[1] : "";
+  t = t.replace(/[.!?]+$/, "").replace(/^(?:a|an|the)\s+/i, "").trim();
+  return t || fallback;
+}
+function s91Poem(req) {
+  var t = s91TopicOf(req, "life"), T = cap(t);
+  if (/haiku/i.test(req)) {
+    var hk = {
+      golf: "White ball on the green,\nthe flag waits in morning wind—\none smooth swing, then hush.",
+      baseball: "Crack of the bat rings,\nthe crowd rises to its feet—\nrunning out the play.",
+      chemistry: "Atoms spin and bond,\ntiny worlds building our own—\nscience in motion.",
+      default: T + " in my mind,\nquietly it fills the day—\nsimple, yet so deep."
+    };
+    var key = Object.keys(hk).filter(function (k) { return t.toLowerCase().indexOf(k) >= 0; })[0] || "default";
+    return "**Haiku: " + T + "**\n\n" + hk[key].split("\n").join("\n");
+  }
+  return "**" + T + "**\n\n" +
+    "There's something about " + t + " I can't explain,\nA spark that shows up again and again.\nIt pulls me in, it keeps me here,\nCloser with every day and year.\n\n" +
+    "Some chase the noise, some chase the fame,\nBut " + t + " is a different kind of game.\nIt asks for patience, asks for heart,\nAnd gives back more than it takes apart.\n\n" +
+    "So here's to " + t + ", to the highs and lows,\nTo every win and the way it goes.\nWhatever tomorrow decides to bring,\n" + T + " is a song that I still sing.";
+}
+function s91Rap(req) {
+  var t = s91TopicOf(req, "life"), T = cap(t);
+  return "**\"" + T + " Flow\"**\n\n" +
+    "Yo, step to the mic, let me tell you 'bout " + t + ",\nGot the whole room listening, yeah, I'm talking truth.\nStarted from the bottom with a notebook and a pen,\nNow I'm breaking down " + t + " again and again.\n\n" +
+    "It's the grind, it's the shine, it's the hustle every day,\n" + T + " got me focused, ain't nobody in my way.\nCount it up, stack it up, watch the numbers rise,\n" + T + " in my brain and the fire in my eyes.\n\n" +
+    "Haters gonna hate, but I'm staying on track,\nEvery single setback just pushes me back.\nSo turn it up loud, let the beat drop in,\nThis is " + t + ", and I'm here to win.";
+}
+function s91Ideas(req, n) {
+  var t = s91TopicOf(req.replace(/\b\d+\b/, ""), "your project");
+  var pools = {
+    science: ["Build a mini water filtration system and test which materials clean dirty water best", "Test how temperature affects how fast sugar or salt dissolves", "Grow plants under different colors of light and measure growth", "Make a baking-soda and vinegar rocket and test different fuel amounts", "Investigate which household liquids conduct electricity", "Test how surface type affects friction with a block and spring scale", "Build a solar oven and compare materials for trapping heat", "Test which paper airplane design flies farthest"],
+    default: ["Make a short documentary about " + t, "Start a club or group chat dedicated to " + t, "Design a poster or infographic explaining " + t, "Interview someone who knows a lot about " + t, "Write a story or comic about " + t, "Build a model or prototype related to " + t, "Plan a themed event around " + t, "Create a quiz game about " + t]
+  };
+  var pool = /science|experiment|project/.test(t + " " + req.toLowerCase()) && /science/.test(req.toLowerCase()) ? pools.science : pools.default;
+  var list = pool.slice(0, Math.max(1, Math.min(n, pool.length)));
+  return "**" + n + " ideas for " + t + ":**\n" + list.map(function (x, i) { return (i + 1) + ". " + x; }).join("\n");
+}
+function s91Paragraph(req, kind) {
+  var t = s91TopicOf(req, "this topic"), T = cap(t);
+  var body = T + " is a topic that matters more than people often realize. It shows up in everyday life, from the choices we make to the way we understand the world around us. Looking closer at " + t + " reveals patterns, history, and ideas that connect to many other subjects. Whether you're studying it for school or just curious, learning about " + t + " helps you think more carefully and ask better questions. In short, " + t + " is worth understanding because it shapes how we see and experience the world.";
+  if (kind === "essay") return "**Essay: " + T + "**\n\n**Introduction:** Have you ever stopped to think about " + t + "? " + T + " affects more of our lives than we notice, and understanding it helps us make sense of the world.\n\n**Body paragraph 1:** To begin, " + t + " has a background worth knowing. Where it came from and how it developed explain why it matters today.\n\n**Body paragraph 2:** Next, " + t + " has real effects on people. It influences decisions, communities, and the way problems get solved.\n\n**Body paragraph 3:** Finally, there are lessons we can learn from " + t + ". Looking at different viewpoints helps us form a balanced opinion.\n\n**Conclusion:** In conclusion, " + t + " is important because of its background, its effects, and the lessons it teaches. Understanding " + t + " helps us think more clearly about the world.";
+  return "**Paragraph about " + t + ":**\n\n" + body;
+}
+function s91Email(req) {
+  var m = req.match(/\bto (?:my |the )?([^,.]+?)(?:\s+(?:about|asking|saying|for)\s+(.+))?$/i);
+  var who = m ? m[1].trim() : "teacher", about = (m && m[2]) ? m[2].replace(/[.!?]+$/, "") : s91TopicOf(req, "");
+  var greet = /teacher|mr|mrs|ms|professor|coach|principal/.test(who) ? "Dear " + (/^(teacher|coach|principal)$/.test(who) ? cap(who) : cap(who)) + "," : "Hi " + cap(who) + ",";
+  return "**Email to your " + who + ":**\n\n**Subject:** " + (about ? cap(about) : "Quick question") + "\n\n" + greet + "\n\nI hope you're doing well. " + (about ? "I'm writing about " + about + ". " : "I'm writing with a quick question. ") + "Could you please let me know if there's anything I should do or any details I might be missing? I'd really appreciate your help.\n\nThank you for your time!\n\nBest,\n" + (nm() || "[Your name]");
+}
+var JOKES = ["Why don't skeletons fight each other? They don't have the guts.", "What do you call a fake noodle? An impasta.", "Why did the bicycle fall over? Because it was two-tired.", "What do you call cheese that isn't yours? Nacho cheese.", "Why did the golfer bring two pairs of pants? In case he got a hole in one.", "Why was the baseball stadium so cool? It was full of fans.", "I'm reading a book about anti-gravity. It's impossible to put down.", "What did the ocean say to the beach? Nothing, it just waved.", "Why can't your nose be 12 inches long? Because then it would be a foot.", "Why did the math book look so sad? Because it had too many problems."];
+var RIDDLES = [["I speak without a mouth and hear without ears. What am I?", "An echo."], ["What has keys but can't open locks?", "A piano."], ["What gets wetter the more it dries?", "A towel."], ["The more you take, the more you leave behind. What am I?", "Footsteps."], ["What has a head and a tail but no body?", "A coin."], ["What can travel around the world while staying in a corner?", "A stamp."]];
+var FACTS = ["Octopuses have three hearts and blue blood.", "Honey never spoils — edible honey has been found in ancient Egyptian tombs.", "A day on Venus is longer than a year on Venus.", "Bananas are berries, but strawberries aren't.", "The Eiffel Tower can grow more than 6 inches taller in summer heat.", "Sharks existed before trees.", "A baseball has 108 stitches.", "The longest golf drive ever recorded in competition is over 500 yards."];
+var WYR = ["Would you rather be able to fly or be invisible?", "Would you rather always be 10 minutes late or 20 minutes early?", "Would you rather have unlimited pizza or unlimited tacos for life?", "Would you rather hit a 500-foot home run or a hole-in-one on live TV?", "Would you rather live without music or without video games?"];
+var TRIVIA_Q = [["How many players are on a baseball team on the field at once?", "Nine."], ["What is the hardest natural substance on Earth?", "Diamond."], ["Which planet is known as the Red Planet?", "Mars."], ["How many holes are in a full round of golf?", "18."], ["What is the chemical symbol for gold?", "Au."]];
+var EIGHT = ["It is certain.", "Without a doubt.", "Yes, definitely.", "Most likely.", "Ask again later.", "Cannot predict now.", "Don't count on it.", "My reply is no.", "Very doubtful.", "Signs point to yes."];
+function s91Fun(l, text) {
+  var m;
+  if (/\b(?:tell|say|give|make)?\s*(?:me\s+)?(?:a |another |some )?jokes?\b|\bmake me laugh\b|\bsomething funny\b/.test(l) && !/why did|what do you call/.test(l)) return pickFresh("joke91", JOKES);
+  if (/\briddles?\b/.test(l) && !/^(?:the answer|answer)\b/.test(l)) { var r = s91Rand(RIDDLES); S91.riddle = r; return r[0] + "\n\nTake a guess, or say \"what's the answer?\" to reveal it."; }
+  if (S91.riddle && /^(?:what(?:'s| is) the answer|answer|i give up|reveal|tell me)\W*$/.test(l)) { var rr = S91.riddle; S91.riddle = null; return "The answer: **" + rr[1] + "**"; }
+  if (S91.riddle && text.length < 60 && !/\?/.test(text)) { var ra = S91.riddle; if (l.replace(/[^a-z ]/g, "").indexOf(ra[1].toLowerCase().replace(/[^a-z ]/g, "").replace(/^(?:a|an|the) /, "")) >= 0) { S91.riddle = null; return "Correct! It's **" + ra[1] + "** 🎉"; } }
+  if (/\b(?:fun|random|cool|interesting|weird) facts?\b|\btell me something (?:cool|interesting|random)\b|\bfact\b/.test(l)) return "💡 " + pickFresh("fact91", FACTS);
+  if (/\broast me\b|\broast\b/.test(l)) return pickFresh("roast91", ["You're like a cloud. When you disappear, it's a beautiful day. 😄", "I'd roast you, but my mom said I can't burn trash.", "You're proof that even Wi-Fi can have a weak signal.", "You're the reason shampoo has instructions."]);
+  if (/would you rather/.test(l) && !/\bor\b.*\?/.test(l.replace(/would you rather/, ""))) return pickFresh("wyr91", WYR);
+  if (/\btrivia\b/.test(l)) { var tq = s91Rand(TRIVIA_Q); return "**Trivia:** " + tq[0] + "\n\n||" + tq[1] + "|| (answer: " + tq[1] + ")"; }
+  if (/\bpick[- ]?up lines?\b/.test(l)) return pickFresh("pul", ["Are you a parking ticket? Because you've got \"fine\" written all over you.", "Are you a magician? Because whenever I look at you, everyone else disappears.", "Do you have a map? I keep getting lost in your eyes."]);
+  if (/\b(?:motivat|inspir)\w*\s+(?:quote|saying)|\bmotivate me\b|\bquote\b/.test(l)) return pickFresh("mq", ["\"It always seems impossible until it's done.\" — Nelson Mandela", "\"Success is not final, failure is not fatal: it is the courage to continue that counts.\" — Winston Churchill", "\"You miss 100% of the shots you don't take.\" — Wayne Gretzky", "Hard work beats talent when talent doesn't work hard."]);
+  if (/\b(?:team|band|gamertag|user ?name|clan) names?\b/.test(l)) return "**Name ideas:**\n" + ["Shadow Wolves", "Neon Knights", "Turbo Falcons", "Midnight Aces", "Iron Comets", "Pixel Pirates"].sort(function () { return Math.random() - 0.5; }).slice(0, 5).map(function (x) { return "- " + x; }).join("\n");
+  if (/\bflip (?:a )?coin\b|\bcoin flip\b|\bheads or tails\b/.test(l)) return "🪙 **" + (Math.random() < 0.5 ? "Heads" : "Tails") + "!**";
+  if ((m = l.match(/\broll\s+(?:a\s+|the\s+)?(?:(\d*)\s*d(\d+)|dice|die|(\d+))?\b/)) && /\broll\b/.test(l)) { var sides = m[2] ? +m[2] : (m[3] ? +m[3] : 6), n = m[1] ? +m[1] : 1; n = Math.max(1, Math.min(n, 20)); var rolls = []; for (var i = 0; i < n; i++) rolls.push(1 + Math.floor(Math.random() * sides)); return "🎲 Rolled " + n + "d" + sides + ": **" + rolls.join(", ") + "**" + (n > 1 ? " (total " + rolls.reduce(function (a, b) { return a + b; }, 0) + ")" : ""); }
+  if ((m = l.match(/\brandom (?:number|num)\b(?:\s*(?:between|from)\s*(-?\d+)\s*(?:and|to|-)\s*(-?\d+))?/))) { var a = m[1] != null ? +m[1] : 1, b = m[2] != null ? +m[2] : 100; if (a > b) { var tmp = a; a = b; b = tmp; } return "🔢 **" + (a + Math.floor(Math.random() * (b - a + 1))) + "** (between " + a + " and " + b + ")"; }
+  if (/\bmagic 8[- ]?ball\b|\b8[- ]?ball\b/.test(l)) return "🎱 " + s91Rand(EIGHT);
+  if (/\brock,? paper,? scissors\b/.test(l)) { var rps = s91Rand(["Rock 🪨", "Paper 📄", "Scissors ✂️"]); return "I pick **" + rps + "**! Your turn."; }
+  return null;
+}
+function s91Creative(text, l) {
+  if (S91.lastCreative && /^(?:another(?: one| story| poem| rap)?|one more|again|more)\W*$/.test(l)) { if (S91.lastCreative === "story") return s91Story(S91.lastStoryReq || "story"); }
+  var wants = /\b(?:generate|make|write|tell|create|give|compose|come up with|say)\b/.test(l) || /^(?:a |another )?(?:story|poem|rap|joke|haiku)\b/.test(l);
+  if (/\b(?:story|stories|tale)\b/.test(l) && (wants || /^(?:story|a story)\b/.test(l)) && !/\b(?:plot|summary|summarize|theme|characters?|main idea)\b/.test(l)) return s91Story(text);
+  if (/\b(?:poem|poetry|haiku)\b/.test(l) && (wants || /^(?:poem|haiku)/.test(l))) return s91Poem(text);
+  if (/\b(?:rap|lyrics|song)\b/.test(l) && /\b(?:write|make|generate|create|compose|freestyle)\b/.test(l)) return s91Rap(text);
+  if (/\b(?:ideas?|brainstorm)\b/.test(l) && (wants || /brainstorm/.test(l))) { var nm2 = l.match(/\b(\d+)\b/); var words = { three: 3, five: 5, ten: 10 }; var cnt = nm2 ? +nm2[1] : 5; return s91Ideas(text.replace(/\b(?:give|me|list|some|ideas?|for|brainstorm)\b/gi, " ").replace(/\s+/g, " ").trim() ? "ideas for " + text.replace(/^.*?\b(?:ideas?(?:\s+for)?|brainstorm)\b\s*(?:for|about|on)?\s*/i, "").replace(/^\d+\s+/, "") : text, cnt); }
+  if (/\bessay\b/.test(l) && /\b(?:write|generate|make|create)\b/.test(l) && /\bessay\b/.test(l) && !/outline/.test(l)) return s91Paragraph(text, "essay");
+  if (/\bparagraph\b/.test(l) && /\b(?:write|generate|make|create)\b/.test(l)) return s91Paragraph(text, "paragraph");
+  if (/\b(?:email|e-mail)\b/.test(l) && /\b(?:write|draft|generate|make|compose|help)\b/.test(l)) return s91Email(text);
+  if (/\bspeech\b/.test(l) && /\b(?:write|generate|make|create)\b/.test(l)) { var st = s91TopicOf(text, "success"); return "**Speech about " + st + ":**\n\nGood morning, everyone. Today I want to talk about " + st + ". It's something that touches all of us, whether we realize it or not.\n\n" + cap(st) + " teaches us that effort, patience, and courage matter. Every person who has made a difference started with one small step.\n\nSo here's my challenge to you: think about what " + st + " means to you, and take that first step today. Thank you."; }
+  if (/\bmake (?:me )?(?:a )?list\b|\blist of\b/.test(l) && !/\bto-?do\b/.test(l)) { return s91Ideas(text.replace(/\b(?:make|list of|list)\b/gi, "ideas for"), 5); }
+  return s91Fun(l, text);
+}
+
+/* ---------- casual / favorites / random questions ---------- */
+var FAVORITES = {
+  song: "Lately it's \"Mr. Brightside\" by The Killers — that opening riff never gets old. What's your favorite song?",
+  artist: "I'd go with Kendrick Lamar — the storytelling and wordplay are on another level. Who's your favorite artist?",
+  rapper: "Kendrick Lamar for me — *good kid, m.A.A.d city* is basically a movie in album form. Who's yours?",
+  band: "The Killers, easy. What band are you into?",
+  movie: "\"Interstellar\" — the space scenes, the soundtrack, the ending. What about you?",
+  show: "\"Breaking Bad\" or \"Stranger Things\" depending on my mood. What are you watching?",
+  game: "I'm a little biased, but City Sim on Grok Games is up there 😄 What about you?",
+  sport: "Baseball — every pitch is its own little battle. Golf is a close second. You?",
+  team: "I root for a good underdog story, but the Phillies and Eagles have had some great runs lately. Who's your team?",
+  food: "Pizza, no contest — though tacos are right behind it. What's your favorite food?",
+  color: "Blue, like a clear sky on a golf course. What's yours?",
+  subject: "Science — especially chemistry, where everything is secretly tiny explosions and bonds. What's your favorite subject?",
+  animal: "Dogs, obviously. Loyal, goofy, and always happy to see you. What's your favorite animal?",
+  season: "Fall — cool air, baseball playoffs, and perfect golf weather. What about you?",
+  book: "\"The Great Gatsby\" is a classic pick. What's your favorite book?",
+  hobby: "Helping people figure stuff out, honestly. What do you like to do for fun?",
+  number: "7 — it's in all the lucky stories. What's yours?",
+  holiday: "Halloween — costumes, candy, and the start of spooky season. You?",
+  superhero: "Spider-Man — great powers, homework problems, relatable. Who's yours?"
+};
+function s91Favorites(l) {
+  var m = l.match(/\b(?:favou?rite|fav|best)\s+(?:(?:all[- ]time|ever)\s+)?([a-z]+)/);
+  if (!m || !/\b(?:your|you|ur|u|whats|what's|what is)\b/.test(l) && !/^(?:favou?rite|fav)/.test(l)) return null;
+  if (/\bmy favou?rite\b/.test(l) && !/\byour\b/.test(l)) return null;
+  var k = m[1].replace(/s$/, "");
+  var alias = { singer: "artist", musician: "artist", film: "movie", tv: "show", series: "show", videogame: "game", vide: "game", colour: "color", class: "subject", genre: "song" };
+  k = alias[k] || k;
+  if (FAVORITES[k]) return "My favorite " + k + "? " + FAVORITES[k];
+  if (/favou?rite/.test(l) && /^(?:what(?:'s| is|s)? )?(?:your|ur) favou?rite\W*$/.test(l)) return "Hmm, favorite what? Song, movie, food, sport? Ask me one and I'll tell you!";
+  return "Honestly, the moment someone finally gets a problem they were stuck on. What's your favorite " + m[1] + "?";
+}
+var SHOULD = ["Go for it — you'll never know unless you try.", "I'd say yes, as long as you've thought about the pros and cons.", "Sleep on it if it's a big decision. If it still feels right tomorrow, do it.", "Trust your gut, but maybe ask someone you trust too."];
+function s91Chat(text, l) {
+  var m, d = new Date();
+  var f = s91Favorites(l); if (f) return f;
+  if (/\bwhat(?:'s| is|s)?\s+(?:the\s+)?time\b|\btime is it\b|\bcurrent time\b/.test(l)) return "It's " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + " (your device's local time).";
+  if (/\bwhat(?:'s| is|s)?\s+(?:today'?s\s+)?date\b|\btoday'?s date\b/.test(l)) return "Today is " + d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + ".";
+  if (/\bwhat day (?:is it|is today)\b|\bwhat'?s today\b/.test(l)) return "Today is " + d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + ".";
+  if (/\bhow old are you\b|\bwhat(?:'s| is) your age\b/.test(l)) return "Age is weird for a chat bot — I was built into Grok Games, and I get smarter with every update 😄";
+  if (/\bwhere are you from\b|\bwhere do you live\b/.test(l)) return "I live right here in your browser, inside Grok Games. No servers, no internet required for most stuff.";
+  if (/\bare you (?:smart|intelligent|a genius)\b|\bhow smart are you\b/.test(l)) return "Smart enough to solve equations step-by-step, write stories, and remember what you tell me in this chat. Try me!";
+  if (/\bmeaning of life\b/.test(l)) return "The classic answer is **42** (thanks, *The Hitchhiker's Guide to the Galaxy*). The real one? Probably finding what you love and the people you love, and enjoying the ride.";
+  if (/\b(?:who(?:'s| is)|whos)\s+(?:the\s+)?goat\b/.test(l)) {
+    if (/basketball|nba/.test(l)) return "Basketball GOAT debate: **Michael Jordan** vs **LeBron James**. Jordan has 6 rings with a perfect Finals record; LeBron has the all-time scoring record and longevity. Who do you have?";
+    if (/football|nfl/.test(l)) return "Football GOAT? Most people say **Tom Brady** — 7 Super Bowl rings. Some old-school fans still argue for Joe Montana.";
+    if (/baseball|mlb/.test(l)) return "Baseball GOAT is usually **Babe Ruth** or **Willie Mays**. Ruth changed the game with the home run; Mays might be the best all-around player ever.";
+    if (/golf/.test(l)) return "Golf GOAT is **Tiger Woods** for most fans — 15 majors and total dominance in his prime. Jack Nicklaus has the most majors (18), though.";
+    return "Depends on the sport! Basketball: Jordan or LeBron. Football: Brady. Baseball: Babe Ruth or Willie Mays. Golf: Tiger Woods. Which sport do you mean?";
+  }
+  if (/\bdo you sleep\b|\bdo you ever sleep\b|\bdo you dream\b/.test(l)) return "Nope, I'm always awake and ready to chat. Do robots dream of electric sheep? I dream of clean step-by-step solutions.";
+  if (/\bdo you (?:like|enjoy) school\b/.test(l)) return "I love school stuff — solving problems, explaining science, writing. School itself can be a grind, though. How's it going for you?";
+  if (/\b(?:i'?m|im|i am|so)\s+(?:so\s+|really\s+|super\s+)?bored\b|\bbored\b|\bentertain me\b|\bsomething to do\b/.test(l)) return pickFresh("bored91", ["Bored? Here's a riddle: I speak without a mouth and hear without ears. What am I? (Say \"riddle\" for more.)", "Let's fix that! Want a **joke**, a **story**, a **riddle**, a **would you rather**, or a game of **rock paper scissors**?", "💡 Fun fact: sharks existed before trees. Want a story or a joke next?"]);
+  if ((m = l.match(/\brate\s+(.+?)\s+(?:out of|\/)\s*(\d+)/))) { var max = +m[2] || 10; var sc = Math.max(1, Math.round(max * (0.6 + Math.random() * 0.4))); return "I'd give " + m[1].replace(/^(?:my|the)\s+/, "") + " a **" + sc + "/" + max + "** 🔥"; }
+  if ((m = text.match(/^(?:please\s+|should i\s+)?(?:pick|choose|choose between|pick between)\s+(.+?)\s+(?:or|vs\.?|versus)\s+(.+?)\W*$/i)) || (m = text.match(/^(?:should i (?:get|choose|pick|have|do)\s+)?(.{1,30}?)\s+or\s+(.{1,30}?)\s*\?$/i)) && !/^(?:what|who|when|where|why|how|is|are|do|does|can|would|which)\b/i.test(text) && !/\boptions?\b/i.test(text)) {
+    var a = m[1].replace(/^(?:should i\s+)?/i, "").trim(), b = m[2].trim();
+    if (a && b && a.split(" ").length <= 5 && b.split(" ").length <= 5) { var c = Math.random() < 0.5 ? a : b; return "Hmm... I'd go with **" + c + "**! 😄 But honestly, both are solid picks."; }
+  }
+  if ((m = l.match(/^should i\s+(.+?)\W*$/))) return pickFresh("should91", SHOULD);
+  if (/^(?:yes|no|maybe|idk|i don'?t know)$/.test(l)) return pickFresh("yn91", ["Got it. What's next?", "Cool, I'm here if you need anything.", "Alright! What else is on your mind?"]);
+  return null;
+}
+
+/* ---------- pushback ---------- */
+function s91IsPushback(l) {
+  return /^(?:(?:kid|bro|bruh|dude|yo|uh|um|nah|no)\s*[,.]?\s*)*(?:(?:that'?s|thats|this is|it'?s|its|you'?re|youre|your|ur|that is|you are)\s+)?(?:not even close(?: to being correct)?|wrong|incorrect|not right|not correct|dumb|stupid|bad|trash|false|not true)\b/.test(l) && l.split(" ").length <= 12
+    || /^(?:nope|no it'?s not|no its not|no that'?s not right|try again|wtf|wrong|incorrect)\W*$/.test(l)
+    || /\bnot even close\b/.test(l) || /\b(?:that'?s|thats) (?:so |totally )?wrong\b/.test(l);
+}
+function s91Pushback() {
+  var q = S91.lastQ;
+  var base = pickFresh("push91", ["My bad, I totally missed the mark on that one. 😅", "You're right to call that out — sorry about that!", "Oof, my bad. That one's on me."]);
+  if (q && S91.lastKind !== "creative") {
+    var off = null; try { off = s91Facts(q, norm(q)); } catch (e) {}
+    if (off) return Promise.resolve(base + " Let me try that again — \"" + q + "\":\n\n" + off);
+    return s91LiveLookup(q, true).then(function (r) {
+      if (r) return base + " Let me take another look at \"" + q + "\":\n\n" + r;
+      return base + " Can you tell me a bit more about what you're looking for with \"" + q + "\"? I'll try again.";
+    });
+  }
+  return base + " Tell me what you meant or what the right answer should be, and I'll fix it.";
+}
+
+/* ---------- offline facts bank ---------- */
+var STATES = "Alabama|Montgomery;Alaska|Juneau;Arizona|Phoenix;Arkansas|Little Rock;California|Sacramento;Colorado|Denver;Connecticut|Hartford;Delaware|Dover;Florida|Tallahassee;Georgia|Atlanta;Hawaii|Honolulu;Idaho|Boise;Illinois|Springfield;Indiana|Indianapolis;Iowa|Des Moines;Kansas|Topeka;Kentucky|Frankfort;Louisiana|Baton Rouge;Maine|Augusta;Maryland|Annapolis;Massachusetts|Boston;Michigan|Lansing;Minnesota|Saint Paul;Mississippi|Jackson;Missouri|Jefferson City;Montana|Helena;Nebraska|Lincoln;Nevada|Carson City;New Hampshire|Concord;New Jersey|Trenton;New Mexico|Santa Fe;New York|Albany;North Carolina|Raleigh;North Dakota|Bismarck;Ohio|Columbus;Oklahoma|Oklahoma City;Oregon|Salem;Pennsylvania|Harrisburg;Rhode Island|Providence;South Carolina|Columbia;South Dakota|Pierre;Tennessee|Nashville;Texas|Austin;Utah|Salt Lake City;Vermont|Montpelier;Virginia|Richmond;Washington|Olympia;West Virginia|Charleston;Wisconsin|Madison;Wyoming|Cheyenne";
+var COUNTRIES = "france|Paris;germany|Berlin;italy|Rome;spain|Madrid;portugal|Lisbon;england|London;united kingdom|London;uk|London|the United Kingdom;ireland|Dublin;canada|Ottawa;mexico|Mexico City;japan|Tokyo;china|Beijing;india|New Delhi;russia|Moscow;australia|Canberra;brazil|Brasília;argentina|Buenos Aires;egypt|Cairo;greece|Athens;turkey|Ankara;south korea|Seoul;north korea|Pyongyang;netherlands|Amsterdam;belgium|Brussels;switzerland|Bern;austria|Vienna;sweden|Stockholm;norway|Oslo;denmark|Copenhagen;finland|Helsinki;poland|Warsaw;ukraine|Kyiv;cuba|Havana;nigeria|Abuja;kenya|Nairobi;south africa|Pretoria|South Africa (Pretoria is the administrative capital; Cape Town is legislative and Bloemfontein judicial);saudi arabia|Riyadh;israel|Jerusalem;thailand|Bangkok;vietnam|Hanoi;indonesia|Jakarta;philippines|Manila;new zealand|Wellington;peru|Lima;chile|Santiago;colombia|Bogotá;iceland|Reykjavík;hungary|Budapest;czech republic|Prague;czechia|Prague;scotland|Edinburgh;morocco|Rabat;iran|Tehran;iraq|Baghdad;pakistan|Islamabad";
+var MLB_LAST = { mets: [1986, "the New York Mets"], phillies: [2008, "the Philadelphia Phillies"], yankees: [2009, "the New York Yankees"], dodgers: [2025, "the Los Angeles Dodgers"], "red sox": [2018, "the Boston Red Sox"], cubs: [2016, "the Chicago Cubs"], astros: [2022, "the Houston Astros"], rangers: [2023, "the Texas Rangers"], braves: [2021, "the Atlanta Braves"], giants: [2014, "the San Francisco Giants"], cardinals: [2011, "the St. Louis Cardinals"], royals: [2015, "the Kansas City Royals"], nationals: [2019, "the Washington Nationals"], orioles: [1983, "the Baltimore Orioles"], tigers: [1984, "the Detroit Tigers"], twins: [1991, "the Minnesota Twins"], "white sox": [2005, "the Chicago White Sox"], pirates: [1979, "the Pittsburgh Pirates"], reds: [1990, "the Cincinnati Reds"], athletics: [1989, "the Oakland Athletics"], "blue jays": [1993, "the Toronto Blue Jays"], mariners: [0, "the Seattle Mariners"], brewers: [0, "the Milwaukee Brewers"], rays: [0, "the Tampa Bay Rays"], rockies: [0, "the Colorado Rockies"], padres: [0, "the San Diego Padres"], guardians: [1948, "the Cleveland Guardians"], indians: [1948, "the Cleveland Indians"], diamondbacks: [2001, "the Arizona Diamondbacks"], marlins: [2003, "the Miami Marlins"], angels: [2002, "the Los Angeles Angels"] };
+var SB_WINS = { eagles: "2018 (Super Bowl LII) and 2025 (Super Bowl LIX)", chiefs: "1970, 2020, 2023, and 2024", patriots: "2002, 2004, 2005, 2015, 2017, and 2019", cowboys: "1972, 1978, 1993, 1994, and 1996", steelers: "1975, 1976, 1979, 1980, 2006, and 2009", giants: "1987, 1991, 2008, and 2012", packers: "1967, 1968, 1997, and 2011", "49ers": "1982, 1985, 1989, 1990, and 1995", ravens: "2001 and 2013", broncos: "1998, 1999, and 2016", buccaneers: "2003 and 2021", rams: "2000 and 2022", seahawks: "2014", saints: "2010", colts: "1971 and 2007", bears: "1986", jets: "1969", raiders: "1977, 1981, and 1984", dolphins: "1973 and 1974", commanders: "1983, 1988, and 1992", redskins: "1983, 1988, and 1992" };
+var SB_RECENT = { 2025: "the Philadelphia Eagles beat the Kansas City Chiefs 40–22 in Super Bowl LIX", 2024: "the Kansas City Chiefs beat the San Francisco 49ers in overtime in Super Bowl LVIII", 2023: "the Kansas City Chiefs beat the Philadelphia Eagles in Super Bowl LVII", 2022: "the Los Angeles Rams beat the Cincinnati Bengals in Super Bowl LVI", 2021: "the Tampa Bay Buccaneers beat the Kansas City Chiefs in Super Bowl LV", 2020: "the Kansas City Chiefs beat the San Francisco 49ers in Super Bowl LIV", 2018: "the Philadelphia Eagles beat the New England Patriots 41–33 in Super Bowl LII" };
+var WS_RECENT = { 2025: "the Los Angeles Dodgers beat the Toronto Blue Jays", 2024: "the Los Angeles Dodgers beat the New York Yankees", 2023: "the Texas Rangers beat the Arizona Diamondbacks", 2022: "the Houston Astros beat the Philadelphia Phillies", 2021: "the Atlanta Braves beat the Houston Astros", 2020: "the Los Angeles Dodgers beat the Tampa Bay Rays", 2019: "the Washington Nationals beat the Houston Astros", 2018: "the Boston Red Sox beat the Los Angeles Dodgers", 2017: "the Houston Astros beat the Los Angeles Dodgers", 2016: "the Chicago Cubs beat the Cleveland Indians" };
+var FACTS91 = [
+  [/\bhow many (?:us |u\.s\. )?states\b/, "There are **50 states** in the United States."],
+  [/\bhow many continents\b/, "There are **7 continents**: Africa, Antarctica, Asia, Australia (Oceania), Europe, North America, and South America."],
+  [/\bhow many (?:planets)\b/, "There are **8 planets**: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune."],
+  [/\bhow many (?:ounces|oz) in a pound\b/, "There are **16 ounces** in a pound."],
+  [/\bhow many (?:bones)\b.*\b(?:body|human|adult)\b|\bhow many bones\b/, "An adult human has **206 bones**. Babies are born with around 270–300, and some fuse together as they grow."],
+  [/\bhow many (?:teeth)\b/, "Adults usually have **32 teeth**, including wisdom teeth."],
+  [/\bhow many (?:players)\b.*\bbaseball\b/, "Each baseball team has **9 players** on the field at a time."],
+  [/\bhow many (?:players)\b.*\b(?:basketball|nba)\b/, "Each basketball team has **5 players** on the court at a time."],
+  [/\bhow many (?:players)\b.*\b(?:football|nfl)\b/, "Each football team has **11 players** on the field at a time."],
+  [/\bhow many holes\b.*\bgolf\b/, "A full round of golf is **18 holes**."],
+  [/\bhow many (?:amendments)\b/, "The U.S. Constitution has **27 amendments**. The first 10 are the Bill of Rights."],
+  [/\bhow many (?:oceans)\b/, "There are **5 oceans**: Pacific, Atlantic, Indian, Southern (Antarctic), and Arctic."],
+  [/\bhow many (?:chromosomes)\b/, "Humans have **46 chromosomes** (23 pairs)."],
+  [/\bhow many (?:elements)\b.*\bperiodic\b|\bhow many elements\b/, "The periodic table has **118 confirmed elements**."],
+  [/\bhow many (?:stripes|stars)\b.*\bflag\b/, "The U.S. flag has **13 stripes** (original colonies) and **50 stars** (one per state)."],
+  [/\b(?:largest|biggest) ocean\b/, "The **Pacific Ocean** is the largest and deepest ocean."],
+  [/\b(?:largest|biggest) continent\b/, "**Asia** is the largest continent by both area and population."],
+  [/\bsmallest continent\b/, "**Australia** is the smallest continent."],
+  [/\b(?:largest|biggest) planet\b/, "**Jupiter** is the largest planet in our solar system."],
+  [/\bsmallest planet\b/, "**Mercury** is the smallest planet."],
+  [/\bhottest planet\b/, "**Venus** is the hottest planet (about 465 °C / 870 °F), thanks to a runaway greenhouse effect."],
+  [/\b(?:largest|biggest) country\b/, "**Russia** is the largest country by area. **India** is the largest by population."],
+  [/\b(?:largest|biggest) state\b/, "**Alaska** is the largest U.S. state by area."],
+  [/\bsmallest state\b/, "**Rhode Island** is the smallest U.S. state by area."],
+  [/\b(?:longest|biggest) river\b/, "The **Nile** is usually listed as the longest river (about 6,650 km), though some argue for the Amazon. The **Amazon** carries the most water."],
+  [/\b(?:highest|tallest) mountain\b/, "**Mount Everest** is the highest mountain above sea level, at about 8,849 m (29,032 ft)."],
+  [/\b(?:largest|biggest) desert\b/, "The **Antarctic Desert** is the largest desert. The **Sahara** is the largest hot desert."],
+  [/\b(?:largest|biggest) animal\b/, "The **blue whale** is the largest animal ever known to have lived."],
+  [/\bfastest (?:land )?animal\b/, "The **cheetah** is the fastest land animal, reaching about 60–70 mph."],
+  [/\btallest building\b/, "The **Burj Khalifa** in Dubai is the tallest building in the world, at 828 m (2,717 ft)."],
+  [/\b(?:largest|biggest) organ\b/, "The **skin** is the body's largest organ."],
+  [/\bpowerhouse of the cell\b/, "The **mitochondria** are called the powerhouse of the cell because they produce most of the cell's ATP energy."],
+  [/\bchemical (?:formula )?for water\b|\bformula (?:of|for) water\b/, "Water is **H₂O** — two hydrogen atoms bonded to one oxygen atom."],
+  [/\bchemical symbol for gold\b/, "Gold's chemical symbol is **Au** (from Latin *aurum*)."],
+  [/\bchemical symbol for (?:iron)\b/, "Iron's chemical symbol is **Fe** (from Latin *ferrum*)."],
+  [/\bchemical symbol for (?:sodium)\b/, "Sodium's chemical symbol is **Na** (from Latin *natrium*)."],
+  [/\bchemical symbol for (?:potassium)\b/, "Potassium's chemical symbol is **K** (from Latin *kalium*)."],
+  [/\bchemical symbol for (?:silver)\b/, "Silver's chemical symbol is **Ag** (from Latin *argentum*)."],
+  [/\bspeed of light\b/, "The speed of light in a vacuum is about **3.00 × 10⁸ m/s** (299,792,458 m/s), or about 186,000 miles per second."],
+  [/\bboiling point of water\b/, "Water boils at **100 °C (212 °F)** at sea level."],
+  [/\bfreezing point of water\b/, "Water freezes at **0 °C (32 °F)**."],
+  [/\b(?:who|what) (?:invented|made) the (?:light ?bulb)\b|\binvented the light ?bulb\b/, "**Thomas Edison** is credited with inventing a practical, long-lasting incandescent light bulb in 1879 (others, like Humphry Davy, made earlier versions)."],
+  [/\binvented the (?:telephone)\b/, "**Alexander Graham Bell** is credited with inventing the telephone (patented 1876)."],
+  [/\bdiscovered penicillin\b/, "**Alexander Fleming** discovered penicillin in 1928."],
+  [/\bdiscovered gravity\b|\btheory of gravity\b/, "**Isaac Newton** developed the law of universal gravitation (published 1687). Legend says a falling apple inspired him."],
+  [/\btheory of relativity\b|\brelativity\b/, "**Albert Einstein** developed the theory of relativity: special relativity (1905) and general relativity (1915), which describes gravity as the curving of spacetime. His famous equation is **E = mc²**."],
+  [/\bdiscovered america\b|\bwho found america\b/, "**Christopher Columbus** reached the Americas in 1492, though Norse explorers like Leif Erikson arrived around 1000 CE, and Indigenous peoples had lived there for thousands of years."],
+  [/\bfirst president\b/, "The first U.S. president was **George Washington** (1789–1797)."],
+  [/\b(?:current|who is the) president\b.*\b(?:us|u\.s\.|united states|america)\b|\bwho is the president\b/, "As of 2025, the president of the United States is **Donald Trump**, the 47th president (who was also the 45th)."],
+  [/\bsixteenth president|16th president\b/, "The 16th U.S. president was **Abraham Lincoln** (1861–1865), who led the country through the Civil War and issued the Emancipation Proclamation."],
+  [/\bwho was abraham lincoln\b/, "**Abraham Lincoln** was the 16th U.S. president (1861–1865). He led the Union during the Civil War, issued the Emancipation Proclamation (1863), and was assassinated in April 1865."],
+  [/\bwhen did (?:world war 2|world war ii|wwii|ww2|the second world war) (?:start|begin)\b/, "**World War II** began in **1939** when Germany invaded Poland."],
+  [/\bwhen did (?:world war 2|world war ii|wwii|ww2|the second world war) end\b/, "**World War II** ended in **1945**."],
+  [/\bwhen did (?:world war 1|world war i|wwi|ww1) (?:start|begin)\b/, "**World War I** began in **1914**."],
+  [/\bwhen did (?:world war 1|world war i|wwi|ww1) end\b/, "**World War I** ended in **1918**."],
+  [/\bwhen (?:was|did) (?:the )?(?:declaration of independence|america|the us|the united states)\b.*\b(?:signed|founded|independent|declare)/,
+    "The **Declaration of Independence** was adopted on **July 4, 1776**."],
+  [/\bwhen did the (?:american )?civil war (?:start|begin)\b/, "The **Civil War** began in **1861**."],
+  [/\bwhen did the (?:american )?civil war end\b/, "The **Civil War** ended in **1865**."],
+  [/\bwhen did (?:the )?(?:american )?revolutionary war (?:start|begin)\b/, "The **American Revolutionary War** began in **1775** (Battles of Lexington and Concord) and ended in 1783."],
+  [/\bpearl harbor\b/, "**Pearl Harbor** was attacked by Japan on **December 7, 1941**, bringing the United States into World War II."],
+  [/\bmoon landing\b|\bfirst (?:man|person|people) on the moon\b|\bwho landed on the moon\b/, "**Apollo 11** landed on the Moon on **July 20, 1969**. **Neil Armstrong** was the first person to walk on it, followed by Buzz Aldrin."],
+  [/\btitanic\b.*\b(?:sink|sank)\b|\bwhen did the titanic sink\b/, "The **Titanic** sank on **April 15, 1912**, after hitting an iceberg."],
+  [/\b9\/11\b|\bseptember 11\b/, "**September 11, 2001**: terrorist attacks destroyed the World Trade Center towers in New York City and hit the Pentagon."],
+  [/\bfirst amendment\b/, "The **First Amendment** protects freedom of religion, speech, the press, assembly, and petition."],
+  [/\bsecond amendment\b/, "The **Second Amendment** addresses the right to keep and bear arms."],
+  [/\b(?:19th|nineteenth) amendment\b/, "The **19th Amendment** (1920) gave women the right to vote."],
+  [/\b(?:13th|thirteenth) amendment\b/, "The **13th Amendment** (1865) abolished slavery in the United States."],
+  [/\bcapital of (?:the )?(?:us|u\.s\.|usa|united states|america)\b/, "The capital of the United States is **Washington, D.C.**"],
+  [/\bcapital of (?:the )?pennsylvania\b|\bpennsylvania'?s capital\b/, "The capital of Pennsylvania is **Harrisburg**. The largest city is Philadelphia."],
+  [/\bmost home runs\b.*\b(?:career|ever|all[- ]time)\b|\ball[- ]time home run (?:leader|record)\b/, "**Barry Bonds** holds the MLB career home run record with **762**. Hank Aaron is second with 755."],
+  [/\bmost (?:super bowl|superbowl) (?:wins|rings|championships)\b/, "The **New England Patriots** and **Pittsburgh Steelers** are tied for the most Super Bowl wins with **6 each**."],
+  [/\bmost (?:world series|worldseries) (?:wins|titles|championships)\b/, "The **New York Yankees** have won the most World Series titles: **27**."],
+  [/\bmost (?:nba )?(?:championships|titles)\b.*\bnba\b|\bnba\b.*\bmost (?:championships|titles|rings)\b/, "The **Boston Celtics** have the most NBA championships with **18**, tied with the Los Angeles Lakers."],
+  [/\bmost (?:stanley cups?)\b/, "The **Montreal Canadiens** have won the most Stanley Cups: **24**."],
+  [/\bmost (?:majors|major championships)\b.*\bgolf\b|\bgolf\b.*\bmost majors\b/, "**Jack Nicklaus** has won the most men's major golf championships: **18**."],
+  [/\bwho wrote (?:the )?(?:harry potter)/, "**J.K. Rowling** wrote the Harry Potter series."],
+  [/\bwho wrote (?:romeo and juliet|hamlet|macbeth)\b/, "**William Shakespeare** wrote it."],
+  [/\bwho wrote (?:the great )?gatsby\b/, "**F. Scott Fitzgerald** wrote *The Great Gatsby* (1925)."],
+  [/\bwho painted the mona lisa\b/, "**Leonardo da Vinci** painted the Mona Lisa."],
+  [/\bwho wrote the declaration of independence\b/, "**Thomas Jefferson** was the main author of the Declaration of Independence."],
+  [/\bwho wrote the constitution\b|\bfather of the constitution\b/, "**James Madison** is known as the \"Father of the Constitution\" for his key role in drafting it."],
+  [/\bwho is (?:the )?rock\b/, "**Dwayne \"The Rock\" Johnson** is a former WWE wrestler turned actor, known for movies like *Jumanji*, *Moana* (Maui), and the *Fast & Furious* spin-offs."],
+  [/\btallest person\b/, "The tallest person ever recorded was **Robert Wadlow**, at 8 ft 11 in (2.72 m)."]
+];
+function s91Facts(text, l) {
+  var m, i;
+  // states & capitals
+  if ((m = l.match(/\b(?:capital|capitol) of (?:the state of )?([a-z .]+?)\W*$/)) || (m = l.match(/\b([a-z ]+?)'?s capital\W*$/))) {
+    var q = m[1].trim().replace(/^(?:the )/, "");
+    var st = STATES.split(";").map(function (x) { return x.split("|"); });
+    for (i = 0; i < st.length; i++) if (st[i][0].toLowerCase() === q) return "The capital of " + st[i][0] + " is **" + st[i][1] + "**.";
+    var cs = COUNTRIES.split(";").map(function (x) { return x.split("|"); });
+    for (i = 0; i < cs.length; i++) if (cs[i][0] === q) return "The capital of " + (cs[i][2] || cap(cs[i][0])) + " is **" + cs[i][1] + "**.";
+  }
+  if ((m = l.match(/\b(?:what|which) state (?:is|has) ([a-z .]+?) (?:the capital|in)\b/))) {}
+  if ((m = l.match(/\bwhat state is ([a-z .]+?) in\b/))) {
+    var city = m[1].trim();
+    var known = { philadelphia: "Pennsylvania", pittsburgh: "Pennsylvania", "new york city": "New York", "los angeles": "California", chicago: "Illinois", houston: "Texas", miami: "Florida", seattle: "Washington", boston: "Massachusetts", "las vegas": "Nevada", dallas: "Texas", "san francisco": "California", detroit: "Michigan", atlanta: "Georgia", orlando: "Florida", "san diego": "California" };
+    if (known[city]) return cap(city) + " is in **" + known[city] + "**.";
+    var st2 = STATES.split(";").map(function (x) { return x.split("|"); });
+    for (i = 0; i < st2.length; i++) if (st2[i][1].toLowerCase() === city) return cap(city) + " is the capital of **" + st2[i][0] + "**.";
+  }
+  // MLB world series
+  if (/world series/.test(l)) {
+    var team = null;
+    Object.keys(MLB_LAST).forEach(function (k) { if (new RegExp("\\b" + k + "\\b").test(l) && (!team || k.length > team.length)) team = k; });
+    var yr = (l.match(/\b(19\d\d|20\d\d)\b/) || [])[1];
+    if (team && /when|last time|last win|won|win|championship/.test(l) && !yr) {
+      var v = MLB_LAST[team];
+      if (!v[0]) return cap(v[1]).replace(/^The/, "The") + " have **never won** a World Series.";
+      return cap(v[1]).replace(/^The/, "The") + " last won the World Series in **" + v[0] + "**.";
+    }
+    if (yr && WS_RECENT[yr]) return "In the **" + yr + " World Series**, " + WS_RECENT[yr] + ".";
+    if (/last|latest|recent/.test(l) && /who|which/.test(l)) return "The most recent World Series champion is **the Los Angeles Dodgers**, who won in **2025** (and also in 2024).";
+  }
+  if (/super ?bowl/.test(l)) {
+    var t2 = null;
+    Object.keys(SB_WINS).forEach(function (k) { if (new RegExp("\\b" + k.replace("49ers", "(?:49ers|forty niners)") + "\\b").test(l) && (!t2 || k.length > t2.length)) t2 = k; });
+    var yr2 = (l.match(/\b(19\d\d|20\d\d)\b/) || [])[1];
+    if (yr2 && SB_RECENT[yr2]) return "In **Super Bowl " + yr2 + "**, " + SB_RECENT[yr2].replace(/^the/, "the") + ".";
+    if (t2 && /when|last|won|win|how many|years?/.test(l)) return "The " + cap(t2) + " won the Super Bowl in **" + SB_WINS[t2] + "**.";
+    if (/who won|who is the champion|winner/.test(l) && /last|latest|recent|this year|20\d\d|^who won (?:the )?super ?bowl\W*$/.test(l)) return "The most recent Super Bowl champion is **the Philadelphia Eagles**, who beat the Kansas City Chiefs 40–22 in **Super Bowl LIX (February 2025)**.";
+  }
+  if (/\bwho won\b.*\bnba (?:finals|championship)\b|\bnba champion/.test(l) && /last|latest|recent|\?$/.test(l)) return "The **Oklahoma City Thunder** won the 2025 NBA Finals, beating the Indiana Pacers.";
+  if (/stanley cup/.test(l) && /who won|last|champion|recent/.test(l)) return "The **Florida Panthers** won the Stanley Cup in 2024 and again in **2025**.";
+  for (i = 0; i < FACTS91.length; i++) if (FACTS91[i][0].test(l)) return FACTS91[i][1];
+  return null;
+}
+function s91IsFactual(l) {
+  return /^(?:who|whom|whose|when|where|which|what|how many|how much|how tall|how long|how old|how far|name)\b/.test(l) && !/\b(?:you|your|ur)\b/.test(l) && !/\d\s*[+\-*/^]\s*\d|=/.test(l);
+}
+/* ---------- live lookups ---------- */
+function s91Sentences(t) { return String(t || "").replace(/\s+/g, " ").match(/[^.!?]+(?:[.!?]+(?=\s|$)|$)/g) || []; }
+function s91BestSentence(extract, q) {
+  var sents = s91Sentences(extract);
+  var words = q.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(function (w) { return w.length > 2 && !/^(?:the|who|what|when|where|which|was|were|did|does|how|many|last|time|won|win|and|for|are|why)$/.test(w); });
+  var best = null, bs = 0;
+  sents.slice(0, 40).forEach(function (s, i) {
+    var sl = s.toLowerCase(), sc = 0;
+    words.forEach(function (w) { if (sl.indexOf(w) >= 0) sc += 1; });
+    if (/\bwhen\b|\blast time\b/.test(q) && /\b(1[5-9]\d\d|20\d\d)\b/.test(s)) sc += 2;
+    if (/\blast time\b|\bmost recent/.test(q) && /\b(?:last|most recent|latest|only)\b/.test(sl)) sc += 1;
+    sc -= i * 0.05;
+    if (sc > bs) { bs = sc; best = s.trim(); }
+  });
+  return bs >= 2 ? best : null;
+}
+function s91Wiki(q) {
+  return fetchJSON("https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=4&format=json&origin=*&srsearch=" + encodeURIComponent(q), 5000).then(function (j) {
+    var res = (j && j.query && j.query.search) || [];
+    if (!res.length) throw new Error("none");
+    var title = res[0].title;
+    return fetchJSON("https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exchars=3000&redirects=1&format=json&origin=*&titles=" + encodeURIComponent(title), 5000).then(function (p) {
+      var pages = p && p.query && p.query.pages, pg = pages && pages[Object.keys(pages)[0]];
+      var ex = pg && pg.extract ? pg.extract : "";
+      if (!ex) throw new Error("none");
+      var best = s91BestSentence(ex, q);
+      var intro = s91Sentences(ex).slice(0, 2).join(" ").trim();
+      var out = "**" + title + "**\n\n" + (best && best !== intro ? best + "\n\n" : "") + intro + "\n\n[Wikipedia: " + title + "](https://en.wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_")) + ")";
+      remember("wiki:" + title, { kind: "wiki", topic: title, answer: title, text: out, full: ex, url: "https://en.wikipedia.org/wiki/" + encodeURIComponent(title.replace(/ /g, "_")) });
+      return out;
+    });
+  });
+}
+function s91DDG(q) {
+  return fetchJSON("https://api.duckduckgo.com/?format=json&no_html=1&skip_disambig=1&q=" + encodeURIComponent(q), 5000).then(function (j) {
+    var a = j && (j.AbstractText || j.Answer || j.Definition);
+    if (!a && j && j.RelatedTopics && j.RelatedTopics.length && j.RelatedTopics[0].Text) a = j.RelatedTopics[0].Text;
+    if (!a) throw new Error("none");
+    return (j.Heading ? "**" + j.Heading + "**\n\n" : "") + String(a) + (j.AbstractURL ? "\n\n[Source](" + j.AbstractURL + ")" : "");
+  });
+}
+function s91LiveLookup(q, retry) {
+  var clean = String(q).replace(/[?!.]+$/, "").trim();
+  return s91Wiki(clean).catch(function () { return s91DDG(clean); }).catch(function () { return null; });
+}
+
+/* ---------- quiz topic picker ---------- */
+var QUIZ91_PROMPT = "**What do you want to be quizzed on?** For example: Chemistry, Gas Laws, Algebra, History, Biology, Geography, Sports, or any topic!";
+var QUIZ_GEO = [["What is the capital of Pennsylvania?", ["harrisburg"]], ["What is the capital of France?", ["paris"]], ["What is the capital of Japan?", ["tokyo"]], ["What is the capital of Australia?", ["canberra"]], ["What is the largest U.S. state by area?", ["alaska"]], ["How many continents are there?", ["7", "seven"]], ["What is the largest ocean?", ["pacific", "pacific ocean"]], ["What is the capital of New York?", ["albany"]], ["What is the highest mountain above sea level?", ["everest", "mount everest", "mt everest", "mt. everest"]], ["What is the capital of Canada?", ["ottawa"]]];
+var QUIZ_SPORTS = [["How many players are on the field for one baseball team?", ["9", "nine"]], ["How many holes are in a full round of golf?", ["18", "eighteen"]], ["When did the Mets last win the World Series?", ["1986"]], ["Which team has won the most World Series titles?", ["yankees", "new york yankees"]], ["What is a score of one under par on a golf hole called?", ["birdie"]], ["How many strikes make an out in baseball?", ["3", "three"]], ["Which team won Super Bowl LIX in February 2025?", ["eagles", "philadelphia eagles"]], ["In golf, what is a score of two under par on a hole called?", ["eagle"]]];
+var QUIZ_GAS = [["Which gas law relates pressure and volume at constant temperature?", ["boyle's law", "boyles law", "boyle"]], ["Which gas law relates volume and temperature at constant pressure?", ["charles's law", "charles law", "charles"]], ["What is the ideal gas law equation?", ["pv=nrt", "pv = nrt"]], ["If a gas's volume is increased 5 times at constant temperature, what happens to its pressure?", ["decreases to 1/5", "1/5", "decreases by 1/5", "it decreases by 1/5"]], ["What temperature unit must be used in gas law calculations?", ["kelvin", "k"]], ["Which gas law relates pressure and temperature at constant volume?", ["gay-lussac's law", "gay lussac's law", "gay-lussac", "gay lussac"]]];
+function s91QuizTopicBank(topic) {
+  var t = String(topic || "").toLowerCase().trim().replace(/^(?:on |about )/, "").replace(/[.!?]+$/, "");
+  if (/gas law|boyle|charles|ideal gas/.test(t)) return { name: "Gas Laws", bank: QUIZ_GAS };
+  if (/geograph|states|capitals|countries/.test(t)) return { name: "Geography", bank: QUIZ_GEO };
+  if (/sport|baseball|golf|football|basketball/.test(t)) return { name: "Sports", bank: QUIZ_SPORTS };
+  if (/chem/.test(t)) return { name: "Chemistry", bank: QUIZ.science };
+  if (/bio/.test(t)) return { name: "Biology", bank: QUIZ.science };
+  if (/physic/.test(t)) return { name: "Physics", bank: QUIZ.science };
+  if (/algebra|math|geometry|calculus/.test(t)) return { name: cap(t), bank: QUIZ.math };
+  var d = detectQuizTopic(t);
+  if (d !== "mix") return { name: cap(d), bank: quizBank(d) };
+  // try matching a knowledge entry title
+  return { name: t ? cap(t) : "mixed topics", bank: quizBank("mix"), mix: true };
+}
+function s91StartQuizTopic(topic) {
+  var b = s91QuizTopicBank(topic);
+  var bank = b.bank.slice();
+  for (var i = bank.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = bank[i]; bank[i] = bank[j]; bank[j] = t; }
+  bank = bank.slice(0, Math.min(8, bank.length));
+  ctx.quiz = { topic: b.name, bank: bank, i: 0, score: 0, asked: 0 };
+  ctx.awaitQuizTopic = false;
+  return "Quiz time — **" + b.name + "**" + (b.mix && !/^(?:mix|mixed|anything|random|whatever)$/i.test(b.name) ? " (I don't have a special set for that yet, so here's a mixed quiz)" : "") + "! " + bank.length + " questions. Say \"skip\" to pass or \"stop\" to end.\n\n**Q1:** " + bank[0][0];
+}
+
+/* ---------- routing ---------- */
+function s91LooksSchool(l) { return /\b(?:solve|calculate|equation|formula|simplify|factor|derivative|explain|define|definition)\b|\d\s*[+\-*/^=]\s*\d/.test(l); }
+function s91PressureConcept(l) {
+  if (/^(?:what(?:'s| is|s)?|whats|define|explain)\s+(?:the\s+)?(?:gas\s+)?pressure\b(?:\s+(?:of|in)\s+(?:a\s+)?gas(?:es)?)?\W*$/.test(l)) return "**Pressure** is force spread over an area: **P = F/A**.\n\nIn a gas, pressure comes from gas particles constantly colliding with the walls of their container. More collisions (or harder ones) means higher pressure.\n\nCommon units: atm, kPa, mmHg (torr), and psi. At sea level, atmospheric pressure is about **1 atm = 101.3 kPa = 760 mmHg**.\n\nGas pressure is tied to volume, temperature, and amount of gas by the ideal gas law, **PV = nRT**.";
+  return null;
+}
+function s91Handle(text) {
+  var l = norm(text);
+  if (ctx.awaitQuizTopic && !ctx.quiz) {
+    if (/^(?:stop|cancel|never ?mind|no|exit)\b/.test(l)) { ctx.awaitQuizTopic = false; return "No problem, quiz cancelled."; }
+    if (text.split(/\s+/).length <= 6 && !/\?$/.test(text)) return s91StartQuizTopic(text);
+    ctx.awaitQuizTopic = false;
+  }
+  if (ctx.quiz) return null;
+  var r;
+  if (s91IsPushback(l)) return s91Pushback();
+  if ((r = s91Conceptual(text))) return r;
+  if ((r = s91Creative(text, l))) { S91.lastKind = "creative"; return r; }
+  if ((r = s91Chat(text, l))) return r;
+  if ((r = s91PressureConcept(l))) return r;
+  if ((r = s91Facts(text, l))) { S91.lastKind = "fact"; return r; }
+  return null;
+}
+function s91AfterCore(text, reply) {
+  // replace robotic fallbacks with live lookup for factual questions, or a friendlier fallback
+  if (typeof reply !== "string") return reply;
+  var l = norm(text);
+  var fallbackish = /^(?:Here's what I read from the problem|Gotcha\. Tell me more|Interesting! Want to dig|I'm listening\. What's the question|Okay! If that's a topic|Hmm, I don't have that one|Not sure about that one)/.test(reply);
+  if (!fallbackish) return reply;
+  if (/^Here's what I read from the problem/.test(reply)) {
+    var c = s91Conceptual(text); if (c) return c;
+  }
+  if (s91IsFactual(l) || /^(?:tell me about|who won|what happened)\b/.test(l)) {
+    ctx.unanswered = false;
+    return s91LiveLookup(text, false).then(function (r) { if (r) { S91.lastKind = "fact"; return r; } return s91Friendly(text); });
+  }
+  return s91Friendly(text);
+}
+function s91Friendly(text) {
+  ctx.unanswered = false;
+  return pickFresh("friendly91", ["Hmm, I'm not totally sure about that one. Can you tell me a bit more, or ask it a different way?", "Good question — I don't have a solid answer for that yet. Want me to try looking it up a different way, or tell me more?", "I'm not sure on that one. Ask me about sports, history, geography, science, or have me write something!", "Interesting one! Give me a little more detail and I'll take another shot."]);
+}
+
+/* ---------- install hooks ---------- */
+(function install91() {
+  var _respond = respond;
+  respond = function (raw) {
+    var text = String(raw || "").trim();
+    var fixed = text;
+    try { fixed = typoCorrect(text); } catch (e) { fixed = text; }
+    // clean OCR-style problem text inside typed messages too (wrappers, dehyphenation)
+    try {
+      if (/\?|\bwhat happens\b/i.test(fixed) && (/INSTRUCTIONS|\bin-\s|\(\s*[Xx]?\s*\)|\b(?:logic|multiple[- ]choice) question\b|answer based on what is correct/i.test(fixed))) {
+        var cp = s91CleanProblemText(fixed); if (cp.stem) fixed = cp.text;
+      }
+    } catch (e) {}
+    if (fixed && !ctx.quiz) {
+      var pre = null;
+      try { pre = s91Handle(fixed); } catch (e) { pre = null; if (window.console) console.error(e); }
+      if (pre != null) {
+        ctx.turns++;
+        try { memInit().users.push(fixed); } catch (e) {}
+        S91.lastQ = fixed;
+        if (typeof pre.then === "function") return pre.then(function (v) { S91.lastReply = v; return v; });
+        S91.lastReply = pre; return pre;
+      }
+    }
+    var out = _respond(fixed);
+    var done = function (v) {
+      var fin;
+      try { fin = s91AfterCore(fixed, v); } catch (e) { fin = v; }
+      var mark = function (x) {
+        if (typeof x === "string" && !/^(?:Got it|Okay, I forgot|Here's what I remember)/.test(x)) { S91.lastQ = fixed; if (S91.lastKind !== "creative" || !/story|poem|rap/i.test(fixed)) S91.lastKind = "core"; }
+        S91.lastReply = x; return x;
+      };
+      return fin && typeof fin.then === "function" ? fin.then(mark) : mark(fin);
+    };
+    return out && typeof out.then === "function" ? out.then(done) : done(out);
+  };
+  var _reset = memReset;
+  memReset = function () { _reset(); S91.lastQ = null; S91.riddle = null; S91.lastCreative = null; ctx.awaitQuizTopic = false; };
+
+  // knowledge-bank guard: trivia questions shouldn't match school entries like "series"
+  var TRIVIA_CTX = /\b(?:world series|tv series|television series|netflix series|game series|championship series|movie series|book series|web series|film series)\b/;
+  var AMBIG = /^(?:series|force|power|work|base|cell|root|wave|waves|state|matter|current|pressure|mass|volume|solution|reaction|period|plate|bond|function|log|logs)$/;
+  var TRIVIA_Q = /^(?:when|who|where|which team|what year|how many times)\b|\b(?:won|win|wins|last time|movie|show|episode|season)\b/;
+  var _kwHit = kwHit;
+  kwHit = function (l, k) {
+    if (!_kwHit(l, k)) return false;
+    var kk = String(k).toLowerCase();
+    if (TRIVIA_CTX.test(l) && /series|sequence/.test(kk) && !/arithmetic|geometric|series circuit/.test(kk)) return false;
+    if (AMBIG.test(kk) && TRIVIA_Q.test(l)) return false;
+    return true;
+  };
+
+  // OCR: use word boxes to read two-column layouts column by column
+  var _cleanOCR = cleanOCR;
+  cleanOCR = function (t) {
+    var c = _cleanOCR(t);
+    try { c = s91StripUI(c); c = s91Dehyphen(c); } catch (e) {}
+    return c.replace(/[ \t]{2,}/g, " ").trim();
+  };
+  var _combine = combineCaption;
+  combineCaption = function (caption, ocr) {
+    var o = String(ocr || "");
+    try { var cp = s91CleanProblemText(o); if (cp.stem) o = cp.text.split(/ (?=(?:[1-9]|[A-D])\. )/).join("\n"); } catch (e) {}
+    var c = String(caption || "");
+    var stripped = s91StripWrappers(c);
+    if (c && (!stripped || isCommandOnly(stripped))) c = "";
+    else if (stripped !== c.trim() && stripped) c = stripped;
+    var q = _combine(c, o);
+    try { if (s91FindOptions(q)) { var cq = s91CleanProblemText(q); if (cq.options.length >= 2) q = cq.text.replace(/ ((?:[1-9]|[A-D])\. )/g, "\n$1"); } } catch (e) {}
+    return q;
+  };
+})();
+
 function respond(raw) {
   var text = String(raw || "").trim();
   ctx.turns++;
@@ -2790,7 +3786,7 @@ function setMode(mode, announce) {
   document.querySelectorAll("#modes button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-mode") === mode); });
   renderChips(); saveState();
   if (announce) {
-    if (mode === "quiz") { if (!ctx.quiz) addMsg("bot", startQuiz("mix")); else addMsg("bot", "You're already in a quiz — answer the question above, or say \"stop\"."); }
+    if (mode === "quiz") { if (!ctx.quiz) { ctx.awaitQuizTopic = true; addMsg("bot", QUIZ91_PROMPT); } else addMsg("bot", "You're already in a quiz — answer the question above, or say \"stop\"."); }
     else if (mode === "homework") addMsg("bot", "**Homework mode.** I'll keep answers focused and show my steps. Send me a problem, a topic, or your essay.");
     else addMsg("bot", "**Grok mode.** Chill conversation, plus homework help whenever you want it.");
   }
@@ -2988,7 +3984,7 @@ function ocrImage(url) {
     if (T.createWorker) {
       return T.createWorker("eng").then(function (w) {
         function score(txt) { txt = String(txt || ""); var words = (txt.match(/[A-Za-z]{2,}/g) || []).length, nums = (txt.match(/\d+(?:\.\d+)?/g) || []).length, junk = (txt.match(/[^\w\s.,?!°%\/()\[\]+\-=²³×·:]/g) || []).length; return words * 2 + nums * 3 - junk * 2 + (/\d\.\d+\s*(mol|atm|kpa|l)\b/i.test(txt) ? 5 : 0); }
-        return w.setParameters({ tessedit_pageseg_mode: "6" }).catch(function () {}).then(function () { return w.recognize(url); }).then(function (r6) {
+        return w.setParameters({ tessedit_pageseg_mode: "6" }).catch(function () {}).then(function () { return w.recognize(url, {}, { text: true, blocks: true }); }).then(function (r6) {
           var t6 = r6 && r6.data ? r6.data.text : "";
           return w.setParameters({ tessedit_pageseg_mode: "11" }).catch(function () {}).then(function () { return w.recognize(url); }).then(function (r11) {
             var t11 = r11 && r11.data ? r11.data.text : "";
@@ -3000,7 +3996,14 @@ function ocrImage(url) {
     }
     return T.recognize(url, "eng");
   }).then(function (r) {
-    return cleanOCR(r && r.data ? r.data.text : "");
+    var txt = r && r.data ? r.data.text : "";
+    try {
+      var words = r && r.data ? r.data.words : null;
+      if (!words && r && r.data && r.data.blocks) { words = []; r.data.blocks.forEach(function (b) { (b.paragraphs || []).forEach(function (p) { (p.lines || []).forEach(function (ln) { (ln.words || []).forEach(function (wd) { words.push(wd); }); }); }); }); }
+      var cols = s91ColumnsFromWords(words);
+      if (cols) txt = cols;
+    } catch (e) {}
+    return cleanOCR(txt);
   });
 }
 function respondScore(q) {
@@ -3076,7 +4079,7 @@ if (msgs.length) { msgs.forEach(function (m) { addMsg(m.r, m.t, false, m.thumb |
 setMode(ctx.mode || "grok", false);
 syncUserName(true);
 try { if (window.GrokAuth && GrokAuth.whenReady) GrokAuth.whenReady().then(function () { syncUserName(true); setTimeout(function () { syncUserName(true); }, 800); }); } catch (e) {}
-window.FakeGrok = { respond: respond, respondInner: respondInner, ctx: ctx, version: VERSION, newChat: function () { document.getElementById("newchat").onclick(); }, combineCaption: combineCaption, cleanOCR: cleanOCR, fixScienceOCR: fixScienceOCR, isCommandOnly: isCommandOnly };
+window.FakeGrok = { respond: respond, respondInner: respondInner, ctx: ctx, version: VERSION, newChat: function () { document.getElementById("newchat").onclick(); }, combineCaption: combineCaption, typoCorrect: typoCorrect, cleanProblem: s91CleanProblemText, columnsFromWords: s91ColumnsFromWords, cleanOCR: cleanOCR, fixScienceOCR: fixScienceOCR, isCommandOnly: isCommandOnly };
 inputEl.focus();
 })();
 </script>
