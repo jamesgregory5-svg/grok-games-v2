@@ -1868,7 +1868,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.81";
+    var LOADED = "2.4.82";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -2019,7 +2019,65 @@
 })();
 
   // ---- v2.4.79: site-wide Panic / Boss Key ----
-    // ---- Site-wide Panic Key (redirects straight to CBSD ClassLink) ----
+  
+  // ---- One-Time Terms & Conditions + Panic Key Notice (appears ONCE per browser) ----
+  (function () {
+    var KEY = "gg_terms_accepted_v1";
+    try { if (localStorage.getItem(KEY) === "1") return; } catch (e) { return; }
+    function showTerms() {
+      if (document.getElementById("gg-terms-backdrop")) return;
+      try { if (localStorage.getItem(KEY) === "1") return; } catch (e) {}
+      var bd = document.createElement("div");
+      bd.id = "gg-terms-backdrop";
+      bd.style.cssText = "position:fixed;inset:0;z-index:2147483646;background:rgba(7,10,16,0.92);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:18px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#e6edf3;";
+      var card = document.createElement("div");
+      card.style.cssText = "width:100%;max-width:600px;max-height:90vh;display:flex;flex-direction:column;background:#11161f;border:1px solid #263142;border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,0.65);overflow:hidden;";
+      card.innerHTML =
+        '<div style="padding:20px 24px 14px;border-bottom:1px solid #1f2937;">' +
+          '<div style="font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#60a5fa;margin-bottom:4px;">One-Time Notice</div>' +
+          '<h2 style="margin:0;font-size:22px;font-weight:800;color:#ffffff;">Grok Games — Terms &amp; Conditions</h2>' +
+        '</div>' +
+        '<div style="padding:18px 24px;overflow-y:auto;font-size:14px;line-height:1.58;color:#cbd5e1;">' +
+          '<p style="margin:0 0 12px;">Welcome to <strong style="color:#fff;">Grok Games</strong>. Please read and accept these terms before continuing. <strong style="color:#fff;">This notice will only appear once.</strong></p>' +
+          '<ul style="margin:0 0 14px;padding-left:20px;">' +
+            '<li style="margin-bottom:8px;"><strong style="color:#fff;">Educational Coding Project:</strong> Grok Games is an independent, student-built educational coding and web-development project created for learning programming, game design, and software engineering.</li>' +
+            '<li style="margin-bottom:8px;"><strong style="color:#fff;">No Affiliation:</strong> Grok Games is not affiliated with, endorsed by, sponsored by, or officially connected to any school district, company, organization, brand, or third-party service.</li>' +
+            '<li style="margin-bottom:8px;"><strong style="color:#fff;">Not Meant to Cause Harm:</strong> This site is built purely for learning and entertainment and is not intended to cause any harm, disruption, or misuse. All in-game chips, coins, scores, and leaderboards are virtual and have no real-world monetary value.</li>' +
+            '<li style="margin-bottom:8px;"><strong style="color:#fff;">Not Recommended During School:</strong> Playing Grok Games is not recommended during class or school hours. You are solely responsible for following your own school, workplace, and network rules and acceptable-use policies.</li>' +
+            '<li style="margin-bottom:8px;"><strong style="color:#fff;">Respectful Use &amp; As-Is:</strong> Please use the site respectfully and do not try to exploit, spam, or disrupt other users. The project is provided "as is" with no guarantees of uptime or permanent data storage.</li>' +
+          '</ul>' +
+          '<div style="background:#0b1220;border:1px solid #1e3a5f;border-radius:10px;padding:12px 14px;margin-top:6px;">' +
+            '<div style="font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#93c5fd;margin-bottom:4px;">Quick Exit (Panic Key)</div>' +
+            '<div style="font-size:13px;color:#dbeafe;">Press the <kbd style="background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 6px;font-weight:700;color:#fff;">.</kbd> (period) key anywhere outside a text box—or press <kbd style="background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 6px;font-weight:700;color:#fff;">Shift</kbd> + <kbd style="background:#1e293b;border:1px solid #475569;border-radius:4px;padding:1px 6px;font-weight:700;color:#fff;">Esc</kbd> from anywhere—to immediately redirect this tab to CBSD ClassLink. Remember this shortcut now, because this screen will only show once.</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="padding:14px 24px 18px;border-top:1px solid #1f2937;background:#0d121a;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">' +
+          '<label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:14px;font-weight:600;color:#f1f5f9;user-select:none;">' +
+            '<input id="gg-terms-check" type="checkbox" style="width:18px;height:18px;accent-color:#3b82f6;cursor:pointer;">' +
+            '<span>I agree to the terms and conditions</span>' +
+          '</label>' +
+          '<button id="gg-terms-btn" type="button" disabled style="padding:10px 22px;border-radius:10px;border:none;font-size:14px;font-weight:700;background:#2563eb;color:#fff;cursor:not-allowed;opacity:.45;transition:opacity .15s,background .15s;">Continue</button>' +
+        '</div>';
+      bd.appendChild(card);
+      document.body.appendChild(bd);
+      var chk = document.getElementById("gg-terms-check");
+      var btn = document.getElementById("gg-terms-btn");
+      chk.addEventListener("change", function () {
+        btn.disabled = !chk.checked;
+        btn.style.opacity = chk.checked ? "1" : ".45";
+        btn.style.cursor = chk.checked ? "pointer" : "not-allowed";
+      });
+      btn.addEventListener("click", function () {
+        if (!chk.checked) return;
+        try { localStorage.setItem(KEY, "1"); } catch (e) {}
+        bd.remove();
+      });
+    }
+    if (document.body) showTerms();
+    else document.addEventListener("DOMContentLoaded", showTerms);
+  })();
+
+  // ---- Site-wide Panic Key (redirects straight to CBSD ClassLink) ----
   (function () {
     if (window.GGPanic) return;
     var PANIC_URL = "https://launchpad.classlink.com/cbsd";
