@@ -567,36 +567,138 @@ function botClue(id) {
   const text = cands.length ? (isImp(id) ? pick(cands) : cands[Math.floor(Math.random() * Math.min(3, cands.length))]) : pick(GENERIC.filter(g => !used.includes(g))) || "hmm";
   submitClue(id, text);
 }
-function suspicion(voter) {
-  // score each other alive player by how "off" their clues look
-  const info = wordInfo(), scores = {};
-  const known = info.clues.map(norm);
-  const vague = GENERIC.concat(CAT_VAGUE[S.cat] || []).map(norm).concat(["related", "similar", "same vibe", "like that"]);
-  alive().forEach(id => { scores[id] = 0; });
-  (S.clues || []).forEach(c => {
-    if (!(c.by in scores)) return;
-    const t = norm(c.text);
-    if (c.skip) { scores[c.by] += 1.2; return; }
-    if (vague.includes(t)) scores[c.by] += 1.5;
-    if (known.includes(t)) scores[c.by] -= 1.0;
+let clueIndex = null; // norm clue -> Set of word names that list it
+function clueIdx() {
+  if (clueIndex) return clueIndex;
+  clueIndex = {};
+  WORDS.forEach(w => w.clues.forEach(c => { const k = norm(c); (clueIndex[k] = clueIndex[k] || new Set()).add(w.w); }));
+  return clueIndex;
+}
+const FILLER = ["idk", "idk bro", "idc", "uh", "um", "umm", "hmm", "hm", "bruh", "bro", "lol", "lmao", "something", "stuff", "thing", "things", "yes", "no", "maybe", "ok", "okay", "random", "whatever", "dunno", "idfk", "meh", "eh", "yeah", "nah", "yo", "hi", "hello", "sus", "what", "huh", "pass", "skip", "none", "nothing", "idk man", "good", "bad", "great", "best", "nice", "cool", "big", "fun", "yay", "wow", "omg", "u", "x", "a", "the", "it", "this", "that", "same", "related", "similar", "same vibe", "like that", "like it", "kinda", "sorta"];
+const KEY_ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm", "1234567890", "poiuytrewq", "lkjhgfdsa"];
+function isMash(t) {
+  const s = t.replace(/ /g, "");
+  if (!s) return true;
+  if (/\d/.test(s) && !/[a-z]/.test(s)) return true;
+  if (/(.)\1\1/.test(s)) return true;
+  if (KEY_ROWS.some(r => r.includes(s) && s.length >= 3)) return true;
+  if (s.length >= 4 && !/[aeiouy]/.test(s)) return true;
+  if (/[bcdfghjklmnpqrstvwxz]{5,}/.test(s)) return true;
+  if (s.length >= 6 && new Set(s).size <= 3) return true;
+  return false;
+}
+function stemOf(w) { return w.replace(/(ing|ed|es|s)$/, ""); }
+function closeTok(a, b) {
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const sa = stemOf(a), sb = stemOf(b);
+  if (sa === sb && sa.length >= 3) return true;
+  if (a.length >= 4 && b.length >= 4 && (a.includes(b) || b.includes(a))) return true;
+  const m = Math.min(a.length, b.length);
+  const tol = m <= 4 ? 0 : m <= 7 ? 1 : 2;
+  return tol > 0 && lev(a, b) <= tol;
+}
+function relatesTo(clue, list) {
+  const t = norm(clue), toks = t.split(" ").filter(Boolean);
+  return list.some(k => {
+    const kk = norm(k); if (!kk) return false;
+    if (t === kk) return true;
+    if (kk.includes(" ")) return (" " + t + " ").includes(" " + kk + " ") || (t.length >= 4 && kk.includes(t));
+    return toks.some(tok => closeTok(tok, kk));
   });
-  return scores;
+}
+function nearSame(a, b) {
+  a = norm(a); b = norm(b);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const ta = a.split(" "), tb = b.split(" ");
+  if (ta.length === 1 && tb.length === 1) return closeTok(a, b) || (Math.min(a.length, b.length) >= 4 && lev(a, b) <= 1);
+  // phrase vs word: "the court" vs "court"
+  return ta.some(x => tb.includes(x) && x.length >= 4) || lev(a, b) <= 1;
+}
+// v2.4.95: judge one clue -> { bad, kind, clue }
+function judgeClue(c, idx, all, info) {
+  const raw = String(c.text || "");
+  const t = norm(raw);
+  if (c.skip || t === "no clue") return { bad: 3.2, kind: "skip" };
+  if (!t) return { bad: 3.0, kind: "gibberish" }; // only symbols, e.g. "??"
+  const known = info.clues.map(norm);
+  const vague = GENERIC.concat(CAT_VAGUE[S.cat] || []).concat(FILLER).map(norm);
+  // copied / near-duplicate of an earlier clue (by anyone, including self)
+  const earlier = all.slice(0, idx).filter(e => !e.skip);
+  const copy = earlier.find(e => nearSame(e.text, raw));
+  if (copy) return { bad: copy.by === c.by ? 2.2 : 2.6, kind: "copy", copyOf: copy.by };
+  if (relatesTo(raw, known) || relatesTo(raw, [S.word])) return { bad: -1.2, kind: "good" };
+  const letters = raw.replace(/[^a-z]/gi, "");
+  if (!letters || t.replace(/ /g, "").length <= 2) return { bad: 3.0, kind: "gibberish" };
+  if (vague.includes(t) || t.split(" ").every(w => vague.includes(w) || FILLER.includes(w))) return { bad: 2.0, kind: "vague" };
+  if (isMash(t)) return { bad: 3.0, kind: "gibberish" };
+  // off-topic: clue belongs to a different word in the bank
+  const owners = clueIdx()[t];
+  if (owners && !owners.has(S.word)) return { bad: 2.3, kind: "offtopic" };
+  const tt = t.split(" ");
+  const otherWord = WORDS.find(w => w.w !== S.word && w.clues.some(k => { const kk = norm(k); return kk.length >= 4 && (kk === t || tt.some(x => x === kk || (stemOf(x) === stemOf(kk) && stemOf(x).length >= 4) || (x.length >= 5 && kk.length >= 5 && (x.includes(kk) || kk.includes(x))))); }));
+  if (otherWord) {
+    // shared-ish terms: only call off-topic if the term isn't loosely tied to this category's vague list
+    return { bad: 1.6, kind: "offtopic" };
+  }
+  // unknown word: creative clue. Mildly suspicious only if others gave strong on-topic clues
+  const strong = all.filter((e, j) => j !== idx && !e.skip && relatesTo(e.text, known)).length;
+  return { bad: strong >= 2 ? 0.6 : 0.15, kind: "unknown" };
+}
+let susCache = { key: "", res: null };
+function clueAnalysis() {
+  const all = S.clues || [];
+  const key = S.round + "|" + S.word + "|" + all.length + "|" + (S.eliminated || []).length;
+  if (susCache.key === key && susCache.res) return susCache.res;
+  const info = wordInfo(), scores = {}, worst = {};
+  alive().forEach(id => { scores[id] = 0; });
+  all.forEach((c, i) => {
+    if (!(c.by in scores)) return;
+    const j = judgeClue(c, i, all, info);
+    scores[c.by] += j.bad;
+    if (j.bad >= 1.5 && (!worst[c.by] || j.bad > worst[c.by].bad)) worst[c.by] = Object.assign({ clue: c.skip ? "" : c.text }, j);
+  });
+  susCache = { key, res: { scores, worst } };
+  return susCache.res;
+}
+function suspicion(voter) {
+  // score each alive player by how "off" their clues look (clue quality only — no role knowledge)
+  return clueAnalysis().scores;
+}
+function badClueCallout(targetId) {
+  const w = clueAnalysis().worst[targetId];
+  if (!w) return null;
+  const n = P(targetId).name, q = "'" + String(w.clue || "").slice(0, 30) + "'";
+  if (w.kind === "skip") return pick(["@" + n + " didn't even give a clue 🤨", "@" + n + " skipped their clue… super sus", "why did @" + n + " not say anything?"]);
+  if (w.kind === "gibberish") return pick(["@" + n + " saying " + q + " makes zero sense for this word", "@" + n + "'s clue " + q + " is just nonsense, sus", q + " from @" + n + "?? that's not a real clue"]);
+  if (w.kind === "vague") return pick(["@" + n + "'s clue " + q + " is way too vague, feels like a bluff", "@" + n + " said " + q + " which could be anything… sus", q + " is so generic @" + n + ", do you even know the word?"]);
+  if (w.kind === "copy") return pick(["@" + n + " just copied an earlier clue—super sus", "@" + n + "'s " + q + " is basically a repeat of another clue 🤨", "@" + n + " copied instead of giving their own clue"]);
+  if (w.kind === "offtopic") return pick(["@" + n + "'s clue " + q + " feels totally off-topic", q + " from @" + n + " doesn't fit this word at all", "@" + n + " said " + q + "?? wrong vibe, sus"]);
+  return null;
 }
 function botVote(id) {
   if (S.phase !== "vote" || (S.votes && S.votes[id]) || !alive().includes(id)) return;
   const others = alive().filter(a => a !== id);
   let target;
+  const sc = suspicion(id);
+  // v2.4.95: weighted by clue-quality suspicion, with human-ish noise
+  const noisy = others.map(o => ({ o, v: (sc[o] || 0) + (Math.random() - 0.5) * 1.1 }));
+  noisy.sort((a, b) => b.v - a.v);
+  const top = noisy[0];
   if (isImp(id)) {
-    // vote for a random crewmate, sometimes follow the crowd
-    const crew = others.filter(o => !isImp(o));
+    // impostor bluffs: pile onto whoever looks most suspicious by their clues; otherwise follow the crowd / random
     const counts = {}; others.forEach(o => { const v = S.votes[o]; if (v && v !== id) counts[v] = (counts[v] || 0) + 1; });
     const lead = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
-    target = (lead && crew.includes(lead) && Math.random() < 0.5) ? lead : pick(crew.length ? crew : others);
+    if (top && top.v >= 1.3 && Math.random() < 0.75) target = top.o;
+    else if (lead && Math.random() < 0.5) target = lead;
+    else target = pick(others);
   } else {
-    const sc = suspicion(id);
-    const ranked = others.slice().sort((a, b) => (sc[b] - sc[a]) + (Math.random() - 0.5) * 1.2);
-    target = ranked[0];
-    if (Math.random() < 0.08) target = "skip";
+    target = top ? top.o : "skip";
+    // occasionally pick the runner-up when it's close, so bots don't lock in identically
+    if (noisy[1] && top.v - noisy[1].v < 0.6 && Math.random() < 0.35) target = noisy[1].o;
+    const clearlyBad = top && (sc[top.o] || 0) >= 1.5;
+    if (!clearlyBad && Math.random() < 0.08) target = "skip";
   }
   castVote(id, target || "skip");
 }
@@ -822,12 +924,14 @@ function botChat(id) {
   if (S.phase !== "vote" || !alive().includes(id)) return;
   const p = P(id);
   let msg;
+  const sc = suspicion(id); const others = alive().filter(a => a !== id).sort((a, b) => (sc[b] || 0) - (sc[a] || 0));
+  const top = others[0];
+  const callout = top && (sc[top] || 0) >= 1.3 ? badClueCallout(top) : null;
   if (isImp(id)) {
-    msg = pick(["hmm hard to tell", "those clues seemed normal to me", "not me lol", "who sounded vague?", "i think it's someone else", "tough one"]);
+    // impostor blends in: sometimes piles onto whoever gave a bad clue
+    msg = callout && Math.random() < 0.6 ? callout : pick(["hmm hard to tell", "those clues seemed normal to me", "not me lol", "who sounded vague?", "i think it's someone else", "tough one"]);
   } else {
-    const sc = suspicion(id); const others = alive().filter(a => a !== id).sort((a, b) => sc[b] - sc[a]);
-    const top = others[0];
-    msg = top && sc[top] > 0.5 ? pick([P(top).name + "'s clue was pretty vague 🤨", "sus clue from " + P(top).name, "idk about " + P(top).name]) : pick(["everyone's clues fit", "tricky round", "who gave it away?", "let's think about the vague ones"]);
+    msg = callout ? callout : (top && sc[top] > 0.5 ? pick([P(top).name + "'s clue was pretty vague 🤨", "sus clue from " + P(top).name, "idk about " + P(top).name]) : pick(["everyone's clues fit", "tricky round", "who gave it away?", "let's think about the vague ones"]));
   }
   addChat(p.name, msg); publish();
 }
