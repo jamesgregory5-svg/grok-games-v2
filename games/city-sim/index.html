@@ -27977,6 +27977,11 @@ void main() {
     { id: "akimbo", name: "Akimbo Pistols", slot: 3, kind: "gun", model: "akimbo", dmg: 15, pellets: 2, range: 40, rate: 5.5, mag: 24, reserve: 72, spread: 0.045, recoil: 0.03, sound: "pistol" },
     { id: "burstrifle", name: "Burst Rifle", slot: 6, kind: "gun", model: "burstrifle", dmg: 19, range: 75, rate: 2.2, burst: 3, mag: 30, reserve: 120, spread: 0.014, recoil: 0.03, sound: "ar" },
     { id: "plasma", name: "Plasma Blaster", slot: 7, kind: "gun", model: "plasma", dmg: 30, range: 60, rate: 3.2, mag: 16, reserve: 64, spread: 0.01, recoil: 0.035, sound: "mpistol", plasma: true, splash: 3.2, splashDmg: 16 },
+    { id: "cryo", name: "Cryo Blaster", slot: 7, kind: "gun", model: "cryo", dmg: 14, range: 55, rate: 4.5, mag: 20, reserve: 80, spread: 0.02, recoil: 0.025, sound: "mpistol", freeze: 2.6 },
+    { id: "rocket", name: "Rocket Launcher", slot: 7, kind: "launch", model: "rocket", dmg: 120, radius: 6.5, range: 70, rate: 0.5, mag: 1, reserve: 6, spread: 0.01, recoil: 0.12, sound: "gl", fuse: 4, rocket: true },
+    { id: "lever", name: "Lever-Action Rifle", slot: 6, kind: "gun", model: "lever", dmg: 46, range: 95, rate: 1.1, mag: 8, reserve: 40, spread: 0.012, recoil: 0.06, sound: "sniper" },
+    { id: "axe", name: "Fire Axe", slot: 2, kind: "melee", model: "axe", dmg: 42, range: 2.1, rate: 1.2, throw: false, recoil: 0.025 },
+    { id: "flare", name: "Flare Gun", slot: 3, kind: "gun", model: "flare", dmg: 18, range: 45, rate: 0.8, mag: 1, reserve: 12, spread: 0.03, recoil: 0.05, sound: "shotgun", flare: true },
     { id: "flash", name: "Quay Flash", slot: 8, kind: "throw", model: "flash", dmg: 4, radius: 9, rate: 1.1, ammo: 5, price: 55, fuse: 0.9, flash: true, sound: "flash" }
   ];
   var SHOP_POS = { x: 18.5, z: -8.6 };
@@ -28503,6 +28508,34 @@ void main() {
       add(new BoxGeometry(0.56, 0.025, 0.035), M.dark, 0.44, -0.05, 0);
       add(new BoxGeometry(0.04, 0.12, 0.14), M.dark, 0.0, 0.12, 0);
       add(new CylinderGeometry(0.018, 0.018, 0.16, 6), M.dark, 0.12, 0.13, 0, 1, 1, 1, Math.PI / 2, 0, 0);
+    } else if (model === "cryo") {
+      const ice = new MeshStandardMaterial({ color: 0xbfefff, emissive: 0x38bdf8, emissiveIntensity: 2.0, roughness: 0.25 });
+      add(new BoxGeometry(0.38, 0.1, 0.07), M.steel, 0.19, 0.02, 0);
+      add(new CylinderGeometry(0.04, 0.03, 0.18, 8), ice, 0.45, 0.025, 0, 1, 1, 1, 0, 0, Math.PI / 2);
+      add(new CylinderGeometry(0.028, 0.028, 0.22, 8), ice, 0.18, 0.085, 0, 1, 1, 1, 0, 0, Math.PI / 2);
+      add(new BoxGeometry(0.05, 0.13, 0.045), M.dark, 0.05, -0.08, 0);
+      add(new BoxGeometry(0.12, 0.06, 0.05), M.dark, -0.06, 0.0, 0);
+    } else if (model === "rocket") {
+      add(new CylinderGeometry(0.055, 0.055, 0.78, 10), M.green, 0.3, 0.04, 0, 1, 1, 1, 0, 0, Math.PI / 2);
+      add(new CylinderGeometry(0.0, 0.056, 0.14, 10), M.rust, 0.76, 0.04, 0, 1, 1, 1, 0, 0, -Math.PI / 2);
+      add(new CylinderGeometry(0.07, 0.06, 0.08, 10), M.dark, -0.12, 0.04, 0, 1, 1, 1, 0, 0, Math.PI / 2);
+      add(new BoxGeometry(0.05, 0.13, 0.04), M.dark, 0.12, -0.07, 0);
+      add(new BoxGeometry(0.1, 0.035, 0.03), M.steel, 0.3, 0.11, 0);
+    } else if (model === "lever") {
+      add(new BoxGeometry(0.5, 0.07, 0.05), M.blued, 0.26, 0.025, 0);
+      add(new CylinderGeometry(0.013, 0.013, 0.46, 6), M.steel, 0.62, 0.03, 0, 1, 1, 1, 0, 0, Math.PI / 2);
+      add(new BoxGeometry(0.34, 0.06, 0.045), M.wood, 0.36, -0.025, 0);
+      add(new BoxGeometry(0.22, 0.07, 0.045), M.wood, -0.08, 0.0, 0);
+      add(new BoxGeometry(0.05, 0.12, 0.04), M.wood, 0.04, -0.07, 0);
+      add(new BoxGeometry(0.07, 0.07, 0.02), M.steel, 0.1, -0.07, 0.03);
+    } else if (model === "axe") {
+      add(new CylinderGeometry(0.02, 0.026, 0.8, 8), M.wood, 0.32, 0, 0, 1, 1, 1, 0, 0, Math.PI / 2);
+      add(new BoxGeometry(0.16, 0.2, 0.025), M.steel, 0.66, 0.05, 0);
+      add(new BoxGeometry(0.07, 0.06, 0.03), M.rust, 0.58, -0.02, 0);
+    } else if (model === "flare") {
+      add(new BoxGeometry(0.2, 0.07, 0.05), M.rust, 0.13, 0.02, 0);
+      add(new CylinderGeometry(0.03, 0.03, 0.16, 8), M.tan, 0.3, 0.025, 0, 1, 1, 1, 0, 0, Math.PI / 2);
+      add(new BoxGeometry(0.045, 0.12, 0.035), M.dark, 0.05, -0.07, 0, 1, 1, 1, 0, 0, -0.25);
     } else {
       add(new BoxGeometry(0.22, 0.09, 0.05), M.dark, 0.12, 0, 0);
       add(new BoxGeometry(0.22, 0.03, 0.03), M.dark, 0.26, 0.02, 0);
@@ -28691,12 +28724,12 @@ void main() {
     }
   }
   var WEP_SECS = [
-    { id: "melee", label: "Melee", ids: ["fists", "bat", "pipe", "sledge", "chainsaw"] },
-    { id: "pistols", label: "Pistols", ids: ["coast9", "quaywheel", "cinder", "dock45", "akimbo"] },
+    { id: "melee", label: "Melee", ids: ["fists", "bat", "pipe", "sledge", "chainsaw", "axe"] },
+    { id: "pistols", label: "Pistols", ids: ["coast9", "quaywheel", "cinder", "dock45", "akimbo", "flare"] },
     { id: "smg", label: "SMG", ids: ["pier", "jetty", "tommy"] },
     { id: "shot", label: "Shotguns", ids: ["slipway", "hatch", "channel"] },
-    { id: "rifles", label: "Rifles", ids: ["ridge", "beacon", "dune", "glass", "mill", "burstrifle"] },
-    { id: "heavy", label: "Heavy", ids: ["bolt", "kiln", "loft", "lance", "plasma"] }
+    { id: "rifles", label: "Rifles", ids: ["ridge", "beacon", "dune", "glass", "mill", "burstrifle", "lever"] },
+    { id: "heavy", label: "Heavy", ids: ["bolt", "kiln", "loft", "lance", "plasma", "cryo", "rocket"] }
   ];
   function ammoLabel(p, w) {
     const L = p.loadout[w.id] || {};
@@ -29098,7 +29131,7 @@ void main() {
   }
   function toss(p, w, origin, dir, fuseLeft) {
     const isLaunch = w.kind === "launch";
-    const col = w.flash ? 14209732 : w.fire ? 6957584 : isLaunch ? 6969898 : 2771498;
+    const col = w.rocket ? 12058628 : w.flash ? 14209732 : w.fire ? 6957584 : isLaunch ? 6969898 : 2771498;
     const TC = toss._c || (toss._c = { geo: {}, mat: {} });
     const gk = isLaunch ? "l" : w.flash ? "f" : "g";
     const geo = TC.geo[gk] || (TC.geo[gk] = isLaunch ? new CylinderGeometry(0.04, 0.045, 0.12, 8) : new SphereGeometry(w.flash ? 0.055 : 0.07, 8, 8));
@@ -29108,8 +29141,8 @@ void main() {
     const pos = origin.clone().add(dir.clone().multiplyScalar(isLaunch ? 1.15 : 0.8));
     mesh.position.copy(pos);
     api2.worldScene.add(mesh);
-    const speed = isLaunch ? 34 : 18;
-    const loft = isLaunch ? 3.2 : 5.5;
+    const speed = w.rocket ? 46 : isLaunch ? 34 : 18;
+    const loft = w.rocket ? 0.8 : isLaunch ? 3.2 : 5.5;
     const fuse = fuseLeft != null ? fuseLeft : w.fuse || 1.6;
     thrown.push({ mesh, vel: dir.clone().multiplyScalar(speed).add(new Vector3(0, loft, 0)), t: fuse, w, from: p, bounces: 0 });
     if (p === api2.player()) kickRecoil(w);
@@ -29593,8 +29626,31 @@ void main() {
   function belongs(root, obj) {
     return !!(root && obj && walkParent(obj, (o) => o === root, 64));
   }
+  function csFreezeMark(t, w) {
+    // v2.4.87 Cryo Blaster: chill the victim (online victims get the chill through the hit packet)
+    if (!t || !w || !w.freeze) return;
+    try {
+      if (t.remote) {
+        if (t.ffaPawn && typeof FFA !== "undefined" && FFA) { FFA.pendFz = FFA.pendFz || {}; if (t.uid) FFA.pendFz[t.uid] = 1; }
+        else if (typeof NET !== "undefined" && NET) NET.pendFz = 1;
+      } else t._freezeT = Math.max(t._freezeT || 0, w.freeze);
+    } catch (e) {}
+  }
+  function csOnHitFx(attacker, w, hit) {
+    try {
+      if (!w || !hit || hit.kind !== "body" || !hit.target) return;
+      const t = hit.target;
+      if (t === attacker || t.down || t.downed) return;
+      if (w.freeze) csFreezeMark(t, w);
+      if (w.flare && !t.car) igniteNpc(t, 3.2);
+    } catch (e) {}
+  }
+  function csChillK(o) {
+    return o && (o._freezeT || 0) > 0 ? 0.5 : 1;
+  }
   function applyShot(attacker, w, hit) {
     const p = api2.player();
+    csOnHitFx(attacker, w, hit);
     const shot = w.kind !== "melee";
     if (hit.kind === "body" && hit.target && goreIsDuelPawn(hit.target) && !hit.target.car) {
       // v3.18 locational damage: blood only from gunshots
@@ -30837,7 +30893,7 @@ void main() {
     for (let i = thrown.length - 1; i >= 0; i--) {
       const t = thrown[i];
       t.t -= dt;
-      t.vel.y -= 18 * dt;
+      t.vel.y -= (t.w && t.w.rocket ? 5 : 18) * dt;
       const pos = t.mesh.position;
       const next = pos.clone().add(t.vel.clone().multiplyScalar(dt));
       const g = api2.groundAt(next.x, next.z);
@@ -32023,7 +32079,7 @@ void main() {
     return next;
   }
   // v2.4.30 XP Shop weapon unlocks. Fists, Baseball Bat, Pipe and Pistol are free. Duel spin weapons stay as assigned.
-  var XP_WEAPONS = { dock45: ["cw-dock45", 300], quaywheel: ["cw-quaywheel", 400], cinder: ["cw-cinder", 500], pier: ["cw-pier", 600], jetty: ["cw-jetty", 700], hatch: ["cw-hatch", 700], slipway: ["cw-slipway", 800], channel: ["cw-channel", 1000], ridge: ["cw-ridge", 1100], beacon: ["cw-beacon", 1200], dune: ["cw-dune", 1300], kiln: ["cw-kiln", 1400], glass: ["cw-glass", 1500], mill: ["cw-mill", 1700], loft: ["cw-loft", 1800], lance: ["cw-lance", 2000], tommy: ["cw-tommy", 900], sledge: ["cw-sledge", 1000], akimbo: ["cw-akimbo", 1100], burstrifle: ["cw-burstrifle", 1600], chainsaw: ["cw-chainsaw", 2200], plasma: ["cw-plasma", 2600] };
+  var XP_WEAPONS = { dock45: ["cw-dock45", 300], quaywheel: ["cw-quaywheel", 400], cinder: ["cw-cinder", 500], pier: ["cw-pier", 600], jetty: ["cw-jetty", 700], hatch: ["cw-hatch", 700], slipway: ["cw-slipway", 800], channel: ["cw-channel", 1000], ridge: ["cw-ridge", 1100], beacon: ["cw-beacon", 1200], dune: ["cw-dune", 1300], kiln: ["cw-kiln", 1400], glass: ["cw-glass", 1500], mill: ["cw-mill", 1700], loft: ["cw-loft", 1800], lance: ["cw-lance", 2000], tommy: ["cw-tommy", 900], sledge: ["cw-sledge", 1000], akimbo: ["cw-akimbo", 1100], burstrifle: ["cw-burstrifle", 1600], chainsaw: ["cw-chainsaw", 2200], plasma: ["cw-plasma", 2600], lever: ["cw-lever", 1250], axe: ["cw-axe", 850], flare: ["cw-flare", 950], cryo: ["cw-cryo", 2400], rocket: ["cw-rocket", 2800] };
   function xpWeaponLocked(id) {
     const L = XP_WEAPONS[id];
     if (!L) return false;
@@ -40554,8 +40610,10 @@ void main() {
       mx /= len;
       mz /= len;
     }
-    const runSp = player.runSpeed || 4.31;
-    const walkSp = player.walkSpeed || 1.85;
+    if ((player._freezeT || 0) > 0) player._freezeT -= dt;
+    const chillK = csChillK(player);
+    const runSp = (player.runSpeed || 4.31) * chillK;
+    const walkSp = (player.walkSpeed || 1.85) * chillK;
     const target = fwd || str ? sprint ? runSp : walkSp : 0;
     if (target > 0) setAnim(sprint && player.actions.run ? "run" : "walk");
     else setAnim("idle");
@@ -40680,8 +40738,10 @@ void main() {
       mx /= len;
       mz /= len;
     }
-    const runSp = pawn.runSpeed || 4.31;
-    const walkSp = pawn.walkSpeed || 1.85;
+    if ((pawn._freezeT || 0) > 0) pawn._freezeT -= dt;
+    const chillK = csChillK(pawn);
+    const runSp = (pawn.runSpeed || 4.31) * chillK;
+    const walkSp = (pawn.walkSpeed || 1.85) * chillK;
     const target = fwd || str ? sprint ? runSp : walkSp : 0;
     if (target > 0) setAnim(sprint && pawn.actions && pawn.actions.run ? "run" : "walk", pawn);
     else setAnim("idle", pawn);
@@ -42292,7 +42352,8 @@ void main() {
     cinder: "Machine Pistol", pier: "Machine Gun", jetty: "SMG", slipway: "Shotgun", hatch: "Sawed-Off Shotgun", channel: "Auto Shotgun",
     ridge: "Carbine", beacon: "Assault Rifle", dune: "Marksman Rifle", glass: "Sniper Rifle", mill: "Heavy Machine Gun",
     tommy: "Tommy Gun", sledge: "Sledgehammer", chainsaw: "Chainsaw", akimbo: "Akimbo Pistols", burstrifle: "Burst Rifle", plasma: "Plasma Blaster",
-    loft: "Grenade Launcher", bolt: "Crossbow", kiln: "Flamethrower", lance: "Laser Rifle", charge: "Grenades", pitch: "Fire Bottle", flash: "Flashbang" };
+    loft: "Grenade Launcher", bolt: "Crossbow", kiln: "Flamethrower", lance: "Laser Rifle", charge: "Grenades", pitch: "Fire Bottle", flash: "Flashbang",
+    cryo: "Cryo Blaster", rocket: "Rocket Launcher", lever: "Lever-Action Rifle", axe: "Fire Axe", flare: "Flare Gun" };
   for (const w of WEAPONS) if (PLAIN_NAMES[w.id]) w.name = PLAIN_NAMES[w.id];
   for (const u of UNLOCKS) if (PLAIN_NAMES[u.id]) u.name = PLAIN_NAMES[u.id];
   // spawn spots: open road intersections in the core grid
@@ -42562,6 +42623,7 @@ void main() {
     q.inCombat = 0;
     q.ejectInvulnUntil = 0;
     q.burnT = 0;
+    q._freezeT = 0;
     q._shotT = -9;
     q._rlUntil = 0;
     try { goreReset(q); if (q === player) goreClearGibs(); } catch (e) {}
@@ -43555,6 +43617,22 @@ void main() {
     duelBanner("FIGHT!", DUEL.weapon.name + (DUEL.oppWeapon ? " vs " + DUEL.oppWeapon.name : "") + " \u00b7 follow the pink arrow");
   }
   // ---------- pre-round page: spin wheel + character select + READY
+  // v2.4.87: pick slice colors so no two neighboring slices (including last/first) share a similar hue
+  function duelWheelColors(n) {
+    const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+    let stride = 1, best = -1;
+    for (let k = 1; k < n; k++) {
+      if (gcd(k, n) !== 1) continue;
+      const f = k / n, d = Math.min(f, 1 - f);
+      if (d > best) { best = d; stride = k; }
+    }
+    const out = [], L = [50, 60, 44, 56];
+    for (let i = 0; i < n; i++) {
+      const h = ((i * stride) % n) * 360 / n + 330;
+      out.push("hsl(" + (h % 360).toFixed(1) + ", " + (i % 2 ? 72 : 85) + "%, " + L[i % 4] + "%)");
+    }
+    return out;
+  }
   function duelBuildWheel() {
     refreshDuelWeapons();
     const disc = $("duelWheelDisc");
@@ -43567,7 +43645,7 @@ void main() {
     disc._sig = sig;
     disc.innerHTML = "";
     disc._fit = false;
-    const cols = ["#ff4fa3", "#27e6ff", "#ffb020", "#3b3f8f", "#1f9e89", "#e2453c", "#2d8fd6", "#c9a227", "#6a4cc2", "#10b981", "#f97316", "#ec4899"];
+    const cols = duelWheelColors(n);
     const NS = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(NS, "svg");
     svg.setAttribute("viewBox", "0 0 320 320");
@@ -43824,7 +43902,7 @@ void main() {
       const aimY = (tp.car ? 0.8 : (t.root ? t.root.position.y : 0) + 0.95);
       const err = (melee ? 0 : 0.085 + Math.min(0.14, d * 0.003)) * (Math.hypot(t.vx || 0, t.vz || 0) > 2 ? 1.5 : 1) / (skill || 1);
       const dir = new Vector3(tx - o.x + (Math.random() - 0.5) * d * err, aimY - o.y + (Math.random() - 0.5) * d * err * 0.5, tz - o.z + (Math.random() - 0.5) * d * err);
-      if (w.kind === "launch") dir.y += d * 0.012;
+      if (w.kind === "launch") dir.y += d * (w.rocket ? 0.003 : 0.012);
       if (w.kind === "throw") dir.y = 0.1;
       dir.normalize();
       p.yaw = Math.atan2(dx, dz);
@@ -44434,6 +44512,7 @@ void main() {
           this.hitT = 0.1;
           const hev = { k: "h", d: Math.round(this.pendHit * 10) / 10, r: DUEL.round };
           if (this.pendParts && this.pendParts.length) hev.pt = this.pendParts.slice(0, 24).join(",");
+          if (this.pendFz) { hev.fz = 1; this.pendFz = 0; }
           this.send(hev);
           this.pendHit = 0;
           this.pendParts = null;
@@ -44947,7 +45026,7 @@ void main() {
           for (const u of Object.keys(ffa.pendHits)) {
             const d = ffa.pendHits[u];
             const pp = ffa.pendParts && ffa.pendParts[u];
-            if (d > 0) this.send(pp && pp.length ? { k: "h", d: Math.round(d * 10) / 10, r: DUEL.round, to: u, pt: pp.slice(0, 24).join(",") } : { k: "h", d: Math.round(d * 10) / 10, r: DUEL.round, to: u });
+            if (d > 0) { const hev2 = pp && pp.length ? { k: "h", d: Math.round(d * 10) / 10, r: DUEL.round, to: u, pt: pp.slice(0, 24).join(",") } : { k: "h", d: Math.round(d * 10) / 10, r: DUEL.round, to: u }; if (ffa.pendFz && ffa.pendFz[u]) { hev2.fz = 1; delete ffa.pendFz[u]; } this.send(hev2); }
           }
           ffa.pendHits = {};
           ffa.pendParts = {};
@@ -45363,6 +45442,7 @@ void main() {
           if (!covered && e.r === DUEL.round && DUEL.phase === "fight" && player && !player.downed) {
             player._shotT = combatClock;
             hurtPlayer(+e.d || 0, "shot", player);
+            if (e.fz && !player.car) player._freezeT = Math.max(player._freezeT || 0, 2.6);
             if (e.pt && !player.car) for (const it of String(e.pt).split(",").slice(0, 24)) {
               const a = it.split(":"), pi = a[0] | 0;
               goreCartoonNext = a[2] === "c";
