@@ -119,7 +119,7 @@
     if (!els.length) return;
     built = true;
     document.body.classList.add("cd");
-    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.138"; var crimsonLink = document.getElementById("gg-crimson-css"); if (crimsonLink && crimsonLink.parentNode === document.head) document.head.insertBefore(link, crimsonLink); else document.head.appendChild(link); var hubReady=function(){ document.documentElement.classList.add("gg-hub-ready"); }; link.addEventListener("load", hubReady); link.addEventListener("error", hubReady); setTimeout(hubReady, 4000);
+    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.139"; var crimsonLink = document.getElementById("gg-crimson-css"); if (crimsonLink && crimsonLink.parentNode === document.head) document.head.insertBefore(link, crimsonLink); else document.head.appendChild(link); var hubReady=function(){ document.documentElement.classList.add("gg-hub-ready"); }; link.addEventListener("load", hubReady); link.addEventListener("error", hubReady); setTimeout(hubReady, 4000);
     var main = tiles.parentElement;
     var h = hero(); games.parentElement.insertBefore(h, games);
     var dailyPanel = document.createElement("div"); dailyPanel.id = "cd-daily";
@@ -558,7 +558,7 @@
           var available = remaining.filter(function (it) { return it.price <= balance; }).length;
           var icon = next.icon || next.label || "🎁";
           var color = next.c && next.c !== "rainbow" ? next.c : "linear-gradient(135deg,#6d28d9,#0369a1)";
-          html = '<div class="gs-next-icon" style="' + esc("background:" + color) + '">' + esc(icon) + '</div>' +
+          html = (next.id === "fr-sovereign" && S.elite && S.elite.sovereignPreview ? '<div class="gs-next-icon" style="position:relative;background:#11101e">' + S.elite.sovereignPreview() + '</div>' : '<div class="gs-next-icon" style="' + esc("background:" + color) + '">' + esc(icon) + '</div>') +
             '<div class="gs-next-info"><div class="gs-next-kicker">Next shop reward</div><b>' + esc(next.name) + '</b>' +
             '<p>' + esc(next.desc || ((names[displayCat(next)] || next.cat) + " · " + (slotNames[next.slot] || next.slot))) + '</p></div>' +
             '<div class="gs-next-progress"><b>' + (affordable ? "You can buy this now" : (next.price - balance).toLocaleString() + " XP to go") + '</b>' +

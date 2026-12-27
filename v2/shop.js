@@ -485,9 +485,15 @@
         el.setAttribute("data-shop-frame", frame.id);
         if (frame.elite) {
           var er = document.createElement("span"); er.className = "gs-elite-frame gs-elite-" + frame.id; er.setAttribute("aria-hidden","true");
-          er.innerHTML = '<i></i><i></i>'; el.appendChild(er);
+          if (frame.id === "fr-sovereign") {
+            sovereignStyle();
+            er.className += " gs-sun";
+            er.setAttribute("data-ggt-preserve", "");
+            er.innerHTML = sovereignFrameHtml;
+          } else er.innerHTML = '<i></i><i></i>';
+          el.appendChild(er);
         }
-        if (frame.id !== "fr-pixel") {
+        if (frame.id !== "fr-pixel" && frame.id !== "fr-sovereign") {
           var badge = document.createElement("span"); badge.className = "gs-av-badge"; badge.textContent = frame.icon; badge.setAttribute("aria-hidden","true"); el.appendChild(badge);
         }
       }
@@ -1018,9 +1024,83 @@
     }
     g.restore();
   }
+  /* Sovereign Sun Frame: one animated design shared by previews and equipped avatars. */
+  var sovereignFrameHtml = (function () {
+    function layer(cls, content) {
+      return '<span class="gs-sun-layer ' + cls + '"><svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" aria-hidden="true" focusable="false">' + content + '</svg></span>';
+    }
+    function star(x, y, r, cls, delay) {
+      var k = r * .28;
+      return '<path class="' + cls + '" style="animation-delay:' + delay + 's" d="M' + x + ' ' + (y-r) + ' L' + (x+k) + ' ' + (y-k) + ' L' + (x+r) + ' ' + y + ' L' + (x+k) + ' ' + (y+k) + ' L' + x + ' ' + (y+r) + ' L' + (x-k) + ' ' + (y+k) + ' L' + (x-r) + ' ' + y + ' L' + (x-k) + ' ' + (y-k) + ' Z" fill="#fffbeb" stroke="#fbbf24" stroke-width="1"/>';
+    }
+    var rays = "", stars = "";
+    for (var i = 0; i < 16; i++) {
+      var tip = i % 2 ? -89 : -98;
+      rays += '<path transform="rotate(' + (i * 22.5) + ')" d="M-6.5 -77 L0 ' + tip + ' L6.5 -77 Z" fill="' + (i % 2 ? '#f59e0b' : '#fde68a') + '" stroke="#d97706" stroke-width="1"/>';
+    }
+    for (var j = 0; j < 4; j++) {
+      var a = j * Math.PI / 2 + Math.PI / 4;
+      stars += star(Math.round(Math.cos(a) * 73 * 100) / 100, Math.round(Math.sin(a) * 73 * 100) / 100, 10, "gs-sun-twinkle", -j * .4);
+    }
+    return '<span class="gs-sun-layer gs-sun-glow"></span>' +
+      layer("gs-sun-rays", rays) +
+      layer("gs-sun-outer",
+        '<circle r="73" fill="none" stroke="#422006" stroke-width="9"/>' +
+        '<circle r="73" fill="none" stroke="#fde047" stroke-width="5"/>' +
+        '<circle r="73" fill="none" stroke="#fffbeb" stroke-width="5" pathLength="120" stroke-dasharray="18 22"/>') +
+      layer("gs-sun-inner",
+        '<circle r="64.5" fill="none" stroke="#422006" stroke-width="7"/>' +
+        '<circle r="64.5" fill="none" stroke="#f59e0b" stroke-width="4"/>' +
+        '<circle r="64.5" fill="none" stroke="#fff7cc" stroke-width="4" pathLength="120" stroke-dasharray="25 15"/>') +
+      layer("gs-sun-orbit", stars) +
+      layer("gs-sun-crown",
+        '<g transform="translate(0 -75) scale(.62)">' +
+        '<path d="M-30 15 L-36 -18 L-16 -3 L0 -28 L16 -3 L36 -18 L30 15 Z" fill="#facc15" stroke="#fff7cc" stroke-width="3" stroke-linejoin="round"/>' +
+        '<path d="M-30 15 L-16 -3 L0 -28 L16 -3 L36 -18 L30 15 Z" fill="#fbbf24"/>' +
+        '<rect x="-29" y="19" width="58" height="7" fill="#f59e0b"/>' +
+        '<path class="gs-sun-gem" d="M0 -5 L6 3 L0 11 L-6 3 Z" fill="#67e8f9" stroke="#ecfeff" stroke-width="1.5"/>' +
+        '<circle cx="-19" cy="6" r="4" fill="#e879f9"/><circle cx="19" cy="6" r="4" fill="#e879f9"/>' +
+        '</g>');
+  })();
+  var sovereignCss =
+    "@keyframes gsSunSpin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}" +
+    "@keyframes gsSunGlow{0%,100%{opacity:.45;transform:scale(.94)}50%{opacity:1;transform:scale(1.06)}}" +
+    "@keyframes gsSunTwinkle{0%,100%{opacity:.45}50%{opacity:1}}" +
+    "@keyframes gsSunCrown{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-2.5%) rotate(3deg)}}" +
+    "html body [data-av-uid][data-shop-frame=fr-sovereign]{position:relative;overflow:visible!important;border-radius:50%!important;border-color:transparent!important;box-shadow:0 0 0 1px #422006!important}" +
+    "html body [data-av-uid][data-shop-frame=fr-sovereign]>.gs-elite-frame.gs-sun{position:absolute!important;inset:-28.125%!important;width:auto!important;height:auto!important;z-index:1;overflow:visible!important}" +
+    "html body [data-av-uid][data-shop-frame=fr-sovereign]>.gg-st,html body [data-av-uid][data-shop-frame=fr-sovereign]>.dot{z-index:3}" +
+    ".gs-sun{display:block;pointer-events:none;border-radius:50%}" +
+    ".gs-sun>.gs-sun-layer{position:absolute;inset:0;display:block;width:100%;height:100%;margin:0;padding:0;border:0;pointer-events:none;box-sizing:border-box;transform-origin:50% 50%}" +
+    ".gs-sun svg{display:block;position:static;width:100%;height:100%;min-width:0;min-height:0;max-width:none;max-height:none;margin:0;padding:0;overflow:visible;pointer-events:none}" +
+    ".gs-sun>.gs-sun-glow{border-radius:50%;background:radial-gradient(circle closest-side,transparent 0 60%,rgba(250,204,21,.85) 66%,rgba(250,204,21,.5) 78%,rgba(245,158,11,.2) 88%,transparent 100%);animation:gsSunGlow 1.8s ease-in-out infinite}" +
+    ".gs-sun>.gs-sun-rays{animation:gsSunSpin 8s linear infinite}" +
+    ".gs-sun>.gs-sun-outer{animation:gsSunSpin 5s linear infinite reverse}" +
+    ".gs-sun>.gs-sun-inner{animation:gsSunSpin 4s linear infinite}" +
+    ".gs-sun>.gs-sun-orbit{animation:gsSunSpin 3.5s linear infinite reverse}" +
+    ".gs-sun>.gs-sun-crown{animation:gsSunCrown 2.2s ease-in-out infinite}" +
+    ".gs-sun .gs-sun-twinkle,.gs-sun .gs-sun-gem{animation:gsSunTwinkle 1.6s ease-in-out infinite}" +
+    ".gs-sun-preview{position:absolute;left:50%;top:50%;width:128px;height:128px;transform:translate(-50%,-50%);display:block;pointer-events:none}" +
+    ".gs-sun-preview>.gs-sun-center{position:absolute;inset:18%;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#172554;color:#fff;font:700 30px system-ui,sans-serif;text-shadow:none}" +
+    ".gs-sun-preview>.gs-sun{position:absolute;inset:0}" +
+    ".gs-next-icon .gs-sun-preview{width:52px;height:52px}" +
+    ".gs-next-icon .gs-sun-center{font-size:12px}";
+  function sovereignStyle() {
+    if (!document.head || document.getElementById("gs-sovereign-css")) return;
+    var s = document.createElement("style"); s.id = "gs-sovereign-css"; s.textContent = sovereignCss; document.head.appendChild(s);
+  }
+  function sovereignPreviewHtml() {
+    sovereignStyle();
+    return '<span class="gs-sun-preview" aria-hidden="true" data-ggt-preserve><span class="gs-sun-center"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" style="width:42%;height:42%"><path d="M20 3 L24.7 14.5 L37 15.7 L27.7 23.8 L30.5 36 L20 29.7 L9.5 36 L12.3 23.8 L3 15.7 L15.3 14.5 Z" fill="#fde68a"/></svg></span><span class="gs-sun">' + sovereignFrameHtml + '</span></span>';
+  }
+
   var eliteMountRoot=null,eliteRaf=0,eliteLast=0;
   function eliteMount(root){
     eliteMountRoot=root;
+    root.querySelectorAll('canvas[data-elite-preview="fr-sovereign"]').forEach(function(c){
+      c.insertAdjacentHTML("afterend", sovereignPreviewHtml());
+      c.remove();
+    });
     var canvases=root.querySelectorAll("canvas[data-elite-preview]");
     if(!canvases.length)return;
     canvases.forEach(elitePreview);
@@ -1080,7 +1160,7 @@
     document.addEventListener("pointerdown",function(e){spawn(e,14);},{passive:true});
   })();
 
-  var eliteApi={tankBack:eliteTankBack,tankBody:eliteTankBody,snakeGlow:eliteSnakeGlow,snakeSparks:eliteSnakeSparks,hole:eliteHole,deepSkin:eliteDeepSkin,deepAura:eliteDeepAura,bullet:eliteBullet,mount:eliteMount};
+  var eliteApi={tankBack:eliteTankBack,tankBody:eliteTankBody,snakeGlow:eliteSnakeGlow,snakeSparks:eliteSnakeSparks,hole:eliteHole,deepSkin:eliteDeepSkin,deepAura:eliteDeepAura,bullet:eliteBullet,mount:eliteMount,sovereignPreview:sovereignPreviewHtml};
 
   window.GrokShop = {
     ITEMS: ITEMS, item: function (id) { return byId[id] || null; },
