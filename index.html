@@ -1,6 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-ggt="1">
 <head>
+<style id="gg-first-paint">/* Crimson from the very first paint: background, and hide the splash/old hub when the player already entered. */
+html,body{background:#100608 !important;}
+html.gg-entered #splash{display:none !important;}
+html:not(.gg-hub-ready) #app{visibility:hidden;}
+</style>
+<script>try{var q=location.search||"";if(sessionStorage.getItem("ggEntered")==="1"||/[?&](return=|elsewhere=1|blocked=1)/.test(q))document.documentElement.classList.add("gg-entered");}catch(e){}</script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grok Games V2</title>
@@ -206,7 +212,6 @@
     }
   </style>
 <link rel="stylesheet" id="gg-crimson-css" href="v2/crimson.css?v=2.4.122">
-<script defer src="v2/crimson.js?v=2.4.122"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -333,7 +338,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.122";
+    const HUB_BUILD = "2.4.123";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -923,5 +928,7 @@
 
   <script src="v2/progress.js?v=2.4.121"></script>
 <script src="v2/console.js"></script>
+
+<script src="v2/crimson.js?v=2.4.122"></script>
 </body>
 </html>

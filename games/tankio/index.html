@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-ggt="1">
 <head>
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
@@ -131,7 +131,7 @@
   .big small { display: block; font-size: 12px; letter-spacing: .12em; font-weight: 700; opacity: .75; margin-top: 2px; }
 </style>
 <link rel="stylesheet" id="gg-crimson-css" href="../../v2/crimson.css?v=2.4.122">
-<script defer src="../../v2/crimson.js?v=2.4.122"></script>
+<script src="../../v2/crimson.js?v=2.4.122"></script>
 </head>
 <body class="lobby">
 <canvas id="c"></canvas>
@@ -184,7 +184,8 @@
 (function () {
 "use strict";
 /* ---------- constants ---------- */
-var MAP = 5000, NSHAPE = 260, SEND_MS = 80, STALE = 10000, INTERP = 110, MAXLVL = 100; // v2.4.43: level cap 45 -> 100
+var MAP = 8750, NSHAPE = 796, // bigger maps: 5000 -> 8750 (1.75x per side, ~3.06x area), shapes 260 -> 796 (same density)
+   SEND_MS = 80, STALE = 10000, INTERP = 110, MAXLVL = 100; // v2.4.43: level cap 45 -> 100
 var COL = { me: "#00B2E1", meO: "#0085A8", foe: "#F14E54", foeO: "#B4393E", barrel: "#999999", barrelO: "#727272",
   sq: "#FFE869", sqO: "#BFAE4E", tri: "#FC7677", triO: "#BD5858", pent: "#768DFC", pentO: "#5869BD", bg: "#15181c", grid: "#1f2328", out: "#0c0e10" };
 var STATN = ["Health Regen", "Max Health", "Body Damage", "Bullet Speed", "Bullet Penetration", "Bullet Damage", "Reload", "Movement Speed"];
@@ -600,7 +601,8 @@ function creditKill(by, xp, vname) {
   db.ref("tankio/k/" + by).push({ f: me, xp: xp, n: String(vname).slice(0, 24) }).catch(function () {});
 }
 /* ---------- bots ---------- */
-var BOTN = ["Rusty", "Blaster", "Tankette", "Zed", "Grizzly", "Bolt", "Nova", "Kiwi"];
+var BOTN = ["Rusty", "Blaster", "Tankette", "Zed", "Grizzly", "Bolt", "Nova", "Kiwi", "Diesel", "Comet", "Pixel", "Mortar"];
+var MAXBOTS = 12; // bigger maps: up to 12 bots (was 4) so the larger arena stays busy
 var BOT_STAT_CAP = 4; // v2.4.22: bots never max out a stat
 // each bot independently rolls its strength; a game may have no strong bots, one, or several
 function randomBotTier() {
@@ -627,10 +629,10 @@ function botBuild(t, score) {
   var c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
   c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
 }
-function botsWanted(humans) { return humans >= 4 ? 0 : Math.min(4, 5 - humans); }
+function botsWanted(humans) { return humans >= 4 ? 0 : Math.min(MAXBOTS, MAXBOTS + 3 - humans * 3); } // solo 12, 2 humans 9, 3 humans 6, 4+ none
 function syncBots(humans) {
   var want = botsWanted(humans), ids = Object.keys(bots);
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < MAXBOTS; i++) {
     var id = "bot" + i;
     if (i < want && !bots[id]) {
       var t = new Tank(id, BOTN[i] + " [BOT]", true), src = rbots[id]; t.shield = 0;
@@ -840,11 +842,11 @@ function startNet() {
     var v = s.val(); botHostUid = v && v.host || null; botsAt = v && v.at || 0;
     if (!v || v.host === me) return;
     var list = v.list || {};
-    for (var id in list) if (/^bot\d$/.test(id)) remoteAdd(id, list[id], true);
+    for (var id in list) if (/^bot\d+$/.test(id)) remoteAdd(id, list[id], true);
     for (var id2 in rbots) if (!list[id2]) delete rbots[id2];
   });
   db.ref("tankio/h/" + me).on("child_added", function (s) { applyHit(my, s.val(), me); s.ref.remove().catch(function () {}); });
-  for (var i = 0; i < 4; i++) (function (id) {
+  for (var i = 0; i < MAXBOTS; i++) (function (id) {
     db.ref("tankio/h/" + id).on("child_added", function (s) { if (isHost && bots[id]) applyHit(bots[id], s.val(), id); if (isHost) s.ref.remove() /* v2.4.44: only the bot host removes bot hits, so other clients cannot delete a hit before the host applies it */.catch(function () {}); });
   })("bot" + i);
   db.ref("tankio/k/" + me).on("child_added", function (s) { var v = s.val(); if (v && typeof v.xp === "number" && remotes[v.f]) { my.addScore(Math.min(30000, v.xp)); iKilled(String(v.n || "a tank").slice(0, 24)); } s.ref.remove().catch(function () {}); });
@@ -919,7 +921,7 @@ function hpBar(g, x, y, r, f) {
   g.fillStyle = f > .5 ? "#86c280" : f > .25 ? "#e3c35a" : "#e8645a"; g.beginPath(); g.roundRect ? g.roundRect(x - w / 2, y, w * clamp(f, 0, 1), h, 3) : g.rect(x - w / 2, y, w * clamp(f, 0, 1), h); g.fill();
 }
 function tag(g, x, y, txt, size, col) { g.font = "700 " + size + "px Arial"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "rgba(0,0,0,.85)"; g.strokeText(txt, x, y); g.fillStyle = col || "#fff"; g.fillText(txt, x, y); }
-var terrain = (function () { var R = rng(4242), a = []; for (var i = 0; i < 26; i++) { var k = R(); a.push({ x: 200 + R() * (MAP - 400), y: 200 + R() * (MAP - 400), r: 90 + R() * 230, t: k < .6 ? 0 : 1, s: R() * 6.28, sx: .6 + R() * .5 }); } return a; })();
+var terrain = (function () { var R = rng(4242), a = []; for (var i = 0; i < 80; i++) { var k = R(); a.push({ x: 200 + R() * (MAP - 400), y: 200 + R() * (MAP - 400), r: 90 + R() * 230, t: k < .6 ? 0 : 1, s: R() * 6.28, sx: .6 + R() * .5 }); } return a; })();
 var fpsA = [], lastT = performance.now(), lbTimer = 0, qTimer = 0, slow = 0, vigKey = "", vig = null;
 function lobbyOpen() { return $("start").style.display === "flex"; }
 function assist(a) {
@@ -946,7 +948,7 @@ function frame(now) {
     my.step(dt, { mx: (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), my: (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), a: a, fire: fire, manual: manual, wx: wx, wy: wy });
   } else my.step(dt, { mx: 0, my: 0, a: my.a, fire: false });
   if (my.glow > 0) my.glow -= dt * 1.4;
-  if (isHost) for (var b = 0; b < 4; b++) { var t = bots["bot" + b]; if (t) { t.step(dt, t.dead ? { mx: 0, my: 0, a: t.a } : botThink(t, dt)); } }
+  if (isHost) for (var b = 0; b < MAXBOTS; b++) { var t = bots["bot" + b]; if (t) { t.step(dt, t.dead ? { mx: 0, my: 0, a: t.a } : botThink(t, dt)); } }
   physics(dt);
   for (var u in remotes) remoteView(remotes[u], now);
   for (var q in rbots) remoteView(rbots[q], now);

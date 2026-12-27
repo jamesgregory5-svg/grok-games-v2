@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-ggt="1">
 <head>
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
@@ -50,7 +50,7 @@
   #toast { position: fixed; top: 16%; left: 50%; transform: translateX(-50%); z-index: 7; font-weight: 800; color: #4FC3F7; font-size: 20px; text-shadow: 0 0 8px rgba(79,195,247,.6); pointer-events: none; opacity: 0; transition: opacity .3s; }
 </style>
 <link rel="stylesheet" id="gg-crimson-css" href="../../v2/crimson.css?v=2.4.122">
-<script defer src="../../v2/crimson.js?v=2.4.122"></script>
+<script src="../../v2/crimson.js?v=2.4.122"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -90,13 +90,13 @@ function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 function angDiff(a, b) { var d = b - a; while (d > Math.PI) d -= TAU; while (d < -Math.PI) d += TAU; return d; }
 
 // ---------------- config ----------------
-var ARENA = 5000; // v2.4.96: arena radius 2800 -> 5000 (~1.8x, ~3.2x area)
+var ARENA = 8750; // v2.4.96: arena radius 2800 -> 5000 (~1.8x, ~3.2x area); bigger maps: 5000 -> 8750 (1.75x, ~3.06x area)
 var SPACING = 7;          // arc length between stored path points
 var SEG_STEP = 9;         // distance between drawn segments
 var CELL = 180;
 var BASE_SPEED = 165, BOOST_SPEED = 365;
-var BOT_COUNT = 22; // v2.4.96: 13 -> 22
-var FOOD_TARGET = 2070; // v2.4.96: 650 -> 2070 (same density on ~3.2x area)
+var BOT_COUNT = 67; // v2.4.96: 13 -> 22; bigger maps: 22 -> 67 (same density)
+var FOOD_TARGET = 6340; // v2.4.96: 650 -> 2070 (same density on ~3.2x area); bigger maps: 2070 -> 6340
 
 // ---------------- canvas ----------------
 var cv = $("c"), ctx = cv.getContext("2d", { alpha: false });

@@ -12,7 +12,7 @@
 
   var common = [
     "canvas", "svg", "img", "video", "picture", "iframe", "progress", "meter",
-    ".gs-sw", ".gs-title", ".sw", ".av", ".gav", ".avatar", ".orb",
+    ".gs-sw", ".gs-title", ".sw", ".av", ".gg-av", ".gav", ".avatar", ".orb",
     "[data-ggt-preserve]", "#skins", ".skin", ".skins", ".swatch", ".swatches", ".color-swatch", ".cross", ".crosshair", "#crosshair", ".vignette", ".grain", ".hurt",
     ".joystick", "#joystick", ".joy", "#joy"
   ].join(",");
@@ -306,7 +306,10 @@
     if(n) pending.add(n);
     if(!timer) timer=setTimeout(flush,80);
   }
+  var started=false;
   function start() {
+    if(started || !document.body) return;
+    started=true;
     scan(document.body);
     separateBackControls();
     var observer=new MutationObserver(function(records) {
@@ -342,6 +345,7 @@
     observer.observe(root,{subtree:true,childList:true,attributes:true,attributeFilter:["class","style","hidden","aria-selected","aria-pressed","open","data-gs"]});
     window.addEventListener("load",function(){full=true;schedule(document.body);});
   }
-  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",start);
+  if(document.body) start();
+  else if(document.readyState==="loading") { document.addEventListener("readystatechange",function(){ if(document.readyState!=="loading") start(); }); document.addEventListener("DOMContentLoaded",start); }
   else start();
 })();

@@ -1,0 +1,29 @@
+/* Hub cleanup preview: tighter spacing, fewer nested boxes, easier to scan. Keeps Crimson Night colors. */
+body.cd .cd-hero { padding:78px 28px 8px !important; gap:12px !important; }
+body.cd .cd-feature, body.cd .cd-progress { border-radius:14px !important; }
+body.cd .cd-feature { padding:12px 14px !important; gap:14px !important; }
+body.cd .cd-hero .art { width:124px !important; height:140px !important; }
+body.cd .cd-hero h2 { font-size:28px !important; }
+body.cd .cd-progress { padding:12px 16px !important; }
+body.cd .cd-progress .cd-explain { margin:4px 0 6px !important; font-size:13px !important; }
+body.cd .cd-progress .cd-tiernote { font-size:12px !important; }
+body.cd .cd-progress .cd-xpinfo { margin-top:8px !important; padding:6px 10px !important; min-height:0 !important; background:transparent !important; border:0 !important; border-top:1px solid rgba(220,38,70,.22) !important; border-radius:0 !important; }
+
+body.cd #cd-daily { padding:4px 28px 10px !important; gap:10px !important; }
+body.cd #cd-daily .ddp { padding:10px 12px !important; border-radius:14px !important; }
+body.cd #cd-daily .ddhead { margin-bottom:8px !important; }
+body.cd #cd-daily .ddlist { gap:0 !important; }
+body.cd #cd-daily .ddtask { padding:4px 12px !important; background:transparent !important; border:0 !important; border-left:1px solid rgba(220,38,70,.22) !important; border-radius:0 !important; }
+body.cd #cd-daily .ddtask:first-child { border-left:0 !important; padding-left:2px !important; }
+body.cd #cd-daily .ddtask b { margin-bottom:4px !important; }
+body.cd #cd-daily .ddtask small { margin-top:4px !important; }
+body.cd #cd-daily p { margin:6px 0 0 !important; }
+body.cd #cd-daily .dddays { gap:4px !important; }
+body.cd #cd-daily .ddday { padding:6px 1px !important; border-radius:8px !important; background:transparent !important; }
+body.cd #cd-daily .lkcards { gap:0 !important; }
+body.cd #cd-daily .lkcard { padding:4px 14px !important; background:transparent !important; border:0 !important; border-left:1px solid rgba(220,38,70,.22) !important; border-radius:0 !important; box-shadow:none !important; }
+body.cd #cd-daily .lkcard:first-child { border-left:0 !important; padding-left:2px !important; }
+body.cd #cd-daily .lkcard strong { font-size:18px !important; }
+
+body.cd .cd-shelf { padding:2px 28px 24px !important; }
+body.cd .cd-library-head { margin:2px 0 10px !important; gap:12px !important; }

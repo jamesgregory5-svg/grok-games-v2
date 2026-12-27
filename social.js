@@ -229,7 +229,7 @@
     var css = document.createElement("style");
     css.id = "gg-social-style";
     css.textContent =
-      ".gg-av{position:relative;flex:none;border-radius:50%;color:#fff;display:inline-grid;place-items:center;font-weight:650;line-height:1;}" +
+      ".gg-av{position:relative;flex:none;border-radius:50%;color:#fff;display:inline-grid;place-items:center;font-weight:650;line-height:1;box-shadow:0 0 0 2px #12051f,0 0 0 4px rgba(255,107,129,.9);}" +
       ".gg-av .gg-st{position:absolute;right:-1px;bottom:-1px;width:30%;height:30%;min-width:9px;min-height:9px;border-radius:50%;border:2px solid #12051f;box-sizing:border-box;}" +
       ".gg-av[data-frame=gold]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #d4a017;}" +
       ".gg-av[data-frame=silver]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #9ca3af;}" +
@@ -466,6 +466,8 @@
     });
     return readyP;
   }
+
+  try { ensureStyle(); } catch (e) {}
 
   global.GGSocial = {
     COLORS: COLORS,
