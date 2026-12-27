@@ -1,1 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360"><defs><linearGradient id="b" x2="1" y2="1"><stop stop-color="#123d30"/><stop offset="1" stop-color="#09151c"/></linearGradient></defs><rect width="360" height="360" fill="url(#b)"/><g font-family="Arial, sans-serif" font-weight="900" text-anchor="center"><rect x="48" y="55" width="264" height="66" rx="13" fill="#164e3a" stroke="#4ade80" stroke-width="3"/><text x="180" y="100" font-size="34" fill="#dcfce7">#1 WORD</text><rect x="48" y="143" width="264" height="66" rx="13" fill="#29351b" stroke="#a3e635" stroke-width="3"/><text x="180" y="188" font-size="32" fill="#ecfccb">#48 CLOSE</text><rect x="48" y="231" width="264" height="66" rx="13" fill="#3c2520" stroke="#fb923c" stroke-width="3"/><text x="180" y="276" font-size="32" fill="#ffedd5">#900 FAR</text></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360">
+  <defs>
+    <linearGradient id="b" x2="1" y2="1">
+      <stop stop-color="#145c3e"/>
+      <stop offset="1" stop-color="#07141c"/>
+    </linearGradient>
+  </defs>
+  <rect width="360" height="360" fill="url(#b)"/>
+  <text x="180" y="78" text-anchor="middle" font-family="Arial, sans-serif" font-weight="900" font-size="46" fill="#f0fdf4" letter-spacing="2">CONTEXTO</text>
+  <text x="180" y="108" text-anchor="middle" font-family="Arial, sans-serif" font-weight="700" font-size="16" fill="#86efac" letter-spacing="4">DAILY WORD</text>
+  <g font-family="Arial, sans-serif" font-weight="900" text-anchor="middle">
+    <rect x="42" y="132" width="276" height="58" rx="12" fill="#166534" stroke="#4ade80" stroke-width="3"/>
+    <text x="180" y="171" font-size="28" fill="#dcfce7">#1  WORD</text>
+    <rect x="42" y="202" width="276" height="58" rx="12" fill="#3f4a16" stroke="#a3e635" stroke-width="3"/>
+    <text x="180" y="241" font-size="28" fill="#ecfccb">#48  CLOSE</text>
+    <rect x="42" y="272" width="276" height="58" rx="12" fill="#4a2418" stroke="#fb923c" stroke-width="3"/>
+    <text x="180" y="311" font-size="28" fill="#ffedd5">#900  FAR</text>
+  </g>
+</svg>
