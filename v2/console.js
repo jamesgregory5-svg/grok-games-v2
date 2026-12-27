@@ -225,6 +225,10 @@
     simpleHome.innerHTML = '<div class="hs-center"><div class="hs-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></div>' +
       '<div class="hs-recent"><h2 id="hs-recent-title">Recent games</h2><div class="hs-recent-row"></div></div>' +
       '<button type="button" class="hs-show-all" aria-controls="cd-row"><span>Show all games</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>';
+    var sideLayout = document.createElement("div");
+    sideLayout.className = "hs-layout";
+    sideLayout.appendChild(simpleHome.querySelector(".hs-center"));
+    simpleHome.appendChild(sideLayout);
     games.parentElement.insertBefore(simpleHome, games);
     simpleHome.querySelector(".hs-search").appendChild(search);
     main.appendChild(h);
@@ -259,28 +263,25 @@
           if (p && p.daily && Array.isArray(p.daily.games)) ids = p.daily.games.slice().reverse();
         } catch (e) {}
       }
-      // Grok always occupies the first slot under the search box.
-      var pinned = byId["fake-grok"];
-      var chosen = pinned ? [pinned] : [];
-      var isRecent = false;
+      var chosen = [];
       ids.forEach(function (id) {
         if (id === "g2048") id = "2048";
-        if (!byId[id]) return;
-        isRecent = true;
-        if (chosen.indexOf(byId[id]) < 0 && chosen.length < 5) chosen.push(byId[id]);
+        if (id === "fake-grok") return; // Grok has its own place beside the recent games.
+        if (byId[id] && chosen.indexOf(byId[id]) < 0 && chosen.length < 5) chosen.push(byId[id]);
       });
+      var isRecent = chosen.length > 0;
       if (!isRecent) {
-        ["city-sim", "tour-sim", "deeeepio", "slitherio", "tankio"].forEach(function (id) {
-          if (byId[id] && chosen.indexOf(byId[id]) < 0 && chosen.length < 5) chosen.push(byId[id]);
-        });
-        if (!chosen.length) chosen = items.slice(0, 5);
+        ["city-sim", "tour-sim", "deeeepio", "slitherio", "tankio"].forEach(function (id) { if (byId[id]) chosen.push(byId[id]); });
+        if (!chosen.length) chosen = items.filter(function (it) { return it.gid !== "fake-grok"; }).slice(0, 5);
       }
       var sig = (isRecent ? "recent:" : "default:") + chosen.map(function (it) { return it.gid; }).join(",");
       if (sig === recentSignature) return;
       recentSignature = sig;
       simpleHome.querySelector("#hs-recent-title").textContent = isRecent ? "Recent games" : "Quick access";
       recentRow.innerHTML = "";
-      chosen.forEach(function (it) {
+      chosen.forEach(function (it) { recentRow.appendChild(simpleGame(it)); });
+    }
+    function simpleGame(it) {
         var a = document.createElement("a");
         a.className = "hs-game";
         a.href = it.el.href;
@@ -301,8 +302,13 @@
         label.className = "hs-name";
         label.textContent = it.name;
         a.appendChild(pic); a.appendChild(label);
-        recentRow.appendChild(a);
-      });
+        return a;
+    }
+    var sideGrok = items.filter(function (it) { return it.gid === "fake-grok"; })[0];
+    if (sideGrok) {
+      var grokCard = simpleGame(sideGrok);
+      grokCard.id = "hs-grok";
+      sideLayout.insertBefore(grokCard, sideLayout.firstChild);
     }
     function trackGameClick(e) {
       if (e.type === "auxclick" && e.button !== 1) return;
