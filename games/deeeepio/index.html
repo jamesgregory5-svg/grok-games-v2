@@ -42,6 +42,9 @@
   #biome small { color: #8fb3cc; margin-left: 6px; }
   #apexPick { position: fixed; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 8; display: none; gap: 8px; background: rgba(3,16,34,.85); border: 1px solid #ffd54a; border-radius: 12px; padding: 8px 10px; }
   #apexPick.show { display: flex; }
+  #apexPick { flex-wrap: wrap; justify-content: center; width: max-content; max-width: 96vw; bottom: 150px; }
+  #apexPick button { width: 150px; text-align: center; }
+  #apexPick canvas { display: block; width: 110px; height: 64px; margin: 0 auto; }
   #apexPick button { background: rgba(255,213,74,.14); color: #fff; border: 1px solid #ffd54a; border-radius: 9px; padding: 7px 11px; font-weight: 800; font-size: 13px; }
   #apexPick button small { display: block; font-weight: 600; color: #cfe8fa; font-size: 10.5px; }
   .ov { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(2,12,26,.82); }
@@ -88,7 +91,8 @@
   <div id="liveNow"><i></i><span id="liveNowTxt">Checking who is playing...</span></div>
   <div class="row"><button class="btn pri" id="btnPlay">Play</button></div>
   <p>Mouse to swim · Left Click or Space to boost / use your ability</p>
-  <p id="chain">Clownfish → Crab → Squid → Jellyfish → Turtle → Penguin → Shark → Orca / Whale / Giant Squid</p>
+  <p id="chain">Start as a Clownfish and choose your next animal at every tier:
+Crab / Seahorse / Pufferfish → Squid / Octopus / Barracuda → Jellyfish / Stingray / Anglerfish → Turtle / Seal / Lionfish → Penguin / Dolphin / Swordfish → Shark / Hammerhead / Narwhal → Orca / Whale / Giant Squid / Megalodon / Mosasaurus</p>
   <p>Season XP: +10 per kill, +15 at Tier 5, +25 at Tier 7, +40 at Tier 8</p>
   <div class="row"><a class="btn" href="../../index.html">Back to Hub</a></div>
 </div></div>
@@ -111,8 +115,9 @@ function rnd(a, b) { return a + Math.random() * (b - a); }
 function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
 
 // ---------------- world ----------------
-var MW = 5200, FLOOR = 2400, SKY = -520;
-var BOT_COUNT = 14;
+var MW = 10400, FLOOR = 4200, SKY = -520;
+var XS = MW / 5200, YS = FLOOR / 2400;
+var BOT_COUNT = 36;
 
 // Species: tier, size (radius), speed, hp, bite damage, flags
 var SP = {
@@ -125,8 +130,33 @@ var SP = {
   shark:  { n: "Shark",       tier: 7, r: 45, sp: 235, hp: 340, dmg: 36 },
   orca:   { n: "Orca",        tier: 8, r: 58, sp: 225, hp: 480, dmg: 44, air: true },
   whale:  { n: "Whale",       tier: 8, r: 72, sp: 175, hp: 600, dmg: 32, air: true },
-  gsquid: { n: "Giant Squid", tier: 8, r: 60, sp: 195, hp: 500, dmg: 42, deep: true }
+  gsquid: { n: "Giant Squid", tier: 8, r: 60, sp: 195, hp: 500, dmg: 42, deep: true },
+  seahorse:  { n: "Seahorse",     tier: 2, r: 18, sp: 225, hp: 90,  dmg: 10, boosts: 3, desc: "Fast, 3 boosts" },
+  puffer:    { n: "Pufferfish",   tier: 2, r: 22, sp: 155, hp: 105, dmg: 11, sting: true, desc: "Poisonous spines" },
+  octopus:   { n: "Octopus",      tier: 3, r: 25, sp: 190, hp: 150, dmg: 13, ink: true, desc: "Hides in ink" },
+  barracuda: { n: "Barracuda",    tier: 3, r: 24, sp: 240, hp: 115, dmg: 19, longBoost: true, desc: "Long, fast dash" },
+  stingray:  { n: "Stingray",     tier: 4, r: 30, sp: 200, hp: 145, dmg: 18, venom: true, desc: "Poisonous bites" },
+  angler:    { n: "Anglerfish",   tier: 4, r: 28, sp: 165, hp: 175, dmg: 19, dive: 1100, desc: "Dives very deep" },
+  seal:      { n: "Seal",         tier: 5, r: 31, sp: 230, hp: 200, dmg: 22, air: true, boosts: 3, desc: "Quick, 3 boosts" },
+  lionfish:  { n: "Lionfish",     tier: 5, r: 30, sp: 185, hp: 195, dmg: 21, sting: true, venom: true, desc: "Poisons attackers" },
+  dolphin:   { n: "Dolphin",      tier: 6, r: 34, sp: 275, hp: 210, dmg: 21, air: true, boosts: 4, longBoost: true, desc: "Fastest, 4 boosts" },
+  swordfish: { n: "Swordfish",    tier: 6, r: 35, sp: 245, hp: 230, dmg: 30, bleed: true, desc: "Boost causes bleeding" },
+  hammerhead:{ n: "Hammerhead",   tier: 7, r: 46, sp: 220, hp: 400, dmg: 32, armor: 0.8, desc: "Tough and armored" },
+  narwhal:   { n: "Narwhal",      tier: 7, r: 42, sp: 260, hp: 310, dmg: 40, air: true, bleed: true, desc: "Fast piercing tusk" },
+  megalodon: { n: "Megalodon",    tier: 8, r: 70, sp: 210, hp: 540, dmg: 50, bleed: true, desc: "Huge bite, causes bleeding" },
+  mosasaurus:{ n: "Mosasaurus",   tier: 8, r: 64, sp: 245, hp: 460, dmg: 46, boosts: 4, longBoost: true, dive: 800, desc: "Fast deep-diving hunter" }
 };
+var EVO_CHOICES = {
+  2: ["crab", "seahorse", "puffer"],
+  3: ["squid", "octopus", "barracuda"],
+  4: ["jelly", "stingray", "angler"],
+  5: ["turtle", "seal", "lionfish"],
+  6: ["penguin", "dolphin", "swordfish"],
+  7: ["shark", "hammerhead", "narwhal"],
+  8: ["orca", "whale", "gsquid", "megalodon", "mosasaurus"]
+};
+var BASE_DESC = { crab: "Armored shell", squid: "Hides in ink", jelly: "Stings attackers", turtle: "Heavy armor", penguin: "Very fast dash", shark: "Boost causes bleeding", orca: "Grab, drag and fling", whale: "Hold boost to vacuum", gsquid: "Drag foes into the deep" };
+function randomSpecies(t) { var c = EVO_CHOICES[t]; return c ? c[(Math.random() * c.length) | 0] : "clown"; }
 var EVO = [0, 0, 45, 110, 200, 320, 480, 700, 1000]; // xp needed to reach tier t
 var NEXT = function (t) { return t >= 8 ? Infinity : EVO[t + 1]; };
 var TIER_SP = ["", "clown", "crab", "squid", "jelly", "turtle", "penguin", "shark"];
@@ -161,23 +191,23 @@ function seabedY(x) {
 }
 function biomeAt(x, y) {
   if (y < 0) return "Sky";
-  if (y > 1550) return "Abyssal Deep Sea";
-  if (x > 3650 && y < 1000) return "Arctic Icebergs";
-  if (x < 1900 && y < 1100) return "Warm Coral Reef";
+  if (y > 1550 * YS) return "Abyssal Deep Sea";
+  if (x > 3650 * XS && y < 1000 * YS) return "Arctic Icebergs";
+  if (x < 1900 * XS && y < 1100 * YS) return "Warm Coral Reef";
   return "Open Ocean";
 }
 
 // decorations (static)
 var decor = [];
 (function () {
-  var i;
-  for (i = 0; i < 46; i++) { var x = rnd(40, 1880); decor.push({ t: i % 3 === 0 ? "anemone" : "coral", x: x, y: 0, s: rnd(0.7, 1.4), c: i % 4 }); }
-  // place reef decor on floor and on ledges
-  decor.forEach(function (d) { if (d.t === "vent" || d.x < 1900) d.y = seabedY(d.x); });
-  for (i = 0; i < 9; i++) decor.push({ t: "berg", x: 3720 + i * 165 + rnd(-40, 40), s: rnd(0.8, 1.5) });
-  for (i = 0; i < 8; i++) decor.push({ t: "vent", x: rnd(300, 4900), y: 0 });
-  for (i = 0; i < 26; i++) decor.push({ t: "rock", x: rnd(0, MW), s: rnd(0.6, 1.6) });
-  for (i = 0; i < 12; i++) decor.push({ t: "weed", x: 1950 + rnd(0, 1600), s: rnd(0.7, 1.3) });
+  var i, x;
+  for (i = 0; i < 110; i++) { x = rnd(40, 1880 * XS); decor.push({ t: i % 3 === 0 ? "anemone" : "coral", x: x, y: seabedY(x), s: rnd(0.7, 1.4), c: i % 4 }); }
+  // floating reef ledges give the larger upper reef some cover
+  for (i = 0; i < 40; i++) { x = rnd(60, 1880 * XS); decor.push({ t: i % 2 === 0 ? "anemone" : "coral", x: x, y: rnd(350, 1100 * YS), s: rnd(0.7, 1.3), c: i % 4, ledge: true }); }
+  for (i = 0; i < 18; i++) decor.push({ t: "berg", x: 3720 * XS + i * 165 + rnd(-40, 40), s: rnd(0.8, 1.5) });
+  for (i = 0; i < 18; i++) { x = rnd(300, MW - 300); decor.push({ t: "vent", x: x, y: seabedY(x) }); }
+  for (i = 0; i < 52; i++) decor.push({ t: "rock", x: rnd(0, MW), s: rnd(0.6, 1.6) });
+  for (i = 0; i < 36; i++) decor.push({ t: "weed", x: 1950 * XS + rnd(0, 1600 * XS), s: rnd(0.7, 1.3) });
 })();
 var anemones = decor.filter(function (d) { return d.t === "anemone"; });
 var bergs = decor.filter(function (d) { return d.t === "berg"; });
@@ -186,9 +216,9 @@ var bergs = decor.filter(function (d) { return d.t === "berg"; });
 // kinds: plankton, pellet, algae, arctic, glow, meat
 function foodZone(f) {
   var r = Math.random();
-  if (r < 0.22) { f.x = rnd(20, 1900); f.y = rnd(40, 1300); f.k = Math.random() < 0.3 ? "algae" : "plankton"; }
-  else if (r < 0.42) { f.x = rnd(3650, MW - 20); f.y = rnd(40, 1200); f.k = Math.random() < 0.5 ? "arctic" : "plankton"; }
-  else if (r < 0.62) { f.x = rnd(60, MW - 60); f.y = rnd(1600, FLOOR - 90); f.k = Math.random() < 0.35 ? "glow" : "plankton"; }
+  if (r < 0.22) { f.x = rnd(20, 1900 * XS); f.y = rnd(40, 1300 * YS); f.k = Math.random() < 0.3 ? "algae" : "plankton"; }
+  else if (r < 0.42) { f.x = rnd(3650 * XS, MW - 20); f.y = rnd(40, 1200 * YS); f.k = Math.random() < 0.5 ? "arctic" : "plankton"; }
+  else if (r < 0.62) { f.x = rnd(60, MW - 60); f.y = rnd(1600 * YS, FLOOR - 90); f.k = Math.random() < 0.35 ? "glow" : "plankton"; }
   else { f.x = rnd(20, MW - 20); f.y = rnd(30, FLOOR - 90); f.k = Math.random() < 0.25 ? "pellet" : "plankton"; }
   f.v = f.k === "glow" ? 7 : f.k === "pellet" ? 5 : 3;
   f.ph = rnd(0, TAU); f.dead = false;
@@ -232,42 +262,95 @@ function Animal(name, sp, x, y) {
 }
 Animal.prototype.setSpecies = function (sp) {
   var s = SP[sp]; this.sp = sp; this.tier = s.tier; this.r = s.r; this.spd = s.sp;
-  this.maxHp = s.hp; this.dmg = s.dmg; this.maxBoosts = s.tier >= 6 ? 3 : 2;
+  this.maxHp = s.hp; this.dmg = s.dmg; this.maxBoosts = s.boosts || (s.tier >= 6 ? 3 : 2);
+  if (this.botKind === "elite") {
+    this.r = Math.round(this.r * 1.3); this.spd = Math.round(this.spd * 1.08);
+    this.maxHp = Math.round(this.maxHp * 1.35); this.dmg = Math.round(this.dmg * 1.1);
+    this.maxBoosts = 4;
+  }
   if (this.boosts > this.maxBoosts) this.boosts = this.maxBoosts;
 };
 Animal.prototype.tierName = function () { return SP[this.sp].n; };
 
-var BOT_NAMES = ["Bubbles", "Nemo Jr", "Finn", "Coral", "Kelpy", "Sushi", "Mango", "Pebble", "Splash", "Torpedo", "Inky", "Jaws Jr", "Flipper", "Marina", "Chomper", "Salty", "Wave", "Pearl"];
+var BOT_NAMES = ["Bubbles", "Nemo Jr", "Finn", "Coral", "Kelpy", "Sushi", "Mango", "Pebble", "Splash", "Torpedo", "Inky", "Jaws Jr", "Flipper", "Marina", "Chomper", "Salty", "Wave", "Pearl", "Tango", "Ripple", "Sandy", "Blue", "Shelly", "Nori", "Guppy", "Drift", "Current", "Pico", "Reef", "Tide", "Moss", "Zed", "Lago", "Star", "Brine"];
 
 function spawnPos(tier) {
   var x = rnd(80, MW - 80), y;
-  if (tier <= 2) y = rnd(60, 900);
-  else if (tier >= 8 && Math.random() < 0.3) y = rnd(1500, FLOOR - 200);
-  else y = rnd(80, 1500);
+  if (tier <= 2) y = rnd(60, 900 * YS);
+  else if (tier >= 8 && Math.random() < 0.3) y = rnd(1500 * YS, FLOOR - 200);
+  else y = rnd(80, 1500 * YS);
   return { x: x, y: y };
 }
+function botTier(kind) {
+  if (kind === "elite") return 7;
+  if (kind === "weak") return Math.random() < 0.55 ? 1 : 2;
+  return Math.random() < 0.5 ? 3 : 4;
+}
+function safeBotPos(b, tier) {
+  var p = spawnPos(tier);
+  for (var i = 0; i < 30; i++) {
+    var ok = true;
+    if (me && !me.dead) {
+      var d = Math.hypot(p.x - me.x, p.y - me.y);
+      if (d < (b && b.botKind === "elite" ? 1400 : 450)) ok = false;
+    }
+    if (ok) break;
+    p = spawnPos(tier);
+  }
+  return p;
+}
 function makeBots() {
-  var tiers = [1, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7];
+  var kinds = [];
+  for (var n = 0; n < BOT_COUNT; n++) kinds.push(n === 0 ? "elite" : n <= 15 ? "weak" : "average");
+  for (var m = kinds.length - 1; m > 0; m--) {
+    var z = (Math.random() * (m + 1)) | 0, tmp = kinds[m]; kinds[m] = kinds[z]; kinds[z] = tmp;
+  }
   for (var i = 0; i < BOT_COUNT; i++) {
-    var t = tiers[i % tiers.length];
-    var sp = t === 8 ? "orca" : TIER_SP[t];
-    var p = spawnPos(t);
-    var b = new Animal(BOT_NAMES[i % BOT_NAMES.length], sp, p.x, p.y);
-    b.bot = true; b.xp = EVO[t] + rnd(0, 20); b.shield = 0;
+    var kind = kinds[i], t = botTier(kind);
+    var sp = kind === "elite" ? "shark" : randomSpecies(t);
+    var b = new Animal(BOT_NAMES[i % BOT_NAMES.length], sp, 0, 0);
+    b.bot = true; b.botKind = kind;
+    b.setSpecies(sp); b.hp = b.maxHp; b.boosts = b.maxBoosts;
+    var p = safeBotPos(b, t);
+    if (kind !== "elite") {
+      // spread ordinary bots across the wider ocean
+      for (var tries = 0; tries < 12; tries++) {
+        var q = spawnPos(t);
+        q.x = clamp((i + rnd(0.1, 0.9)) / BOT_COUNT * MW, 80, MW - 80);
+        if (!me || Math.hypot(q.x - me.x, q.y - me.y) >= 450) { p = q; break; }
+      }
+    }
+    b.x = p.x; b.y = p.y;
+    b.xp = kind === "elite" ? rnd(800, 900) : EVO[t] + rnd(0, 20); b.shield = 0;
     b.aiT = 0; b.ta = b.a;
     animals.push(b);
+  }
+  // give the new player a few small fish nearby to start on
+  if (me) {
+    var placed = 0;
+    for (var k = 0; k < animals.length && placed < 2; k++) {
+      var w = animals[k];
+      if (!w.bot || w.botKind !== "weak" || w.tier !== 1) continue;
+      var side = placed === 0 ? -1 : 1;
+      w.x = clamp(me.x + side * rnd(480, 650), 80, MW - 80);
+      w.y = clamp(me.y + rnd(-180, 180), 60, 900 * YS);
+      placed++;
+    }
   }
 }
 
 function resetWorld() {
   animals = []; foods = []; parts = []; pops = []; inks = [];
-  spawnFood(520);
-  makeBots();
+  spawnFood(1800);
   var p = spawnPos(1);
   me = new Animal(($("nick").value || myName || "Player").slice(0, 16), "clown", p.x, p.y);
   me.isMe = true; me.xp = 0;
+  makeBots();
   animals.push(me);
-  cam.x = me.x; cam.y = me.y; cam.z = 1;
+  cam.z = 0.98 * clamp(H / 800, 0.75, 1.2);
+  var hw = W / 2 / cam.z, hh = H / 2 / cam.z;
+  cam.x = MW > hw * 2 ? clamp(me.x, hw, MW - hw) : MW / 2;
+  cam.y = clamp(me.y, SKY + hh, Math.max(SKY + hh, FLOOR - hh));
   kills = 0; xpEarned = 0; peakTier = 1; milestones = {}; deadBy = "";
 }
 
@@ -281,16 +364,53 @@ function startGame() {
 }
 
 // ---------------- evolution ----------------
+function showEvolvePick(nt) {
+  var box = $("apexPick");
+  box.innerHTML = "";
+  EVO_CHOICES[nt].forEach(function (sp, i) {
+    var d = SP[sp], b = document.createElement("button");
+    b.setAttribute("data-s", sp);
+    var c = document.createElement("canvas");
+    c.width = 110; c.height = 64;
+    var g = c.getContext("2d");
+    g.translate(55, 32);
+    var scale = 23 / d.r;
+    g.scale(scale, scale);
+    drawAnimalShape(g, { sp: sp, r: d.r, tailPh: 0, biteAnim: 0, boostT: 0 }, 0);
+    b.appendChild(c);
+    var title = document.createElement("b");
+    title.textContent = i + 1 + ". " + d.n;
+    b.appendChild(title);
+    var desc = document.createElement("small");
+    desc.textContent = d.desc || BASE_DESC[sp] || "";
+    b.appendChild(desc);
+    var stats = document.createElement("small");
+    stats.textContent = "HP " + d.hp + " · Bite " + d.dmg + " · Speed " + d.sp;
+    b.appendChild(stats);
+    b.onclick = function () { chooseEvolve(sp); };
+    box.appendChild(b);
+  });
+  box.classList.add("show");
+}
+function chooseEvolve(sp) {
+  if (!me || !me.apexPending || me.dead) return;
+  var c = EVO_CHOICES[me.tier + 1];
+  if (c && c.indexOf(sp) >= 0) { doEvolve(me, sp); evolveCheck(me); }
+}
 function evolveCheck(a) {
   if (a.remote) return;
+  if (a.bot && a.botKind) {
+    var cap = a.botKind === "weak" ? 2 : a.botKind === "average" ? 5 : 7;
+    if (a.xp >= NEXT(cap)) { a.xp = NEXT(cap) - 1; a.score = a.xp; }
+  }
   while (a.tier < 8 && a.xp >= NEXT(a.tier)) {
     var nt = a.tier + 1;
-    if (nt === 8) {
-      if (a.bot) { var pick = ["orca", "whale", "gsquid"][(Math.random() * 3) | 0]; doEvolve(a, pick); }
-      else if (!a.apexPending) { a.apexPending = true; if (a.isMe) { $("apexPick").classList.add("show"); toast("Apex tier! Pick your animal"); } }
-      break;
+    if (a.bot) { doEvolve(a, randomSpecies(nt)); continue; }
+    if (!a.apexPending) {
+      a.apexPending = true;
+      if (a.isMe) { showEvolvePick(nt); toast(nt === 8 ? "Apex tier! Pick your animal" : "Tier " + nt + "! Pick your animal"); }
     }
-    doEvolve(a, TIER_SP[nt]);
+    break;
   }
 }
 function doEvolve(a, sp) {
@@ -307,9 +427,6 @@ function doEvolve(a, sp) {
     $("apexPick").classList.remove("show");
   }
 }
-[].forEach.call($("apexPick").children, function (b) {
-  b.onclick = function () { if (me && me.apexPending && !me.dead) doEvolve(me, b.getAttribute("data-s")); };
-});
 
 // ---------------- input ----------------
 window.addEventListener("mousemove", function (e) { mouse.x = e.clientX; mouse.y = e.clientY; });
@@ -318,12 +435,18 @@ window.addEventListener("mouseup", function () { mouse.down = false; });
 window.addEventListener("touchstart", function (e) { if (e.target.closest("button, a, input")) return; var t = e.touches[0]; mouse.x = t.clientX; mouse.y = t.clientY; mouse.down = true; }, { passive: true });
 window.addEventListener("touchmove", function (e) { var t = e.touches[0]; mouse.x = t.clientX; mouse.y = t.clientY; }, { passive: true });
 window.addEventListener("touchend", function () { mouse.down = false; });
-window.addEventListener("keydown", function (e) { keys[e.code] = true; if (e.code === "Space") e.preventDefault(); if (me && me.apexPending && ["Digit1", "Digit2", "Digit3"].indexOf(e.code) >= 0) doEvolve(me, ["orca", "whale", "gsquid"][+e.code.slice(-1) - 1]); });
+window.addEventListener("keydown", function (e) {
+  keys[e.code] = true; if (e.code === "Space") e.preventDefault();
+  if (me && me.apexPending && !e.repeat && /^Digit[1-5]$/.test(e.code)) {
+    var choices = EVO_CHOICES[me.tier + 1], idx = +e.code.slice(-1) - 1;
+    if (choices && choices[idx]) chooseEvolve(choices[idx]);
+  }
+});
 window.addEventListener("keyup", function (e) { keys[e.code] = false; });
 window.addEventListener("contextmenu", function (e) { if (playing) e.preventDefault(); });
 
 function steerPlayer() {
-  var dx = mouse.x - W / 2, dy = mouse.y - H / 2;
+  var dx = mouse.x - sx(me.x), dy = mouse.y - syy(me.y);
   if (Math.hypot(dx, dy) > 18) me.ta = Math.atan2(dy, dx); else if (me.ta === undefined) me.ta = me.a;
   boostHeld = mouse.down || keys.Space;
 }
@@ -336,7 +459,8 @@ function tryBoost(a) {
   a.boosts -= 1; a.boostCd = 0.45; a.boostT = 0.55;
   var dir = a.a;
   if (a.sp === "penguin") { a.boostT = 0.7; a.vx += Math.cos(dir) * 260; a.vy += Math.sin(dir) * 260 - (a.y < 200 ? 160 : 0); }
-  if (a.sp === "squid") {
+  if (SP[a.sp].longBoost) a.boostT = 0.8;
+  if (a.sp === "squid" || SP[a.sp].ink) {
     a.inv = 3.2;
     inks.push({ x: a.x - Math.cos(dir) * a.r, y: a.y - Math.sin(dir) * a.r, r: 20, max: 120, t: 0, life: 4.5 });
     a.vx -= Math.cos(dir) * 200; a.vy -= Math.sin(dir) * 200;
@@ -378,7 +502,7 @@ function damage(v, dmg, from, kind) {
   var s = SP[v.sp];
   if (s.armor && kind !== "poison" && kind !== "bleed") dmg *= s.armor;
   if (hidden(v)) dmg *= 0.25;
-  if (v.sp === "turtle" && v.boostT > 0) dmg *= 0.4;
+  if ((v.sp === "turtle" || v.sp === "puffer") && v.boostT > 0) dmg *= 0.4;
   v.hp -= dmg; v.hurtT = 0.25;
   if (v.isMe || (from && from.isMe)) pops.push({ x: v.x + rnd(-10, 10), y: v.y - v.r - 6, t: 0, v: "-" + Math.round(dmg), c: v.isMe ? "#ff8a80" : "#fff59d" });
   if (from && from.sp === "jelly" ) { /* handled below */ }
@@ -407,7 +531,7 @@ function kill(v, from) {
 }
 function showDead() {
   $("dBy").textContent = "Eaten by " + deadBy;
-  $("dTier").textContent = SP[TIER_SP[Math.min(peakTier, 7)]].n + " (Tier " + peakTier + ")";
+  $("dTier").textContent = me.tierName() + " (Tier " + peakTier + ")";
   if (peakTier >= 8) $("dTier").textContent = "Apex (Tier 8)";
   $("dScore").textContent = Math.round(me.xp);
   try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("deeeepio", Math.round(me.xp)); } catch (e) {}
@@ -420,10 +544,14 @@ function showDead() {
   leaveOnline();
 }
 function respawnBot(b) {
-  var t = 1 + ((Math.random() * Math.random()) * 7 | 0); if (t > 7) t = 7;
-  var p = spawnPos(t);
-  b.setSpecies(TIER_SP[t]); b.x = p.x; b.y = p.y; b.xp = EVO[t]; b.hp = b.maxHp; b.dead = false; b.kills = 0;
-  b.boosts = b.maxBoosts; b.shield = 1.5; b.inv = 0; b.poison = 0; b.bleed = 0; b.prs = 0; b.oxy = 100; b.vx = b.vy = 0; b.apexPending = false;
+  var t = b.botKind ? botTier(b.botKind) : 1 + ((Math.random() * Math.random()) * 7 | 0); if (t > 7) t = 7;
+  var p = safeBotPos(b, t);
+  b.setSpecies(b.botKind === "elite" ? "shark" : randomSpecies(t)); b.x = p.x; b.y = p.y;
+  b.xp = b.botKind === "elite" ? rnd(800, 900) : EVO[t]; b.score = b.xp; b.hp = b.maxHp; b.dead = false; b.kills = 0;
+  if (b.grabbedBy) { if (b.grabbedBy.holding === b) b.grabbedBy.holding = null; b.grabbedBy = null; }
+  if (b.holding) { b.holding.grabbedBy = null; b.holding = null; }
+  b.boosts = b.maxBoosts; b.boostT = 0; b.boostCd = 0; b.shield = 1.5; b.inv = 0; b.poison = 0; b.bleed = 0; b.prs = 0; b.oxy = 100; b.vx = b.vy = 0; b.apexPending = false;
+  b.aiT = 0; b.ta = b.a; b.sucking = false;
 }
 
 function biteCheck(dt) {
@@ -450,9 +578,10 @@ function biteCheck(dt) {
       else damage(v, swallow ? 99999 : dmg, a, swallow ? "swallow" : "bite");
       if (swallow) pops.push({ x: v.x, y: v.y - v.r - 18, t: 0, v: "CHOMP!", c: "#ffd54a" });
       // jellyfish sting whoever touches it
-      if (v.sp === "jelly" && !v.dead && !a.remote) { a.poison = Math.max(a.poison, 3); }
+      if ((v.sp === "jelly" || SP[v.sp].sting) && !v.dead && !a.remote) { a.poison = Math.max(a.poison, 3); }
       // shark bleed
-      if (a.sp === "shark" && a.boostT > 0) { if (v.remote) sendHit(v, 0, "bleed"); else v.bleed = 4; }
+      if ((a.sp === "shark" || SP[a.sp].bleed) && a.boostT > 0) { if (v.remote) sendHit(v, 0, "bleed"); else v.bleed = 4; }
+      if (SP[a.sp].venom) { if (v.remote) sendHit(v, 0, "poison"); else v.poison = Math.max(v.poison, 3); }
       // knockback
       if (!v.remote && !swallow) { var ka = Math.atan2(v.y - a.y, v.x - a.x); v.vx += Math.cos(ka) * 120; v.vy += Math.sin(ka) * 120; }
     }
@@ -462,42 +591,60 @@ function biteCheck(dt) {
 // ---------------- AI ----------------
 function botAI(b, dt) {
   b.aiT -= dt;
+  var elite = b.botKind === "elite", weak = b.botKind === "weak";
+  var view = elite ? 900 : weak ? 450 : 650;
   var threat = null, prey = null, td = 1e9, pd = 1e9;
   for (var i = 0; i < animals.length; i++) {
     var o = animals[i];
     if (o === b || o.dead || (o.remote && !o.isMe && false)) continue;
     if (o.inv > 0) continue;
     var d = Math.hypot(o.x - b.x, o.y - b.y);
-    if (d > 650) continue;
+    if (d > view) continue;
     if (o.tier > b.tier && d < td) { td = d; threat = o; }
     else if (o.tier < b.tier && d < pd && !(o.tier <= 1 && hidden(o)) && !(b.tier - o.tier >= 4 && Math.random() < 0.5)) { pd = d; prey = o; }
-    else if (o.tier === b.tier && d < pd && o.hp < b.hp * 0.7 && d < 300) { pd = d; prey = o; }
+    else if (o.tier === b.tier && d < pd && o.hp < b.hp * 0.7 && d < (elite ? 500 : 300)) { pd = d; prey = o; }
   }
   b.wantBoost = false;
-  if (threat && td < 420 + threat.r * 3) {
+  if (elite && b.hp < b.maxHp * 0.3) {
+    var danger = null, dd = 650;
+    for (var e = 0; e < animals.length; e++) {
+      var en = animals[e];
+      if (en === b || en.dead || en.remote || en.tier < 5) continue;
+      var ed = Math.hypot(en.x - b.x, en.y - b.y);
+      if (ed < dd) { dd = ed; danger = en; }
+    }
+    if (danger) { threat = danger; td = dd; }
+  }
+  if (threat && td < (weak ? 320 : 420) + threat.r * 3) {
     b.ta = Math.atan2(b.y - threat.y, b.x - threat.x);
-    if (td < 240 + threat.r * 2 && b.boosts >= 1) b.wantBoost = true;
+    if (td < 240 + threat.r * 2 && b.boosts >= 1 && (!weak || Math.random() < 0.03)) b.wantBoost = true;
     if (b.sp === "clown" && anemones.length) {
       var an = anemones[(b.id.charCodeAt(1) + b.id.length) % anemones.length];
       if (Math.hypot(an.x - b.x, an.y - b.y) < 500) b.ta = Math.atan2(an.y - 20 - b.y, an.x - b.x);
     }
   } else if (prey) {
-    b.ta = Math.atan2(prey.y - b.y, prey.x - b.x);
-    if (pd < 260 && b.boosts >= 1 && Math.random() < 0.08) b.wantBoost = true;
-    if (b.sp === "whale" && pd < 300) b.wantBoost = true;
+    if (elite) {
+      var lead = Math.min(0.7, pd / Math.max(1, b.spd));
+      b.ta = Math.atan2(prey.y + prey.vy * lead - b.y, prey.x + prey.vx * lead - b.x);
+      if (pd < 380 && b.boosts >= 1 && Math.abs(angDiff(b.a, b.ta)) < 0.35 && Math.random() < 0.12) b.wantBoost = true;
+    } else {
+      b.ta = Math.atan2(prey.y - b.y, prey.x - b.x);
+      if (pd < 260 && b.boosts >= 1 && Math.random() < (weak ? 0.02 : 0.08)) b.wantBoost = true;
+      if (b.sp === "whale" && pd < 300) b.wantBoost = true;
+    }
   } else {
     if (b.aiT <= 0 || b.foodT === undefined) {
-      b.aiT = rnd(1.5, 3.5);
+      b.aiT = elite ? rnd(0.4, 0.8) : weak ? rnd(2, 4) : rnd(1.5, 3.5);
       // seek nearby food
-      var best = null, bd = 500;
-      nearFood(b.x, b.y, 480, function (f) { var d = Math.hypot(f.x - b.x, f.y - b.y) * (f.k === "meat" ? 0.4 : 1); if (!f.dead && d < bd) { bd = d; best = f; } });
-      if (best) b.ta = Math.atan2(best.y - b.y, best.x - b.x);
+      var best = null, search = elite ? 750 : weak ? 300 : 480, bd = search + 20;
+      nearFood(b.x, b.y, search, function (f) { var d = Math.hypot(f.x - b.x, f.y - b.y) * (f.k === "meat" ? 0.4 : 1); if (!f.dead && d < bd) { bd = d; best = f; } });
+      if (best) b.ta = Math.atan2(best.y - b.y, best.x - b.x) + (weak ? rnd(-0.25, 0.25) : 0);
       else b.ta = rnd(-Math.PI, Math.PI);
     }
   }
   // habitat preferences
   var s = SP[b.sp];
-  if (s.deep) { if (b.y < 1500) b.ta = Math.atan2(1, Math.cos(b.ta) * 0.6); }
+  if (s.deep) { if (b.y < 1500 * YS) b.ta = Math.atan2(1, Math.cos(b.ta) * 0.6); }
   else if (b.y > deepLimit(b) - 150) b.ta = Math.atan2(-1, Math.cos(b.ta));
   if (s.air && b.oxy < 35) b.ta = -Math.PI / 2;
   if (b.y < 10 && !s.air && b.sp !== "penguin") b.ta = Math.abs(Math.cos(b.ta)) > 0 ? Math.atan2(0.6, Math.cos(b.ta)) : b.ta;
@@ -511,7 +658,7 @@ function deepLimit(a) {
   // surface animals feel pressure below this depth; higher tiers dive deeper
   var t = a.tier;
   if (SP[a.sp].deep) return 1e9;
-  return 900 + t * 190;
+  return (900 + t * 190) * YS + (SP[a.sp].dive || 0);
 }
 function updateAnimal(a, dt) {
   var s = SP[a.sp];
@@ -548,7 +695,7 @@ function updateAnimal(a, dt) {
   if (a.ta !== undefined) a.a += angDiff(a.a, a.ta) * Math.min(1, dt * turn);
 
   var inAir = a.y < 0;
-  var speed = a.spd * (a.boostT > 0 && a.sp !== "squid" ? (a.sp === "penguin" ? 2.2 : 1.8) : 1);
+  var speed = a.spd * (a.boostT > 0 && a.sp !== "squid" && !SP[a.sp].ink ? (a.sp === "penguin" ? 2.2 : 1.8) : 1);
   if (a.sp === "crab" && a.y > seabedY(a.x) - a.r - 30) speed *= 1.25;
   if (a.sucking) speed *= 0.7;
   if (!inAir) {
@@ -584,12 +731,12 @@ function updateAnimal(a, dt) {
   // oxygen
   if (s.air) {
     if (a.y < 25) a.oxy = Math.min(100, a.oxy + dt * 45);
-    else { a.oxy -= dt * (100 / (26 + a.tier * 3)); if (a.oxy <= 0) { a.oxy = 0; damage(a, dt * 9, null, "oxy"); } }
+    else { a.oxy -= dt * (100 / ((26 + a.tier * 3) * 1.5)); if (a.oxy <= 0) { a.oxy = 0; damage(a, dt * 9, null, "oxy"); } }
   } else a.oxy = 100;
   // pressure
   var prsTarget = 0;
-  if (s.deep) { if (a.y < 900) prsTarget = clamp((900 - a.y) / 900, 0, 1); }
-  else { var lim = deepLimit(a); if (a.y > lim) prsTarget = clamp((a.y - lim) / 500, 0, 1); }
+  if (s.deep) { if (a.y < 900 * YS) prsTarget = clamp((900 * YS - a.y) / (900 * YS), 0, 1); }
+  else { var lim = deepLimit(a); if (a.y > lim) prsTarget = clamp((a.y - lim) / (500 * YS), 0, 1); }
   a.prs += (prsTarget - a.prs) * Math.min(1, dt * (prsTarget > a.prs ? 0.5 : 2));
   if (a.prs > 0.85) damage(a, dt * 7 * a.prs, null, "pressure");
   if (a.dead) return;
@@ -655,19 +802,22 @@ function update(dt) {
     alive++;
     if (f.k === "meat") { f.vy = (f.vy || 0) + 60 * dt; f.vy *= 0.96; f.y += f.vy * dt * 0.5 - dt * 8; f.x += (f.vx || 0) * dt; f.vx = (f.vx || 0) * 0.95; if (f.y < 8) f.y = 8; if (f.y > seabedY(f.x) - 10) { f.y = seabedY(f.x) - 10; f.vy = 0; } }
   }
-  if (foods.length > 1100) foods = foods.filter(function (f) { return !f.dead; });
+  if (foods.length > 2400) foods = foods.filter(function (f) { return !f.dead; });
   var fc = 0; for (var q = 0; q < foods.length; q++) if (!foods[q].dead && foods[q].k !== "meat") fc++;
-  if (fc < 500) spawnFood(Math.min(20, 500 - fc));
+  if (fc < 1750) spawnFood(Math.min(70, 1750 - fc));
   // particles
   for (var p = parts.length - 1; p >= 0; p--) { var pt = parts[p]; pt.t += dt; pt.x += pt.vx * dt; pt.y += pt.vy * dt; if (pt.grav) pt.vy += 500 * dt; if (pt.t > pt.life) parts.splice(p, 1); }
   for (var o = pops.length - 1; o >= 0; o--) { pops[o].t += dt; pops[o].y -= dt * 30; if (pops[o].t > 1) pops.splice(o, 1); }
   for (var n = inks.length - 1; n >= 0; n--) { var ik = inks[n]; ik.t += dt; ik.r += (ik.max - ik.r) * dt * 3; if (ik.t > ik.life) inks.splice(n, 1); }
   // camera
   if (me) {
-    var tz = clamp(1.15 - (me.r - 15) * 0.008, 0.62, 1.15) * clamp(H / 800, 0.75, 1.2);
+    var tz = clamp(0.98 - (me.r - 15) * 0.007, 0.55, 0.98) * clamp(H / 800, 0.75, 1.2);
     cam.z += (tz - cam.z) * Math.min(1, dt * 2);
     var kk = Math.min(1, dt * 6);
-    cam.x += (me.x - cam.x) * kk; cam.y += (me.y - cam.y) * kk;
+    var halfW = W / 2 / cam.z, halfH = H / 2 / cam.z;
+    var targetX = MW > halfW * 2 ? clamp(me.x, halfW, MW - halfW) : MW / 2;
+    var targetY = clamp(me.y, SKY + halfH, Math.max(SKY + halfH, FLOOR - halfH));
+    cam.x += (targetX - cam.x) * kk; cam.y += (targetY - cam.y) * kk;
   }
   netTick(dt);
 }
@@ -707,6 +857,10 @@ function drawDecor() {
     if (Math.abs(d.x - cam.x) > vw) continue;
     var x = sx(d.x);
     ctx.save();
+    if (d.ledge && Math.abs(d.y - cam.y) <= vh + 200) {
+      ctx.fillStyle = "rgba(120,105,85,.85)"; ctx.beginPath();
+      ctx.ellipse(x, syy(d.y), 48 * d.s * cam.z, 13 * d.s * cam.z, 0, 0, TAU); ctx.fill();
+    }
     if (d.t === "coral") {
       var y = syy(d.y), s = d.s * cam.z;
       if (Math.abs(d.y - cam.y) > vh + 200) { ctx.restore(); continue; }
@@ -745,8 +899,8 @@ function drawDecor() {
     ctx.restore();
   }
   // seabed
-  ctx.fillStyle = cam.y > 1500 ? "#1b1a22" : "#c2a46b";
-  if (cam.y > 1500) ctx.fillStyle = "#1d1b26";
+  ctx.fillStyle = cam.y > 1500 * YS ? "#1b1a22" : "#c2a46b";
+  if (cam.y > 1500 * YS) ctx.fillStyle = "#1d1b26";
   ctx.beginPath();
   var x0 = cam.x - W / 2 / cam.z - 20, x1 = cam.x + W / 2 / cam.z + 20;
   ctx.moveTo(sx(x0), H + 10);
@@ -780,6 +934,7 @@ function eye(g, x, y, r) { g.fillStyle = "#fff"; g.beginPath(); g.arc(x, y, r, 0
 function drawAnimalShape(g, a, t) {
   var r = a.r, sw = Math.sin(a.tailPh) * 0.35, bite = a.biteAnim > 0 ? 1 : 0;
   g.lineJoin = "round";
+  if (drawNewAnimal(g, a, t)) return;
   switch (a.sp) {
     case "clown":
       g.save(); g.rotate(sw * 0.5); g.fillStyle = "#ff8f00"; g.beginPath(); g.moveTo(-r * 0.8, 0); g.lineTo(-r * 1.6, -r * 0.7); g.lineTo(-r * 1.6, r * 0.7); g.closePath(); g.fill(); g.restore();
@@ -843,6 +998,132 @@ function drawAnimalShape(g, a, t) {
       eye(g, r * 0.1, -r * 0.2, r * 0.22); break;
   }
 }
+function drawNewAnimal(g, a, t) {
+  var known = ["seahorse", "puffer", "octopus", "barracuda", "stingray", "angler", "seal", "lionfish", "dolphin", "swordfish", "hammerhead", "narwhal", "megalodon", "mosasaurus"];
+  if (known.indexOf(a.sp) < 0) return false;
+  g.save(); g.scale(a.r, a.r);
+  var sw = Math.sin(a.tailPh) * 0.25;
+  function el(x, y, rx, ry, c, rot) { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, rot || 0, 0, TAU); g.fill(); }
+  function poly(pts, c) { g.fillStyle = c; g.beginPath(); g.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); g.fill(); }
+  function line(pts, c, w) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = "round"; g.beginPath(); g.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke(); }
+  function tail(c, len) { g.save(); g.rotate(sw); poly([-0.7, 0, -len, -0.7, -len + 0.25, 0, -len, 0.7], c); g.restore(); }
+  function teeth(x, y, n) { for (var i = 0; i < n; i++) poly([x + i * 0.15, y, x + i * 0.15 + 0.07, y + 0.2, x + i * 0.15 + 0.13, y], "#fff"); }
+  switch (a.sp) {
+    case "seahorse":
+      g.strokeStyle = "#f6c945"; g.lineWidth = 0.32; g.lineCap = "round";
+      g.beginPath(); g.moveTo(-0.1, 0.1); g.quadraticCurveTo(-0.5, 1.2, 0.1, 1.1); g.quadraticCurveTo(0.5, 0.95, 0.1, 0.65); g.stroke();
+      el(-0.45, 0.05, 0.35, 0.55, "#ffb74d", -0.4 + sw);
+      el(0, 0.05, 0.45, 0.8, "#ffd54f");
+      el(0.1, -0.65, 0.45, 0.4, "#ffca28");
+      line([0.35, -0.6, 1.15, -0.5], "#ffca28", 0.25);
+      poly([-0.25, -0.9, -0.2, -1.3, 0.05, -1.05, 0.2, -1.25, 0.3, -0.9], "#f9a825");
+      for (var i = 0; i < 3; i++) line([-0.25, -0.1 + i * 0.28, 0.3, -0.1 + i * 0.28], "#f9a825", 0.07);
+      eye(g, 0.22, -0.72, 0.15); break;
+    case "puffer":
+      var puff = a.boostT > 0 ? 1.15 : 1;
+      g.scale(puff, puff);
+      tail("#c0a060", 1.5);
+      for (var p = 0; p < 12; p++) { g.save(); g.rotate(p * TAU / 12); poly([0.75, -0.16, 1.25, 0, 0.75, 0.16], "#fff3d6"); g.restore(); }
+      el(0, 0, 0.95, 0.9, "#e6c35c"); el(0.1, 0.35, 0.7, 0.4, "#fff8e1");
+      el(-0.4, -0.35, 0.13, 0.13, "#8d6e32"); el(-0.1, -0.6, 0.1, 0.1, "#8d6e32"); el(-0.55, 0.05, 0.1, 0.1, "#8d6e32");
+      el(0.9, 0.15, 0.15, 0.12, "#a1884f"); eye(g, 0.45, -0.25, 0.23); break;
+    case "octopus":
+      for (var o = -3; o <= 3; o++) {
+        g.strokeStyle = o % 2 ? "#7e57c2" : "#9575cd"; g.lineWidth = 0.22; g.lineCap = "round";
+        g.beginPath(); g.moveTo(0.1, o * 0.12);
+        g.quadraticCurveTo(-0.7, o * 0.3 + Math.sin(a.tailPh + o) * 0.2, -1.45, o * 0.28 + Math.cos(a.tailPh + o) * 0.2); g.stroke();
+      }
+      el(0.05, -0.1, 0.85, 0.8, "#8e63ce"); el(-0.25, -0.45, 0.15, 0.15, "#d1c4e9"); el(-0.5, -0.1, 0.1, 0.1, "#d1c4e9");
+      eye(g, 0.45, -0.15, 0.22); break;
+    case "barracuda":
+      tail("#90a4ae", 1.8);
+      poly([-1.2, 0, -0.4, -0.35, 0.8, -0.3, 1.55, 0, 0.8, 0.3, -0.4, 0.35], "#b0bec5");
+      poly([-0.5, -0.3, -0.8, -0.8, -0.1, -0.32], "#78909c");
+      poly([-0.4, 0.3, -0.8, 0.75, -0.1, 0.32], "#78909c");
+      for (var b = 0; b < 5; b++) line([-0.7 + b * 0.28, -0.28, -0.6 + b * 0.28, 0.02], "#546e7a", 0.09);
+      line([0.75, 0.1, 1.4, 0.02], "#263238", 0.07); teeth(0.85, 0.06, 3);
+      eye(g, 0.85, -0.12, 0.13); break;
+    case "stingray":
+      line([-0.5, 0, -1.9, sw], "#5d4037", 0.1);
+      var flap = Math.sin(a.tailPh) * 0.18;
+      g.fillStyle = "#8d6e63"; g.beginPath(); g.moveTo(1.1, 0);
+      g.quadraticCurveTo(0.2, -0.5, -0.3, -1.25 - flap); g.quadraticCurveTo(-0.2, -0.3, -0.8, 0);
+      g.quadraticCurveTo(-0.2, 0.3, -0.3, 1.25 + flap); g.quadraticCurveTo(0.2, 0.5, 1.1, 0); g.fill();
+      el(-0.1, -0.45, 0.1, 0.1, "#d7ccc8"); el(-0.25, 0.4, 0.12, 0.12, "#d7ccc8"); el(0.15, 0.15, 0.08, 0.08, "#d7ccc8");
+      eye(g, 0.5, -0.2, 0.13); eye(g, 0.5, 0.2, 0.13); break;
+    case "angler":
+      tail("#3e2723", 1.5);
+      el(0, 0, 1, 0.85, "#4e342e");
+      poly([0.25, 0.05, 1.05, -0.1, 0.95, 0.55, 0.3, 0.4], "#1b100e"); teeth(0.4, 0.0, 4);
+      g.strokeStyle = "#a1887f"; g.lineWidth = 0.09; g.beginPath(); g.moveTo(0.1, -0.75); g.quadraticCurveTo(0.5, -1.6, 1.15, -1.05); g.stroke();
+      el(1.15, -1.0, 0.32, 0.32, "rgba(255,255,141,.25)"); el(1.15, -1.0, 0.17, 0.17, "#ffff8d");
+      eye(g, 0.4, -0.35, 0.15); break;
+    case "seal":
+      poly([-0.8, 0, -1.5, -0.55 + sw, -1.3, 0, -1.5, 0.55 + sw], "#795548");
+      el(-0.1, 0, 1.05, 0.55, "#a1887f"); el(0.75, -0.15, 0.5, 0.43, "#bcaaa4");
+      el(-0.1, 0.45, 0.45, 0.18, "#8d6e63", 0.4 + sw);
+      el(-0.5, -0.15, 0.1, 0.07, "#6d4c41"); el(-0.15, -0.3, 0.08, 0.06, "#6d4c41"); el(0.2, -0.05, 0.09, 0.06, "#6d4c41");
+      el(1.2, -0.08, 0.13, 0.1, "#212121"); eye(g, 0.85, -0.3, 0.14);
+      line([1.05, 0.05, 1.5, 0.15], "#efebe9", 0.035); line([1.05, 0.1, 1.45, 0.3], "#efebe9", 0.035); break;
+    case "lionfish":
+      for (var l = -4; l <= 4; l++) {
+        var ang = Math.PI + l * 0.38 + sw * 0.2;
+        line([0, 0, Math.cos(ang) * 1.55, Math.sin(ang) * 1.35], "#ffccbc", 0.08);
+        poly([0, 0, Math.cos(ang - 0.12) * 1.2, Math.sin(ang - 0.12) * 1.05, Math.cos(ang + 0.12) * 1.2, Math.sin(ang + 0.12) * 1.05], "rgba(211,47,47,.8)");
+      }
+      el(0.1, 0, 0.95, 0.55, "#fff3e0");
+      for (var q = 0; q < 4; q++) el(-0.55 + q * 0.35, 0, 0.09, 0.48 - Math.abs(q - 1.5) * 0.06, "#d84315");
+      eye(g, 0.65, -0.15, 0.16); break;
+    case "dolphin":
+      g.save(); g.rotate(sw); poly([-0.85, 0, -1.5, -0.6, -1.3, 0, -1.5, 0.6], "#42a5f5"); g.restore();
+      g.fillStyle = "#64b5f6"; g.beginPath(); g.moveTo(-1.1, 0); g.quadraticCurveTo(-0.3, -0.85, 0.65, -0.4);
+      g.lineTo(0.9, -0.12); g.lineTo(1.45, -0.05); g.lineTo(1.4, 0.12); g.lineTo(0.8, 0.2); g.quadraticCurveTo(0, 0.7, -1.1, 0); g.fill();
+      el(0, 0.22, 0.75, 0.2, "#e3f2fd");
+      poly([-0.4, -0.4, -0.25, -1.15, 0.35, -0.4], "#42a5f5");
+      poly([0.1, 0.2, -0.2, 0.8, 0.45, 0.25], "#42a5f5");
+      eye(g, 0.65, -0.15, 0.12); break;
+    case "swordfish":
+      tail("#283593", 1.55);
+      poly([-0.5, -0.3, -0.3, -1.35, 0.1, -0.35], "#3949ab");
+      el(0, 0, 1.15, 0.4, "#3f51b5"); el(0.05, 0.17, 0.9, 0.17, "#c5cae9");
+      poly([0.85, -0.1, 2.25, -0.02, 0.85, 0.08], "#90a4ae");
+      poly([0.2, 0.2, -0.3, 0.9, 0.5, 0.25], "#303f9f");
+      eye(g, 0.7, -0.1, 0.13); break;
+    case "hammerhead":
+      tail("#8d6e63", 1.6);
+      poly([-0.4, -0.35, -0.1, -1.2, 0.4, -0.35], "#795548");
+      el(0, 0, 1.15, 0.48, "#a1887f"); el(0.1, 0.22, 0.85, 0.2, "#efebe9");
+      el(1.0, 0, 0.28, 0.9, "#8d6e63");
+      eye(g, 1.05, -0.7, 0.14); eye(g, 1.05, 0.7, 0.14); break;
+    case "narwhal":
+      tail("#546e7a", 1.5);
+      el(0, 0, 1.15, 0.6, "#78909c"); el(0.1, 0.28, 0.85, 0.25, "#cfd8dc");
+      el(-0.5, -0.25, 0.12, 0.09, "#455a64"); el(-0.1, -0.38, 0.1, 0.08, "#455a64"); el(0.3, -0.3, 0.12, 0.08, "#455a64"); el(-0.7, 0.05, 0.09, 0.07, "#455a64");
+      poly([1.0, -0.2, 2.3, -0.3, 1.0, 0.0], "#fff8e1");
+      for (var n = 0; n < 3; n++) line([1.2 + n * 0.28, -0.25, 1.3 + n * 0.28, -0.12], "#bcaaa4", 0.04);
+      el(0.1, 0.45, 0.35, 0.15, "#546e7a", 0.4); eye(g, 0.7, -0.08, 0.12); break;
+    case "megalodon":
+      tail("#37474f", 1.65);
+      poly([-0.45, -0.5, -0.15, -1.3, 0.45, -0.5], "#263238");
+      el(0, 0, 1.3, 0.72, "#37474f"); el(0.15, 0.35, 1.0, 0.3, "#b0bec5");
+      poly([0.35, 0.15, 1.28, 0.05, 1.1, 0.5, 0.4, 0.42], "#3e1010"); teeth(0.5, 0.13, 5);
+      for (var h = 0; h < 3; h++) line([0.15 + h * 0.13, -0.25, 0.1 + h * 0.13, 0.15], "#1c2629", 0.05);
+      line([-0.5, -0.3, -0.25, -0.05], "#90a4ae", 0.05); line([-0.4, -0.35, -0.15, -0.15], "#90a4ae", 0.04);
+      poly([0, 0.35, -0.3, 1.05, 0.5, 0.45], "#263238");
+      eye(g, 0.75, -0.2, 0.12); break;
+    case "mosasaurus":
+      g.save(); g.rotate(sw * 0.5); poly([-0.6, -0.3, -1.9, -0.15, -2.05, -0.65, -1.65, 0.1, -0.6, 0.35], "#33691e"); g.restore();
+      el(-0.15, 0, 1.05, 0.5, "#558b2f"); el(0.05, 0.23, 0.85, 0.2, "#c5e1a5");
+      poly([0.55, -0.35, 1.65, -0.12, 1.7, 0.12, 0.55, 0.32], "#689f38");
+      line([0.8, 0.08, 1.68, 0.03], "#263238", 0.06); teeth(0.95, 0.06, 4);
+      el(0.35, 0.5, 0.4, 0.16, "#33691e", 0.6 + sw); el(-0.65, 0.4, 0.32, 0.14, "#33691e", 0.6 - sw);
+      for (var m = 0; m < 5; m++) poly([-0.9 + m * 0.3, -0.38, -0.78 + m * 0.3, -0.65, -0.62 + m * 0.3, -0.4], "#33691e");
+      eye(g, 0.85, -0.17, 0.12); break;
+  }
+  g.restore();
+  return true;
+}
+
 function rr(g, x, y, w, h, rad) { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); g.fill(); }
 
 function drawAnimals() {
@@ -874,8 +1155,8 @@ function drawAnimals() {
     ctx.save();
     ctx.globalAlpha = a.inv > 0 && !a.isMe ? 0.25 : 1;
     ctx.font = "700 " + Math.round(clamp(12 * cam.z, 9, 14)) + "px system-ui, sans-serif"; ctx.textAlign = "center";
-    ctx.fillStyle = a.isMe ? "#ffe082" : a.remote ? "#80d8ff" : "#ffffff";
-    ctx.fillText(a.name, x, y - a.r * cam.z - 14);
+    ctx.fillStyle = a.isMe ? "#ffe082" : a.remote ? "#80d8ff" : a.botKind === "elite" ? "#ffab91" : "#ffffff";
+    ctx.fillText(a.name + (a.botKind === "elite" ? " · Tier " + a.tier : ""), x, y - a.r * cam.z - 14);
     if (a.hp < a.maxHp) {
       var w = Math.max(30, a.r * 1.8 * cam.z);
       ctx.fillStyle = "rgba(0,0,0,.5)"; ctx.fillRect(x - w / 2, y - a.r * cam.z - 10, w, 4);
@@ -902,12 +1183,33 @@ function drawAnimals() {
     ctx.strokeStyle = "rgba(255,255,255,.18)"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(bx, by, 2 + (b % 4), 0, TAU); ctx.stroke();
   }
 }
+function drawMinimap() {
+  if (!me || !playing) return;
+  var mw = Math.min(220, W * 0.28), mh = mw * FLOOR / MW;
+  var x0 = W - mw - 10, y0 = H - mh - 10;
+  ctx.save();
+  ctx.fillStyle = "rgba(3,16,34,.72)"; ctx.fillRect(x0, y0, mw, mh);
+  ctx.fillStyle = "rgba(255,138,101,.28)"; ctx.fillRect(x0, y0, mw * 1900 / 5200, mh * 1100 / 2400);
+  ctx.fillStyle = "rgba(179,229,252,.28)"; ctx.fillRect(x0 + mw * 3650 / 5200, y0, mw * 1550 / 5200, mh * 1000 / 2400);
+  ctx.fillStyle = "rgba(80,60,160,.3)"; ctx.fillRect(x0, y0 + mh * 1550 / 2400, mw, mh * 850 / 2400);
+  for (var i = 0; i < animals.length; i++) {
+    var a = animals[i]; if (a.dead || a.isMe) continue;
+    if (a.botKind !== "elite" && !a.remote) continue;
+    ctx.fillStyle = a.remote ? "#80d8ff" : "#ff7043";
+    ctx.beginPath(); ctx.arc(x0 + clamp(a.x / MW, 0, 1) * mw, y0 + clamp(a.y / FLOOR, 0, 1) * mh, a.remote ? 2.5 : 3.5, 0, TAU); ctx.fill();
+  }
+  ctx.fillStyle = "#ffe082"; ctx.beginPath();
+  ctx.arc(x0 + clamp(me.x / MW, 0, 1) * mw, y0 + clamp(me.y / FLOOR, 0, 1) * mh, 3.5, 0, TAU); ctx.fill();
+  ctx.strokeStyle = "rgba(79,195,247,.5)"; ctx.lineWidth = 1; ctx.strokeRect(x0, y0, mw, mh);
+  ctx.restore();
+}
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   drawBackground();
   drawDecor();
   drawFood();
   drawAnimals();
+  drawMinimap();
 }
 
 // ---------------- HUD ----------------
@@ -926,7 +1228,7 @@ function hud(dt) {
   $("hpTxt").textContent = "HP " + Math.max(0, Math.ceil(me.hp)) + " / " + me.maxHp;
   var t = me.tier, base = EVO[t], nx = NEXT(t);
   if (t >= 8) { $("evoBar").firstElementChild.style.width = "100%"; $("evoTxt").textContent = me.tierName() + " · Apex · Score " + Math.round(me.xp); }
-  else { $("evoBar").firstElementChild.style.width = clamp((me.xp - base) / (nx - base), 0, 1) * 100 + "%"; $("evoTxt").textContent = me.tierName() + " (Tier " + t + ") · " + Math.max(0, Math.ceil(nx - me.xp)) + " XP to " + (t === 7 ? "Apex" : SP[TIER_SP[t + 1]].n); }
+  else { $("evoBar").firstElementChild.style.width = clamp((me.xp - base) / (nx - base), 0, 1) * 100 + "%"; $("evoTxt").textContent = me.tierName() + " (Tier " + t + ") · " + Math.max(0, Math.ceil(nx - me.xp)) + " XP to " + (t === 7 ? "Apex" : "Tier " + (t + 1)); }
   var s = SP[me.sp];
   $("oxyBar").style.display = s.air ? "" : "none";
   if (s.air) $("oxyBar").firstElementChild.style.width = me.oxy + "%";
@@ -1017,7 +1319,7 @@ function onHit(v) {
   if (k === "fling") { me.vx += Math.cos(from.a) * 600; me.vy += Math.sin(from.a) * 600; damage(me, v.d || 20, from, "grab"); return; }
   damage(me, v.d >= 9999 ? 99999 : (v.d || 5), from, k);
   if (from.sp === "jelly" || me.sp === "jelly") { /* jelly stings attacker on attacker side */ }
-  if (me.sp === "jelly" && from.remote && remotes[v.f] && !from.dead) sendHit(from, 0, "poison");
+  if ((me.sp === "jelly" || SP[me.sp].sting) && from.remote && remotes[v.f] && !from.dead) sendHit(from, 0, "poison");
   var ka = Math.atan2(me.y - from.y, me.x - from.x); me.vx += Math.cos(ka) * 140; me.vy += Math.sin(ka) * 140;
 }
 // poison from jellyfish: delivered via hit kind poison
