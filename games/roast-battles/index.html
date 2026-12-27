@@ -7,67 +7,120 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Roast Battles · Grok Games</title>
 <style>
-:root{--bg:#0b0708;--panel:#171012;--panel2:#221619;--line:rgba(255,140,80,.18);--ink:#f6ece6;--muted:#b39a90;--you:#38bdf8;--grok:#fb7185;--fire:#ff7a1a;--gold:#fbbf24;}
+:root{--bg:#0a0c0e;--panel:rgba(15,18,21,.88);--panel2:#141a20;--cyan:#4FC3F7;--line:rgba(79,195,247,.35);--ink:#f4f6f8;--muted:#8b939c;--you:#4FC3F7;--grok:#fb7185;--fire:#ff7a1a;--gold:#fbbf24;--disp:"Arial Black","Arial Bold",Impact,"Haettenschweiler",sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{background:radial-gradient(1000px 520px at 50% -10%,#4a1508 0%,#1a0b0a 45%,var(--bg) 100%);color:var(--ink);font:15px/1.45 "Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif}
+body{background-color:var(--bg);background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px),radial-gradient(1100px 500px at 50% -5%,rgba(255,122,26,.16),transparent 70%);background-size:40px 40px,40px 40px,auto;color:var(--ink);font:16px/1.45 "Avenir Next","Century Gothic","Segoe UI",Montserrat,system-ui,-apple-system,sans-serif}
 button,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
-.wrap{max-width:980px;margin:0 auto;padding:12px 16px 24px;min-height:100%;display:flex;flex-direction:column}
-.top{display:flex;align-items:center;gap:12px;padding:4px 0 12px;border-bottom:1px solid var(--line)}
-.back{color:var(--muted);text-decoration:none;font-weight:600;padding:7px 12px;border:1px solid var(--line);border-radius:9px}
-.back:hover{color:var(--ink)}
-h1{margin:0;font-size:24px;letter-spacing:.5px}
-h1 span{color:var(--fire)}
-.live{margin-left:auto;font-size:13px;color:var(--muted)}
+.wrap{max-width:1440px;margin:0 auto;padding:14px 28px 22px;height:100vh;display:flex;flex-direction:column}
+.top{flex:none;display:flex;align-items:center;gap:18px;padding:10px 18px;border-radius:14px;background:var(--panel);border:1.5px solid var(--cyan);box-shadow:0 0 12px rgba(79,195,247,.45),inset 0 0 14px rgba(79,195,247,.12)}
+.back{color:#B3E5FC;text-decoration:none;font-weight:700;padding:7px 14px;border:1px solid rgba(79,195,247,.55);border-radius:9px;background:rgba(79,195,247,.07)}
+.back:hover{background:rgba(79,195,247,.2)}
+h1{margin:0;font-family:var(--disp);font-size:22px;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 0 10px var(--cyan)}
+h1 span{color:var(--fire);text-shadow:0 0 10px var(--fire)}
+.live{margin-left:auto;font-size:14px;color:var(--muted)}
 .live.ok{color:#34d399}.live.bad{color:#fb7185}
-.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}
-.card h2{margin:0 0 6px}
-.sub{color:var(--muted);margin:0 0 16px}
-.lbl{font-weight:700;margin:14px 0 8px}
-.opts{display:flex;gap:10px;flex-wrap:wrap}
-.opt{background:var(--panel2);border:2px solid transparent;border-radius:12px;padding:12px 20px;font-weight:700;font-size:16px}
-.opt.on{border-color:var(--fire);background:#3a1a0c}
-.lvls{display:grid;grid-template-columns:repeat(10,1fr);gap:8px}
-.lvl{background:var(--panel2);border:2px solid transparent;border-radius:10px;padding:10px 0;font-weight:800;font-size:16px}
-.lvl.on{border-color:var(--gold);background:#3a2a08}
-.lvldesc{color:var(--muted);margin-top:8px;min-height:22px}
-.start{margin-top:20px;background:linear-gradient(135deg,#ff7a1a,#e11d48);border:0;border-radius:12px;padding:14px 28px;font-weight:800;font-size:18px}
-.start:disabled{opacity:.5;cursor:default}
 .hidden{display:none!important}
-#battle{flex:1;display:flex;flex-direction:column;min-height:0}
-.hud{display:flex;align-items:center;gap:14px;margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 16px}
-.hud .who{font-weight:800}
-.hud .you{color:var(--you)}.hud .grok{color:var(--grok)}
-.timer{margin-left:auto;font-variant-numeric:tabular-nums;font-size:28px;font-weight:900}
-.timer.low{color:#fb7185}
-.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
-.chat{flex:1;overflow-y:auto;margin-top:12px;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:320px;max-height:calc(100vh - 260px)}
-.msg{max-width:78%;padding:9px 13px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}
-.msg .n{display:block;font-size:12px;font-weight:800;opacity:.8;margin-bottom:2px}
-.msg.p{align-self:flex-end;background:#0c3a55;border-bottom-right-radius:4px}
-.msg.p .n{color:var(--you)}
-.msg.g{align-self:flex-start;background:#4a1420;border-bottom-left-radius:4px}
-.msg.g .n{color:var(--grok)}
-.msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:13px;text-align:center;max-width:100%}
-.msg.err{align-self:center;background:#3b0d14;border:1px solid #fb7185;color:#fecdd3}
-.compose{display:flex;gap:10px;margin-top:12px}
-.compose textarea{flex:1;resize:none;height:56px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
-.compose textarea:focus{border-color:var(--fire)}
-.compose button{background:var(--fire);border:0;border-radius:12px;padding:0 22px;font-weight:800}
-.compose button:disabled{opacity:.45;cursor:default}
-.mini{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 12px;font-weight:600}
-.tally{display:flex;height:44px;border-radius:12px;overflow:hidden;margin:16px 0 8px;font-weight:900;font-size:18px}
-.tally div{display:flex;align-items:center;padding:0 14px;transition:width 1.2s ease;white-space:nowrap;overflow:hidden}
-.tally .ty{background:#0284c7;justify-content:flex-start}
-.tally .tg{background:#e11d48;justify-content:flex-end}
-.winner{font-size:26px;font-weight:900;margin:10px 0}
-.reason{color:var(--ink);background:var(--panel2);border-radius:12px;padding:12px 14px}
-.crowd{display:grid;grid-template-columns:repeat(20,1fr);gap:4px;margin-top:14px}
-.crowd i{aspect-ratio:1;border-radius:50%;background:#333;transition:background .2s}
-.crowd i.p{background:#38bdf8}.crowd i.g{background:#fb7185}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
-@media (max-width:640px){.lvls{grid-template-columns:repeat(5,1fr)}.msg{max-width:90%}.crowd{grid-template-columns:repeat(10,1fr)}}
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 0 18px rgba(79,195,247,.12)}
+
+/* setup */
+#setup{width:min(1080px,100%);margin:auto;padding:34px 44px 36px}
+#setup h2{margin:0;font-family:var(--disp);font-size:34px;letter-spacing:.06em;text-transform:uppercase;text-align:center}
+.sub{color:var(--muted);margin:8px 0 0;text-align:center;font-size:17px}
+.lbl{font-family:var(--disp);font-size:15px;letter-spacing:.14em;text-transform:uppercase;color:#B3E5FC;margin:30px 0 12px}
+.opts{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.opt{background:var(--panel2);border:2px solid rgba(79,195,247,.3);border-radius:16px;padding:20px 10px 18px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:.15s}
+.opt b{font-family:var(--disp);font-size:46px;line-height:1}
+.opt span{color:var(--muted);font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:14px}
+.opt:hover{border-color:var(--cyan)}
+.opt.on{border-color:var(--fire);background:rgba(255,122,26,.14);box-shadow:0 0 16px rgba(255,122,26,.45)}
+.opt.on b{color:#ffb067}
+.lvls{display:grid;grid-template-columns:repeat(10,1fr);gap:10px}
+.lvl{background:var(--panel2);border:2px solid rgba(79,195,247,.3);border-radius:12px;padding:14px 0 10px;display:flex;flex-direction:column;align-items:center;gap:2px;transition:.15s}
+.lvl b{font-family:var(--disp);font-size:26px;line-height:1}
+.lvl small{font-size:11px;color:var(--muted);font-weight:700;letter-spacing:.04em;text-transform:uppercase}
+.lvl:hover{border-color:var(--cyan)}
+.lvl.on{border-color:var(--gold);background:rgba(251,191,36,.14);box-shadow:0 0 14px rgba(251,191,36,.45)}
+.lvl.on b{color:var(--gold)}
+.lvldesc{margin-top:14px;text-align:center;font-size:17px;min-height:26px}
+.lvldesc b{color:var(--gold)}
+.startrow{display:flex;justify-content:center;margin-top:28px}
+.start{background:linear-gradient(135deg,#ff7a1a,#e11d48);border:0;border-radius:14px;padding:16px 56px;font-family:var(--disp);font-size:20px;letter-spacing:.08em;text-transform:uppercase;color:#fff;box-shadow:0 0 18px rgba(255,122,26,.45)}
+.start:hover{filter:brightness(1.1)}
+.start.alt{background:rgba(79,195,247,.12);border:1.5px solid var(--cyan);box-shadow:none;color:#E1F5FE}
+
+/* battle */
+#battle{flex:1;min-height:0;display:grid;grid-template-columns:250px minmax(0,1fr) 250px;grid-template-rows:auto minmax(0,1fr);gap:18px;margin-top:18px}
+.stage{grid-column:1 / -1;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;padding:12px 26px;background:var(--panel);border:1.5px solid var(--line);border-radius:16px}
+.stage .meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.stage .meta.r{justify-content:flex-end}
+.tag{font-size:14px;font-weight:700;color:#B3E5FC;border:1px solid rgba(79,195,247,.5);border-radius:999px;padding:5px 14px;background:rgba(79,195,247,.07);white-space:nowrap}
+.tag.lvl{color:var(--gold);border-color:rgba(251,191,36,.6);background:rgba(251,191,36,.08)}
+.clock{display:flex;flex-direction:column;align-items:center;min-width:220px}
+.clock small{font-family:var(--disp);font-size:12px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
+.timer{font-family:var(--disp);font-variant-numeric:tabular-nums;font-size:64px;line-height:1.05;letter-spacing:.04em;text-shadow:0 0 18px rgba(79,195,247,.55)}
+.timer.low{color:#fb7185;text-shadow:0 0 18px rgba(251,113,133,.7);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.55}}
+.mini{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.18);border-radius:9px;padding:6px 14px;font-weight:700;color:#d6dde3}
+.mini:hover{border-color:var(--cyan)}
+.side{display:flex;flex-direction:column;align-items:center;text-align:center;padding:26px 18px;background:var(--panel);border-radius:18px;border:1.5px solid var(--line);min-height:0}
+.side.p{border-color:rgba(79,195,247,.6);box-shadow:inset 0 0 30px rgba(79,195,247,.08)}
+.side.g{border-color:rgba(251,113,133,.6);box-shadow:inset 0 0 30px rgba(251,113,133,.08)}
+.avatar{width:128px;height:128px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:64px;background:#0d1216;margin-bottom:14px}
+.side.p .avatar{border:3px solid var(--you);box-shadow:0 0 22px rgba(79,195,247,.5)}
+.side.g .avatar{border:3px solid var(--grok);box-shadow:0 0 22px rgba(251,113,133,.5)}
+.side h3{margin:0;font-family:var(--disp);font-size:30px;letter-spacing:.1em;text-transform:uppercase}
+.side.p h3{color:var(--you);text-shadow:0 0 10px rgba(79,195,247,.6)}
+.side.g h3{color:var(--grok);text-shadow:0 0 10px rgba(251,113,133,.6)}
+.side .role{color:var(--muted);font-weight:700;margin-top:4px}
+.side .stat{margin-top:22px;width:100%;padding:12px;border-radius:12px;background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.08)}
+.side .stat b{display:block;font-family:var(--disp);font-size:28px}
+.side .stat span{color:var(--muted);font-size:13px;font-weight:700;letter-spacing:.1em;text-transform:uppercase}
+.side .diff{margin-top:auto;padding-top:18px;color:var(--muted);font-size:14px}
+.side .diff b{display:block;color:var(--gold);font-size:18px;margin-bottom:4px}
+.center{display:flex;flex-direction:column;min-height:0;background:var(--panel);border:1.5px solid var(--line);border-radius:18px;padding:16px}
+.chat{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding:6px 8px 6px 4px}
+.msg{max-width:76%;padding:13px 18px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px;line-height:1.45}
+.msg .n{display:block;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.msg.p{align-self:flex-end;background:#0b3147;border:1px solid rgba(79,195,247,.45);border-bottom-right-radius:5px}
+.msg.p .n{color:#8fdcff}
+.msg.g{align-self:flex-start;background:#3d1320;border:1px solid rgba(251,113,133,.45);border-bottom-left-radius:5px}
+.msg.g .n{color:#fda4af}
+.msg.sys{align-self:center;color:var(--muted);font-size:15px;text-align:center;max-width:100%;padding:4px 10px}
+.msg.err{align-self:center;background:#3b0d14;border:1px solid #fb7185;color:#fecdd3;font-size:16px;max-width:90%}
+.compose{flex:none;display:flex;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.08)}
+.compose textarea{flex:1;resize:none;height:68px;background:#0b0f13;border:1.5px solid rgba(79,195,247,.45);border-radius:14px;padding:12px 16px;outline:none;font-size:18px}
+.compose textarea:focus{border-color:var(--cyan);box-shadow:0 0 12px rgba(79,195,247,.4)}
+.compose textarea:disabled{opacity:.6}
+.compose button{background:linear-gradient(135deg,#ff7a1a,#e11d48);border:0;border-radius:14px;padding:0 34px;font-family:var(--disp);font-size:18px;letter-spacing:.08em;text-transform:uppercase;color:#fff}
+.compose button:disabled{opacity:.4;cursor:default}
+
+/* result */
+#result{width:min(1040px,100%);margin:auto;padding:32px 48px 36px;text-align:center}
+#result h2{margin:0;font-family:var(--disp);font-size:32px;letter-spacing:.05em;text-transform:uppercase}
+.scores{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:24px;margin:26px 0 14px}
+.scores .s b{display:block;font-family:var(--disp);font-size:96px;line-height:1}
+.scores .s span{font-family:var(--disp);font-size:18px;letter-spacing:.14em;text-transform:uppercase}
+.scores .sy b{color:var(--you);text-shadow:0 0 20px rgba(79,195,247,.55)}
+.scores .sy span{color:#8fdcff}
+.scores .sg b{color:var(--grok);text-shadow:0 0 20px rgba(251,113,133,.55)}
+.scores .sg span{color:#fda4af}
+.scores .dash{font-family:var(--disp);font-size:40px;color:var(--muted)}
+.tally{display:flex;height:34px;border-radius:10px;overflow:hidden;background:#222;margin:6px 0 18px}
+.tally div{transition:width 1.2s ease}
+.tally .ty{background:linear-gradient(90deg,#0284c7,#4FC3F7)}
+.tally .tg{background:linear-gradient(90deg,#fb7185,#e11d48)}
+.winner{font-family:var(--disp);font-size:38px;margin:8px 0 16px;letter-spacing:.04em;text-transform:uppercase}
+.reason{color:var(--ink);background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:12px 16px;font-size:17px}
+.crowd{display:grid;grid-template-columns:repeat(25,1fr);gap:7px;margin:20px auto 0;max-width:760px}
+.crowd i{aspect-ratio:1;border-radius:50%;background:#2a2f35;transition:background .2s}
+.crowd i.p{background:#4FC3F7;box-shadow:0 0 6px rgba(79,195,247,.6)}.crowd i.g{background:#fb7185;box-shadow:0 0 6px rgba(251,113,133,.6)}
+.legend{display:flex;justify-content:center;gap:26px;margin-top:12px;color:var(--muted);font-weight:700;font-size:14px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:24px}
+.row .start{margin:0}
+@media (max-width:1100px){.wrap{height:auto;min-height:100vh}#battle{grid-template-columns:1fr;grid-template-rows:auto auto}.side{display:none}.chat{min-height:50vh}.lvls{grid-template-columns:repeat(5,1fr)}}
 </style>
 </head>
 <body>
@@ -81,40 +134,61 @@ h1 span{color:var(--fire)}
   <section class="card" id="setup">
     <h2>Set up your battle</h2>
     <p class="sub">Roast Grok back and forth until the clock runs out. Then 100 audience members vote on who won.</p>
-    <div class="lbl">Battle length</div>
+    <div class="lbl">1 &middot; Battle length</div>
     <div class="opts" id="lengths">
-      <button class="opt" data-min="1">1 minute</button>
-      <button class="opt on" data-min="3">3 minutes</button>
-      <button class="opt" data-min="5">5 minutes</button>
+      <button class="opt" data-min="1"><b>1</b><span>minute</span></button>
+      <button class="opt on" data-min="3"><b>3</b><span>minutes</span></button>
+      <button class="opt" data-min="5"><b>5</b><span>minutes</span></button>
     </div>
-    <div class="lbl">Difficulty</div>
+    <div class="lbl">2 &middot; Difficulty (1 to 10)</div>
     <div class="lvls" id="levels"></div>
     <div class="lvldesc" id="lvldesc"></div>
-    <button class="start" id="startBtn">Start Battle</button>
+    <div class="startrow"><button class="start" id="startBtn">Start Battle</button></div>
   </section>
 
   <section id="battle" class="hidden">
-    <div class="hud">
-      <span class="who you">You</span><span style="color:var(--muted)">vs</span><span class="who grok">Grok</span>
-      <span class="tag" id="hudLen"></span><span class="tag" id="hudLvl"></span>
-      <button class="mini" id="endBtn" title="End the battle now and go to the audience vote">End early</button>
-      <span class="timer" id="timer">3:00</span>
+    <div class="stage">
+      <div class="meta"><span class="tag" id="hudLen"></span><span class="tag lvl" id="hudLvl"></span></div>
+      <div class="clock"><small>Time left</small><span class="timer" id="timer">3:00</span></div>
+      <div class="meta r"><button class="mini" id="endBtn" title="End the battle now and go to the audience vote">End early</button></div>
     </div>
-    <div class="chat" id="chat"></div>
-    <div class="compose">
-      <textarea id="input" maxlength="400" placeholder="Type your roast and press Enter..."></textarea>
-      <button id="sendBtn">Roast</button>
+    <aside class="side p">
+      <div class="avatar">&#127908;</div>
+      <h3>You</h3>
+      <div class="role">Challenger</div>
+      <div class="stat"><b id="cntP">0</b><span>Roasts thrown</span></div>
+      <div class="diff">Make it funny and make it hurt.<br>Keep it school-appropriate.</div>
+    </aside>
+    <div class="center">
+      <div class="chat" id="chat"></div>
+      <div class="compose">
+        <textarea id="input" maxlength="400" placeholder="Type your roast and press Enter..."></textarea>
+        <button id="sendBtn">Roast</button>
+      </div>
     </div>
+    <aside class="side g">
+      <div class="avatar">&#129302;</div>
+      <h3>Grok</h3>
+      <div class="role">Live AI opponent</div>
+      <div class="stat"><b id="cntG">0</b><span>Roasts thrown</span></div>
+      <div class="diff"><b id="sideLvl">Level 5</b><span id="sideLvlName"></span></div>
+    </aside>
   </section>
 
   <section class="card hidden" id="result">
     <h2 id="resTitle">Time's up! The audience is voting...</h2>
     <p class="sub" id="resSub">100 audience members are judging every roast.</p>
     <div id="resBody" class="hidden">
+      <div class="scores">
+        <div class="s sy"><b id="nYou">0</b><span>Votes for You</span></div>
+        <div class="dash">&ndash;</div>
+        <div class="s sg"><b id="nGrok">0</b><span>Votes for Grok</span></div>
+      </div>
       <div class="tally"><div class="ty" id="tYou"></div><div class="tg" id="tGrok"></div></div>
       <div class="winner" id="winner"></div>
       <div class="reason" id="reason"></div>
       <div class="crowd" id="crowd"></div>
+      <div class="legend"><span><i style="background:#4FC3F7"></i>Voted for You</span><span><i style="background:#fb7185"></i>Voted for Grok</span></div>
     </div>
     <div class="row">
       <button class="start hidden" id="retryVote">Retry audience vote</button>
@@ -209,18 +283,21 @@ var LEVELS = {
   9: "Elite. Brutal, clever punchlines almost every time.",
   10: "Legendary roast master. The sharpest, quickest, most creative roasts. Extremely hard to beat."
 };
+var LVLNAMES = { 1: "Beginner", 2: "Beginner", 3: "Rookie", 4: "Casual", 5: "Average", 6: "Good", 7: "Strong", 8: "Expert", 9: "Elite", 10: "Legend" };
 var pick = { min: 3, level: 5 };
 try { var sv = JSON.parse(localStorage.getItem("roast_setup") || "null"); if (sv) { if ([1,3,5].indexOf(sv.min) >= 0) pick.min = sv.min; if (sv.level >= 1 && sv.level <= 10) pick.level = sv.level; } } catch (e) {}
 (function () {
   var box = $("levels");
   for (var i = 1; i <= 10; i++) {
-    var b = document.createElement("button"); b.className = "lvl"; b.textContent = i; b.setAttribute("data-lvl", i);
+    var b = document.createElement("button"); b.className = "lvl"; b.innerHTML = "<b>" + i + "</b><small>" + LVLNAMES[i] + "</small>"; b.setAttribute("data-lvl", i);
     box.appendChild(b);
   }
   function paint() {
     [].forEach.call($("lengths").children, function (b) { b.classList.toggle("on", +b.getAttribute("data-min") === pick.min); });
     [].forEach.call(box.children, function (b) { b.classList.toggle("on", +b.getAttribute("data-lvl") === pick.level); });
-    $("lvldesc").textContent = "Level " + pick.level + " of 10: " + LEVELS[pick.level];
+    $("lvldesc").innerHTML = "";
+    var lb = document.createElement("b"); lb.textContent = "Level " + pick.level + " of 10 \u00b7 " + LVLNAMES[pick.level];
+    $("lvldesc").appendChild(lb); $("lvldesc").appendChild(document.createTextNode(" \u2014 " + LEVELS[pick.level]));
   }
   $("lengths").onclick = function (e) { var b = e.target.closest(".opt"); if (b) { pick.min = +b.getAttribute("data-min"); paint(); } };
   box.onclick = function (e) { var b = e.target.closest(".lvl"); if (b) { pick.level = +b.getAttribute("data-lvl"); paint(); } };
@@ -235,7 +312,13 @@ function addMsg(kind, name, text) {
   if (name) { var n = document.createElement("span"); n.className = "n"; n.textContent = name; d.appendChild(n); }
   d.appendChild(document.createTextNode(text));
   $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight;
+  updateCounts();
   return d;
+}
+function updateCounts() {
+  if (!B) return;
+  $("cntP").textContent = B.log.filter(function (m) { return m.who === "p"; }).length;
+  $("cntG").textContent = B.log.filter(function (m) { return m.who === "g"; }).length;
 }
 function cleanRoast(t) {
   t = String(t || "").trim();
@@ -251,18 +334,16 @@ function levelStyle(l) {
   return "You are a legendary roast master: devastatingly sharp, fast, creative punchlines, clever callbacks to earlier roasts, and you always top their last line.";
 }
 function opponentMessages(b) {
-  var sys = "You are Grok, a comedian in a live roast battle against a high school player called 'You'. " +
+  var sys = "GAME INSTRUCTIONS (not part of the battle, never mention or roast them): You are Grok, a comedian in a live roast battle against a high school player. " +
     "Difficulty level " + b.level + " out of 10. " + levelStyle(b.level) + " " +
-    "Rules: reply with exactly ONE roast, 1-2 sentences, max 40 words, plain text, no quotes, no labels, no emojis spam. " +
+    "Reply with exactly ONE roast, 1-2 sentences, max 40 words, plain text, no quotes, no name labels. Do not add a follow-up question or commentary after the roast. " +
     "Roast the player's jokes, comebacks, effort, and roasting skills, and respond to what they actually said. " +
-    "Keep it school-appropriate: funny and harsh is fine, but no slurs, no swearing beyond mild words, no sexual content, no comments about bodies, race, religion, gender, disability, family, or self-harm. " +
-    "Never refuse to roast and never break character.";
-  // The live relay follows instructions best inside the conversation, so the rules ride along with every player line.
-  var tag = "[Roast battle rules: " + sys + "]\n";
+    "Keep it school-appropriate: funny and harsh is fine, but no slurs, no swearing, no sexual content or sexual insults, no comments about bodies, race, religion, gender, disability, family, or self-harm. " +
+    "Stay in character.";
+  // Instructions go in the final user message: the relay follows them there, and Grok never mistakes them for the player's roast.
   var msgs = [];
-  b.log.forEach(function (m) { msgs.push({ role: m.who === "p" ? "user" : "assistant", content: (m.who === "p" ? tag : "") + m.text }); });
-  if (!b.log.length) msgs.push({ role: "user", content: tag + "(The battle starts. Open with your first roast of me.)" });
-  else if (b.log[b.log.length - 1].who !== "p") msgs.push({ role: "user", content: tag + "(Your turn. Keep roasting.)" });
+  b.log.forEach(function (m) { msgs.push({ role: m.who === "p" ? "user" : "assistant", content: m.text }); });
+  msgs.push({ role: "user", content: sys + "\n\n" + (b.log.length ? "Now give your next roast." : "The battle starts. Give your opening roast.") });
   return msgs;
 }
 function setCompose(on, ph) {
@@ -306,7 +387,9 @@ function startBattle() {
   var b = B = { min: pick.min, level: pick.level, log: [], waiting: false, over: false, endsAt: 0, tick: null, failed: false };
   $("setup").classList.add("hidden"); $("result").classList.add("hidden"); $("battle").classList.remove("hidden");
   $("chat").innerHTML = "";
-  $("hudLen").textContent = b.min + " min"; $("hudLvl").textContent = "Level " + b.level;
+  $("hudLen").textContent = b.min + " minute battle"; $("hudLvl").textContent = "Difficulty " + b.level + "/10 \u00b7 " + LVLNAMES[b.level];
+  $("sideLvl").textContent = "Level " + b.level + " \u00b7 " + LVLNAMES[b.level]; $("sideLvlName").textContent = LEVELS[b.level];
+  updateCounts();
   $("timer").textContent = fmt(b.min * 60000); $("timer").classList.remove("low");
   addMsg("sys", "", "The battle starts when Grok opens. The " + b.min + " minute clock starts then.");
   grokTurn(b, true).then(function () {
@@ -391,8 +474,10 @@ function showVote(b, j) {
   // Each audience member votes from the judge's score, with their own taste (+/- up to 0.12).
   var votesYou = 0, votes = [];
   for (var i = 0; i < 100; i++) {
-    var taste = (Math.random() + Math.random() + Math.random() - 1.5) * 0.08;
-    var v = (share + taste) > 0.5 || ((share + taste) === 0.5 && Math.random() < 0.5);
+    // Each member votes for You with a probability set by the judge's score split, give or take their own taste.
+    var taste = (Math.random() + Math.random() + Math.random() - 1.5) * 0.06;
+    var pYou = Math.min(1, Math.max(0, share + taste));
+    var v = Math.random() < pYou;
     votes.push(v); if (v) votesYou++;
   }
   var votesGrok = 100 - votesYou;
@@ -401,7 +486,7 @@ function showVote(b, j) {
   $("resBody").classList.remove("hidden");
   $("tYou").style.width = "0%"; $("tGrok").style.width = "0%";
   setTimeout(function () { $("tYou").style.width = votesYou + "%"; $("tGrok").style.width = votesGrok + "%"; }, 50);
-  $("tYou").textContent = "You " + votesYou; $("tGrok").textContent = votesGrok + " Grok";
+  $("nYou").textContent = votesYou; $("nGrok").textContent = votesGrok;
   var w = $("winner");
   if (votesYou > votesGrok) { w.textContent = "You win, " + votesYou + " to " + votesGrok + "! 🏆"; w.style.color = "#38bdf8"; }
   else if (votesGrok > votesYou) { w.textContent = "Grok wins, " + votesGrok + " to " + votesYou + "."; w.style.color = "#fb7185"; }
