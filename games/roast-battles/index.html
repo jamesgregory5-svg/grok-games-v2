@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>if (window.GrokAuth && GrokAuth.requireSession) GrokAuth.requireSession();</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Roast Battles · Grok Games</title>
+<style>
+:root{--bg:#0b0708;--panel:#171012;--panel2:#221619;--line:rgba(255,140,80,.18);--ink:#f6ece6;--muted:#b39a90;--you:#38bdf8;--grok:#fb7185;--fire:#ff7a1a;--gold:#fbbf24;}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(1000px 520px at 50% -10%,#4a1508 0%,#1a0b0a 45%,var(--bg) 100%);color:var(--ink);font:15px/1.45 "Inter Tight","Segoe UI",system-ui,-apple-system,sans-serif}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:980px;margin:0 auto;padding:12px 16px 24px;min-height:100%;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;gap:12px;padding:4px 0 12px;border-bottom:1px solid var(--line)}
+.back{color:var(--muted);text-decoration:none;font-weight:600;padding:7px 12px;border:1px solid var(--line);border-radius:9px}
+.back:hover{color:var(--ink)}
+h1{margin:0;font-size:24px;letter-spacing:.5px}
+h1 span{color:var(--fire)}
+.live{margin-left:auto;font-size:13px;color:var(--muted)}
+.live.ok{color:#34d399}.live.bad{color:#fb7185}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin-top:18px}
+.card h2{margin:0 0 6px}
+.sub{color:var(--muted);margin:0 0 16px}
+.lbl{font-weight:700;margin:14px 0 8px}
+.opts{display:flex;gap:10px;flex-wrap:wrap}
+.opt{background:var(--panel2);border:2px solid transparent;border-radius:12px;padding:12px 20px;font-weight:700;font-size:16px}
+.opt.on{border-color:var(--fire);background:#3a1a0c}
+.lvls{display:grid;grid-template-columns:repeat(10,1fr);gap:8px}
+.lvl{background:var(--panel2);border:2px solid transparent;border-radius:10px;padding:10px 0;font-weight:800;font-size:16px}
+.lvl.on{border-color:var(--gold);background:#3a2a08}
+.lvldesc{color:var(--muted);margin-top:8px;min-height:22px}
+.start{margin-top:20px;background:linear-gradient(135deg,#ff7a1a,#e11d48);border:0;border-radius:12px;padding:14px 28px;font-weight:800;font-size:18px}
+.start:disabled{opacity:.5;cursor:default}
+.hidden{display:none!important}
+#battle{flex:1;display:flex;flex-direction:column;min-height:0}
+.hud{display:flex;align-items:center;gap:14px;margin-top:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 16px}
+.hud .who{font-weight:800}
+.hud .you{color:var(--you)}.hud .grok{color:var(--grok)}
+.timer{margin-left:auto;font-variant-numeric:tabular-nums;font-size:28px;font-weight:900}
+.timer.low{color:#fb7185}
+.tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
+.chat{flex:1;overflow-y:auto;margin-top:12px;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:320px;max-height:calc(100vh - 260px)}
+.msg{max-width:78%;padding:9px 13px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}
+.msg .n{display:block;font-size:12px;font-weight:800;opacity:.8;margin-bottom:2px}
+.msg.p{align-self:flex-end;background:#0c3a55;border-bottom-right-radius:4px}
+.msg.p .n{color:var(--you)}
+.msg.g{align-self:flex-start;background:#4a1420;border-bottom-left-radius:4px}
+.msg.g .n{color:var(--grok)}
+.msg.sys{align-self:center;background:transparent;color:var(--muted);font-size:13px;text-align:center;max-width:100%}
+.msg.err{align-self:center;background:#3b0d14;border:1px solid #fb7185;color:#fecdd3}
+.compose{display:flex;gap:10px;margin-top:12px}
+.compose textarea{flex:1;resize:none;height:56px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;outline:none}
+.compose textarea:focus{border-color:var(--fire)}
+.compose button{background:var(--fire);border:0;border-radius:12px;padding:0 22px;font-weight:800}
+.compose button:disabled{opacity:.45;cursor:default}
+.mini{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:6px 12px;font-weight:600}
+.tally{display:flex;height:44px;border-radius:12px;overflow:hidden;margin:16px 0 8px;font-weight:900;font-size:18px}
+.tally div{display:flex;align-items:center;padding:0 14px;transition:width 1.2s ease;white-space:nowrap;overflow:hidden}
+.tally .ty{background:#0284c7;justify-content:flex-start}
+.tally .tg{background:#e11d48;justify-content:flex-end}
+.winner{font-size:26px;font-weight:900;margin:10px 0}
+.reason{color:var(--ink);background:var(--panel2);border-radius:12px;padding:12px 14px}
+.crowd{display:grid;grid-template-columns:repeat(20,1fr);gap:4px;margin-top:14px}
+.crowd i{aspect-ratio:1;border-radius:50%;background:#333;transition:background .2s}
+.crowd i.p{background:#38bdf8}.crowd i.g{background:#fb7185}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+@media (max-width:640px){.lvls{grid-template-columns:repeat(5,1fr)}.msg{max-width:90%}.crowd{grid-template-columns:repeat(10,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="../../index.html">&larr; Grok Games</a>
+    <h1>&#128293; Roast <span>Battles</span></h1>
+    <div class="live" id="live">Checking live AI connection...</div>
+  </div>
+
+  <section class="card" id="setup">
+    <h2>Set up your battle</h2>
+    <p class="sub">Roast Grok back and forth until the clock runs out. Then 100 audience members vote on who won.</p>
+    <div class="lbl">Battle length</div>
+    <div class="opts" id="lengths">
+      <button class="opt" data-min="1">1 minute</button>
+      <button class="opt on" data-min="3">3 minutes</button>
+      <button class="opt" data-min="5">5 minutes</button>
+    </div>
+    <div class="lbl">Difficulty</div>
+    <div class="lvls" id="levels"></div>
+    <div class="lvldesc" id="lvldesc"></div>
+    <button class="start" id="startBtn">Start Battle</button>
+  </section>
+
+  <section id="battle" class="hidden">
+    <div class="hud">
+      <span class="who you">You</span><span style="color:var(--muted)">vs</span><span class="who grok">Grok</span>
+      <span class="tag" id="hudLen"></span><span class="tag" id="hudLvl"></span>
+      <button class="mini" id="endBtn" title="End the battle now and go to the audience vote">End early</button>
+      <span class="timer" id="timer">3:00</span>
+    </div>
+    <div class="chat" id="chat"></div>
+    <div class="compose">
+      <textarea id="input" maxlength="400" placeholder="Type your roast and press Enter..."></textarea>
+      <button id="sendBtn">Roast</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="result">
+    <h2 id="resTitle">Time's up! The audience is voting...</h2>
+    <p class="sub" id="resSub">100 audience members are judging every roast.</p>
+    <div id="resBody" class="hidden">
+      <div class="tally"><div class="ty" id="tYou"></div><div class="tg" id="tGrok"></div></div>
+      <div class="winner" id="winner"></div>
+      <div class="reason" id="reason"></div>
+      <div class="crowd" id="crowd"></div>
+    </div>
+    <div class="row">
+      <button class="start hidden" id="retryVote">Retry audience vote</button>
+      <button class="start" id="againBtn">New Battle</button>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+"use strict";
+/* Same live AI path as the Grok chat: Firebase RTDB relay first (works on the school network), Cloudflare worker backup. No prewritten lines. */
+var LIVE_AI_URL = "https://grok-hub-ai.grokgameshub.workers.dev";
+var RELAY_DB = "https://grok-games-hub-default-rtdb.firebaseio.com/grok_relay";
+var relayState = { alive: false, checkedAt: 0 };
+
+function $(id) { return document.getElementById(id); }
+function fetchT(url, opts, ms) {
+  opts = opts || {};
+  var ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+  if (ctrl) opts.signal = ctrl.signal;
+  var timer = setTimeout(function () { try { if (ctrl) ctrl.abort(); } catch (e) {} }, ms);
+  return fetch(url, opts).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
+}
+function relayClientId() {
+  try {
+    var id = localStorage.getItem("grok_relay_client");
+    if (!id) { id = "c_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10); localStorage.setItem("grok_relay_client", id); }
+    return id;
+  } catch (e) { return "c_" + Math.random().toString(36).slice(2, 12); }
+}
+function setLive(state) {
+  var el = $("live");
+  el.textContent = state === "live" ? "Live AI connected" : state === "offline" ? "Live AI unavailable" : "Checking live AI connection...";
+  el.className = "live" + (state === "live" ? " ok" : state === "offline" ? " bad" : "");
+}
+function checkRelay() {
+  return fetchT(RELAY_DB + "/status.json", { cache: "no-store" }, 8000).then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
+    .then(function (j) { relayState.alive = !!(j && j.alive && typeof j.ts === "number" && Date.now() - j.ts < 60000); relayState.checkedAt = Date.now(); return relayState.alive; })
+    .catch(function () { relayState.alive = false; relayState.checkedAt = Date.now(); return false; });
+}
+function askRelay(messages, timeoutMs) {
+  var reqId = "r_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
+  var body = { messages: messages, mode: "grok", userName: "", clientId: relayClientId(), ts: Date.now() };
+  var respUrl = RELAY_DB + "/responses/" + reqId + ".json";
+  var deadline = Date.now() + timeoutMs;
+  return fetchT(RELAY_DB + "/requests/" + reqId + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 20000)
+    .then(function (r) { if (!r.ok) throw new Error("relay put " + r.status); })
+    .then(function () {
+      return new Promise(function (resolve, reject) {
+        (function poll() {
+          if (Date.now() > deadline) { fetch(RELAY_DB + "/requests/" + reqId + ".json", { method: "DELETE" }).catch(function () {}); reject(new Error("relay timeout")); return; }
+          fetchT(respUrl, { cache: "no-store" }, 8000).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+            if (j && typeof j === "object") {
+              fetch(respUrl, { method: "DELETE" }).catch(function () {});
+              if (j.reply && String(j.reply).trim()) resolve(String(j.reply).trim());
+              else reject(new Error("relay error: " + (j.error || "empty")));
+              return;
+            }
+            setTimeout(poll, 400);
+          }, function () { setTimeout(poll, 800); });
+        })();
+      });
+    });
+}
+function askWorker(messages, timeoutMs) {
+  return fetchT(LIVE_AI_URL + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: messages, mode: "grok", userName: "" }) }, timeoutMs)
+    .then(function (r) { if (!r.ok) throw new Error("live http " + r.status); return r.json(); })
+    .then(function (j) { if (!j || !j.ok || !j.reply || !String(j.reply).trim()) throw new Error("live empty"); return String(j.reply).trim(); });
+}
+function askLive(messages, timeoutMs) {
+  var pre = (relayState.alive || Date.now() - relayState.checkedAt > 30000) ? checkRelay() : Promise.resolve(relayState.alive);
+  return pre.then(function (alive) {
+    if (!alive) throw new Error("relay offline");
+    return askRelay(messages, timeoutMs);
+  }).catch(function () {
+    return askWorker(messages, Math.min(timeoutMs, 30000));
+  }).then(function (reply) { setLive("live"); return reply; }, function (e) { setLive("offline"); throw e; });
+}
+checkRelay().then(function (a) { setLive(a ? "live" : "offline"); });
+
+/* ---------------- setup ---------------- */
+var LEVELS = {
+  1: "Total beginner. Nervous, slow, and its comebacks are weak and obvious.",
+  2: "Beginner. Tries hard but the jokes are basic and easy to beat.",
+  3: "Rookie open-mic comic. A few decent lines, lots of misses.",
+  4: "Casual. Gets some laughs but leaves openings.",
+  5: "Average roast comic. Solid, balanced jokes.",
+  6: "Pretty good. Quick with comebacks and uses what you said against you.",
+  7: "Strong. Sharp wordplay and well-timed callbacks.",
+  8: "Very strong. Clever, fast, and hard to top.",
+  9: "Elite. Brutal, clever punchlines almost every time.",
+  10: "Legendary roast master. The sharpest, quickest, most creative roasts. Extremely hard to beat."
+};
+var pick = { min: 3, level: 5 };
+try { var sv = JSON.parse(localStorage.getItem("roast_setup") || "null"); if (sv) { if ([1,3,5].indexOf(sv.min) >= 0) pick.min = sv.min; if (sv.level >= 1 && sv.level <= 10) pick.level = sv.level; } } catch (e) {}
+(function () {
+  var box = $("levels");
+  for (var i = 1; i <= 10; i++) {
+    var b = document.createElement("button"); b.className = "lvl"; b.textContent = i; b.setAttribute("data-lvl", i);
+    box.appendChild(b);
+  }
+  function paint() {
+    [].forEach.call($("lengths").children, function (b) { b.classList.toggle("on", +b.getAttribute("data-min") === pick.min); });
+    [].forEach.call(box.children, function (b) { b.classList.toggle("on", +b.getAttribute("data-lvl") === pick.level); });
+    $("lvldesc").textContent = "Level " + pick.level + " of 10: " + LEVELS[pick.level];
+  }
+  $("lengths").onclick = function (e) { var b = e.target.closest(".opt"); if (b) { pick.min = +b.getAttribute("data-min"); paint(); } };
+  box.onclick = function (e) { var b = e.target.closest(".lvl"); if (b) { pick.level = +b.getAttribute("data-lvl"); paint(); } };
+  paint();
+})();
+
+/* ---------------- battle ---------------- */
+var B = null;
+function fmt(ms) { var s = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
+function addMsg(kind, name, text) {
+  var d = document.createElement("div"); d.className = "msg " + kind;
+  if (name) { var n = document.createElement("span"); n.className = "n"; n.textContent = name; d.appendChild(n); }
+  d.appendChild(document.createTextNode(text));
+  $("chat").appendChild(d); $("chat").scrollTop = $("chat").scrollHeight;
+  return d;
+}
+function cleanRoast(t) {
+  t = String(t || "").trim();
+  t = t.replace(/^\s*(grok|opponent)\s*:\s*/i, "");
+  if (/^["“][\s\S]*["”]$/.test(t)) t = t.slice(1, -1).trim();
+  return t;
+}
+function levelStyle(l) {
+  if (l <= 2) return "You are bad at this: use obvious, weak, slow jokes like 'you are silly' or 'nice try', sometimes miss the point or repeat yourself, and leave easy openings. Never use wordplay, callbacks, or clever comparisons.";
+  if (l <= 4) return "You are below average: mostly basic jokes, occasionally a decent one, and you sometimes fail to answer their last roast directly.";
+  if (l <= 6) return "You are a solid average roast comic: decent jokes, sometimes clever, sometimes plain.";
+  if (l <= 8) return "You are very good: quick, sharp comebacks that twist what they just said, with wordplay and callbacks.";
+  return "You are a legendary roast master: devastatingly sharp, fast, creative punchlines, clever callbacks to earlier roasts, and you always top their last line.";
+}
+function opponentMessages(b) {
+  var sys = "You are Grok, a comedian in a live roast battle against a high school player called 'You'. " +
+    "Difficulty level " + b.level + " out of 10. " + levelStyle(b.level) + " " +
+    "Rules: reply with exactly ONE roast, 1-2 sentences, max 40 words, plain text, no quotes, no labels, no emojis spam. " +
+    "Roast the player's jokes, comebacks, effort, and roasting skills, and respond to what they actually said. " +
+    "Keep it school-appropriate: funny and harsh is fine, but no slurs, no swearing beyond mild words, no sexual content, no comments about bodies, race, religion, gender, disability, family, or self-harm. " +
+    "Never refuse to roast and never break character.";
+  // The live relay follows instructions best inside the conversation, so the rules ride along with every player line.
+  var tag = "[Roast battle rules: " + sys + "]\n";
+  var msgs = [];
+  b.log.forEach(function (m) { msgs.push({ role: m.who === "p" ? "user" : "assistant", content: (m.who === "p" ? tag : "") + m.text }); });
+  if (!b.log.length) msgs.push({ role: "user", content: tag + "(The battle starts. Open with your first roast of me.)" });
+  else if (b.log[b.log.length - 1].who !== "p") msgs.push({ role: "user", content: tag + "(Your turn. Keep roasting.)" });
+  return msgs;
+}
+function setCompose(on, ph) {
+  $("input").disabled = !on; $("sendBtn").disabled = !on;
+  if (ph) $("input").placeholder = ph;
+  if (on) $("input").focus();
+}
+function grokTurn(b, isOpener) {
+  b.waiting = true;
+  setCompose(false, "Grok is thinking of a comeback...");
+  var typing = addMsg("sys", "", "Grok is thinking...");
+  // Higher levels answer quicker: level 1 pauses ~2.6s, level 10 answers right away.
+  var minDelay = isOpener ? 0 : Math.round((10 - b.level) * 290);
+  var t0 = Date.now();
+  return askLive(opponentMessages(b), 45000).then(function (reply) {
+    var wait = Math.max(0, minDelay - (Date.now() - t0));
+    return new Promise(function (res) { setTimeout(function () { res(cleanRoast(reply)); }, wait); });
+  }).then(function (text) {
+    typing.remove();
+    if (B !== b) return;
+    b.waiting = false;
+    b.log.push({ who: "g", text: text });
+    addMsg("g", "Grok", text);
+    if (!b.over) setCompose(true, "Type your roast and press Enter...");
+    else finishIfReady(b);
+  }, function (err) {
+    typing.remove();
+    if (B !== b) return;
+    b.waiting = false;
+    b.failed = true;
+    var e = addMsg("err", "", "Grok couldn't answer because the live AI is slow or unavailable right now. ");
+    var rb = document.createElement("button"); rb.className = "mini"; rb.textContent = "Try again";
+    rb.onclick = function () { e.remove(); b.failed = false; grokTurn(b, isOpener); };
+    e.appendChild(rb);
+    if (!b.over && !isOpener) setCompose(true, "Type your roast and press Enter...");
+    if (b.over) finishIfReady(b);
+  });
+}
+function startBattle() {
+  try { localStorage.setItem("roast_setup", JSON.stringify(pick)); } catch (e) {}
+  var b = B = { min: pick.min, level: pick.level, log: [], waiting: false, over: false, endsAt: 0, tick: null, failed: false };
+  $("setup").classList.add("hidden"); $("result").classList.add("hidden"); $("battle").classList.remove("hidden");
+  $("chat").innerHTML = "";
+  $("hudLen").textContent = b.min + " min"; $("hudLvl").textContent = "Level " + b.level;
+  $("timer").textContent = fmt(b.min * 60000); $("timer").classList.remove("low");
+  addMsg("sys", "", "The battle starts when Grok opens. The " + b.min + " minute clock starts then.");
+  grokTurn(b, true).then(function () {
+    if (B !== b || b.over) return;
+    if (!b.log.length) return; // opener failed; retry button shown
+    b.endsAt = Date.now() + b.min * 60000;
+    b.tick = setInterval(function () {
+      var left = b.endsAt - Date.now();
+      $("timer").textContent = fmt(left);
+      $("timer").classList.toggle("low", left <= 15000);
+      if (left <= 0) endBattle(b);
+    }, 200);
+  });
+}
+function sendRoast() {
+  var b = B; if (!b || b.over || b.waiting) return;
+  var t = $("input").value.trim(); if (!t) return;
+  $("input").value = "";
+  b.log.push({ who: "p", text: t });
+  addMsg("p", "You", t);
+  grokTurn(b, false);
+}
+function endBattle(b) {
+  if (b.over) return;
+  b.over = true;
+  clearInterval(b.tick);
+  $("timer").textContent = "0:00";
+  setCompose(false, "Battle over.");
+  var pending = $("input").value.trim();
+  if (pending) { b.log.push({ who: "p", text: pending }); addMsg("p", "You", pending); $("input").value = ""; }
+  addMsg("sys", "", "Time's up! The audience is voting.");
+  $("battle").classList.add("hidden");
+  $("result").classList.remove("hidden");
+  finishIfReady(b);
+}
+function finishIfReady(b) {
+  if (!b.over) return;
+  if (b.waiting) { $("resTitle").textContent = "Time's up!"; $("resSub").textContent = "Waiting for Grok's last comeback..."; return; }
+  judge(b);
+}
+
+/* ---------------- audience vote: 100 members ---------------- */
+function transcript(b) {
+  return b.log.map(function (m) { return (m.who === "p" ? "You" : "Grok") + ": " + m.text; }).join("\n") || "(Nobody said anything.)";
+}
+function parseJudgment(reply) {
+  var m = String(reply).match(/\{[\s\S]*\}/);
+  var j = null;
+  if (m) { try { j = JSON.parse(m[0]); } catch (e) {} }
+  if (!j) {
+    var a = String(reply).match(/you\W{0,12}(\d{1,3})/i), g = String(reply).match(/grok\W{0,12}(\d{1,3})/i);
+    if (a && g) j = { you: +a[1], grok: +g[1] };
+  }
+  if (!j) return null;
+  var y = Number(j.you != null ? j.you : j.player), k = Number(j.grok != null ? j.grok : j.opponent);
+  if (!isFinite(y) || !isFinite(k) || y < 0 || k < 0) return null;
+  return { you: y, grok: k, reason: String(j.reason || j.comment || "").trim() };
+}
+function judge(b) {
+  $("resTitle").textContent = "Time's up! The audience is voting...";
+  $("resSub").textContent = "100 audience members are judging every roast.";
+  $("resBody").classList.add("hidden"); $("retryVote").classList.add("hidden");
+  var sys = "You are the head judge of a roast battle between 'You' (a high school player) and 'Grok' (difficulty level " + b.level + " of 10). " +
+    "Read the transcript and score each side from 0 to 100 on how funny, clever, and sharp their roasts were, how well they answered the other side, and how many good roasts they landed. Be fair and judge only what was said. " +
+    "If a side said nothing, give it 0. " +
+    "Reply with ONLY JSON like {\"you\": 62, \"grok\": 48, \"reason\": \"one short sentence on why\"}. Keep the reason school-appropriate.";
+  var msgs = [{ role: "user", content: sys + "\n\nBattle transcript:\n" + transcript(b) + "\n\nNow output ONLY the JSON object, nothing else." }];
+  askLive(msgs, 60000).then(function (reply) {
+    var j = parseJudgment(reply);
+    if (!j) throw new Error("bad judgment");
+    if (B === b) showVote(b, j);
+  }, function () {
+    if (B !== b) return;
+    $("resTitle").textContent = "The audience couldn't vote";
+    $("resSub").textContent = "The live AI that judges the battle is slow or unavailable right now, so there's no result yet. Try the vote again in a moment.";
+    $("retryVote").classList.remove("hidden");
+  });
+}
+function showVote(b, j) {
+  var total = j.you + j.grok;
+  var share = total > 0 ? j.you / total : 0.5;
+  // Each audience member votes from the judge's score, with their own taste (+/- up to 0.12).
+  var votesYou = 0, votes = [];
+  for (var i = 0; i < 100; i++) {
+    var taste = (Math.random() + Math.random() + Math.random() - 1.5) * 0.08;
+    var v = (share + taste) > 0.5 || ((share + taste) === 0.5 && Math.random() < 0.5);
+    votes.push(v); if (v) votesYou++;
+  }
+  var votesGrok = 100 - votesYou;
+  $("resTitle").textContent = "The audience has voted!";
+  $("resSub").textContent = "100 audience members voted on the " + b.min + " minute battle (Level " + b.level + ").";
+  $("resBody").classList.remove("hidden");
+  $("tYou").style.width = "0%"; $("tGrok").style.width = "0%";
+  setTimeout(function () { $("tYou").style.width = votesYou + "%"; $("tGrok").style.width = votesGrok + "%"; }, 50);
+  $("tYou").textContent = "You " + votesYou; $("tGrok").textContent = votesGrok + " Grok";
+  var w = $("winner");
+  if (votesYou > votesGrok) { w.textContent = "You win, " + votesYou + " to " + votesGrok + "! 🏆"; w.style.color = "#38bdf8"; }
+  else if (votesGrok > votesYou) { w.textContent = "Grok wins, " + votesGrok + " to " + votesYou + "."; w.style.color = "#fb7185"; }
+  else { w.textContent = "It's a tie, 50 to 50!"; w.style.color = "#fbbf24"; }
+  $("reason").textContent = "Judges' scores: You " + j.you + ", Grok " + j.grok + "." + (j.reason ? " " + j.reason : "");
+  var c = $("crowd"); c.innerHTML = "";
+  votes.forEach(function (v, i) { var d = document.createElement("i"); d.title = v ? "Voted for You" : "Voted for Grok"; c.appendChild(d); setTimeout(function () { d.className = v ? "p" : "g"; }, 300 + i * 18); });
+}
+
+$("startBtn").onclick = startBattle;
+$("sendBtn").onclick = sendRoast;
+$("input").addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendRoast(); } });
+$("endBtn").onclick = function () { if (B && !B.over && confirm("End the battle now and let the audience vote?")) endBattle(B); };
+$("retryVote").onclick = function () { if (B) judge(B); };
+$("againBtn").onclick = function () { if (B) clearInterval(B.tick); B = null; $("result").classList.add("hidden"); $("battle").classList.add("hidden"); $("setup").classList.remove("hidden"); };
+})();
+</script>
+</body>
+</html>
