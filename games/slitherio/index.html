@@ -596,13 +596,17 @@ function updateRemote(s, dt) {
   var kk = Math.min(1, dt * 10);
   s.rx += (s.tx - s.rx) * kk; s.ry += (s.ty - s.ry) * kk;
   s.x = s.rx; s.y = s.ry; s.a += angDiff(s.a, s.tA) * kk;
-  // path from network: "x,y;x,y..." head first
-  if (s.netPath) {
-    var pts = s.netPath.split(";");
+  // path from network: "x,y;x,y..." head first.
+  // v2.4.99: the path buffer runs newest (head) -> oldest (tail), so push the tail first and the
+  // head last. Pushing the head first made remote bodies trace from the tail backwards, drawing a
+  // straight chord from head to tail, so other players looked folded/glitched. Rebuild every frame
+  // so the body follows the interpolated head instead of freezing between network packets.
+  if (s.netPath) { s.storedPath = s.netPath.split(";"); s.netPath = null; }
+  if (s.storedPath) {
+    var pts = s.storedPath, ox = s.rx - s.tx, oy = s.ry - s.ty;
     s.head = 0; s.count = 0;
+    for (var i = pts.length - 1; i >= 0; i--) { var c = pts[i].split(","); if (c.length === 2) s.push(+c[0] + ox, +c[1] + oy); }
     s.push(s.x, s.y);
-    for (var i = 0; i < pts.length; i++) { var c = pts[i].split(","); if (c.length === 2) s.push(+c[0] + (s.rx - s.tx), +c[1] + (s.ry - s.ty)); }
-    s.netPath = null; s.storedPath = pts;
   }
   s.buildSegs();
 }
