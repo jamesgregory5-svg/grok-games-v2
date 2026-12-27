@@ -7,6 +7,13 @@
     { id: "time", title: "Play one game for 2 minutes", detail: "Keep the same game open and visible.", target: 1, xp: 50 }
   ];
   var rewards = ["", "Rookie title", "Cyan avatar", "Silver frame", "Regular title", "Lime avatar", "Neon frame", "Grinder title", "Coral avatar", "Sharpshooter title", "Gold frame", "Amber avatar", "Duel King title", "Mint avatar", "Fire frame", "Ace title", "Indigo avatar", "Hustler title", "Rainbow frame", "Midnight avatar", "Legend title + frame"];
+  function rewardName(tier) {
+    var list = window.GGSocial && window.GGSocial.REWARDS;
+    if (list) {
+      for (var i = 0; i < list.length; i++) if (list[i].tier === tier) return list[i].label || (list[i].type === "title" ? list[i].v + " title" : list[i].v);
+    }
+    return rewards[tier] || ("Tier " + tier);
+  }
   function loginReward(n) { return 100 + 25 * (Math.min(7, Math.max(1, Number(n) || 1)) - 1); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function dayNow() {
@@ -193,9 +200,9 @@
   function celebrate(previous, next, completed) {
     if (next) {
       var oldXp = previous && previous.season === next.season ? Math.max(0, Number(previous.xp) || 0) : 0;
-      var oldTier = Math.min(20, Math.floor(oldXp / 250));
-      var newTier = Math.min(20, Math.floor(Math.max(0, Number(next.xp) || 0) / 250));
-      if (newTier > oldTier) notify("level", "Tier " + newTier + " reached!", "Season Pass reward: " + rewards[newTier]);
+      var oldTier = Math.min(180, Math.floor(oldXp / 250));
+      var newTier = Math.min(180, Math.floor(Math.max(0, Number(next.xp) || 0) / 250));
+      if (newTier > oldTier) notify("level", "Tier " + newTier + " reached!", "Season Pass reward: " + rewardName(newTier));
     }
     (completed || []).forEach(function (c) { notify("challenge", "Challenge complete · +" + c.xp + " XP", c.title); });
   }

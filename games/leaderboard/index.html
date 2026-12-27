@@ -36,9 +36,18 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   .empty { padding: 36px 20px; text-align: center; color: #777; font-size: 14px; line-height: 1.5; }
   .note { font-size: 12px; color: #888; padding: 10px 16px 24px; line-height: 1.5; }
   .hidden { display: none !important; }
+.myplace { margin: 12px 16px 0; border: 1.5px solid rgba(79,195,247,.7); border-radius: 14px; padding: 12px 16px; display: flex; align-items: center; gap: 16px; background: rgba(79,195,247,.08); }
+  .myplace.down { border-color: #f59e0b; background: rgba(120,53,15,.35); }
+  .myplace .mp-rank { font-size: 32px; font-weight: 800; letter-spacing: -0.04em; min-width: 70px; }
+  .myplace .mp-txt { flex: 1; font-size: 13.5px; line-height: 1.45; }
+  .myplace .mp-txt b { color: #fff; }
+  .myplace .mp-txt .drop { color: #fbbf24; font-weight: 700; }
+  .myplace a { color: #7dd3fc; font-weight: 700; text-decoration: none; white-space: nowrap; }
 </style>
 <link rel="stylesheet" href="../../v2/theme.css">
 <script src="../../v2/theme.js"></script>
+<link rel="stylesheet" id="gg-crimson-css" href="../../v2/crimson.css?v=2.4.122">
+<script defer src="../../v2/crimson.js?v=2.4.122"></script>
 </head>
 <body>
 <div class="app">
@@ -52,6 +61,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     <span class="reset" id="reset"></span>
   </div>
   <div class="games" id="games"></div>
+  <div id="myplace" class="myplace" hidden></div>
   <div id="board"><div class="empty">Loading…</div></div>
   <div class="note" id="note"></div>
 </div>
@@ -97,6 +107,14 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   function paintGames() {
     $("games").innerHTML = BOARDS.map(function (b) { return '<button class="g' + (b.id === cur ? " on" : "") + '" type="button" data-g="' + b.id + '">' + esc(b.name) + '</button>'; }).join("");
   }
+  function monthReset() {
+    var season = GrokAuth.etSeason(), parts = season.split("-"), y = +parts[0], m = +parts[1];
+    var last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var todayD = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", day: "numeric" }).format(new Date());
+    var left = Math.max(0, last - todayD);
+    var months = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+    return "Season refreshes once a month · " + months[m - 1] + " season ends " + months[m - 1] + " " + last + " · " + left + " day" + (left === 1 ? "" : "s") + " left";
+  }
   function nextReset() {
     // Next Monday 12:00 AM Eastern.
     var day = GrokAuth.etDay(), dow = (new Date(day * 86400000).getUTCDay() + 6) % 7;
@@ -111,6 +129,37 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
       var diff = (new Date().getUTCHours() - (+p % 24) + 24) % 24;
       return diff * 3600000;
     } catch (e) { return 5 * 3600000; }
+  }
+  function paintPlace(rows, src) {
+    var box = $("myplace"); if (!box) return;
+    if (cur !== "xp" || !me) { box.hidden = true; return; }
+    rows = (rows || []).slice().sort(function (a, b) { return b.s - a.s; });
+    var idx = -1;
+    rows.forEach(function (r, i) { if (r.uid === me) idx = i; });
+    if (idx < 0) { box.hidden = true; return; }
+    var rank = idx + 1, mine = rows[idx];
+    var season = GrokAuth.etSeason();
+    var key = "gg-lb-place-" + me + "-" + season + "-" + src;
+    var prev = null;
+    try { prev = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) {}
+    var drop = 0, lost = 0;
+    // If XP went down, keep the place and XP from before the loss so the drop stays visible.
+    var keep;
+    if (prev && prev.xp > mine.s) {
+      keep = prev;
+      if (rank > prev.rank) { drop = rank - prev.rank; lost = prev.xp - mine.s; }
+    } else {
+      keep = { rank: rank, xp: mine.s };
+    }
+    try { localStorage.setItem(key, JSON.stringify(keep)); } catch (e) {}
+    var above = idx > 0 ? rows[idx - 1] : null;
+    var gap = above ? Math.max(0, above.s - mine.s) : 0;
+    var tier = Math.min(S.MAX_TIER || 180, Math.floor(mine.s / (S.TIER_XP || 250)));
+    box.hidden = false;
+    box.className = "myplace" + (drop ? " down" : "");
+    box.innerHTML = '<div class="mp-rank">#' + rank + '</div><div class="mp-txt"><b>Your place: #' + rank + ' of ' + rows.length + '</b> · ' + Number(mine.s).toLocaleString() + ' XP · Tier ' + tier +
+      (drop ? '<br><span class="drop">You dropped ' + drop + ' place' + (drop === 1 ? "" : "s") + ' from #' + prev.rank + ' after losing ' + lost.toLocaleString() + ' XP.</span> Earn it back to climb again.' : (above ? '<br>' + gap.toLocaleString() + ' XP behind ' + (above.name || "the player above") + ' (#' + idx + ').' : '<br>You are in first place.')) +
+      '</div><a href="../pass/index.html">Season Pass →</a>';
   }
   function render(rows, b, empty, again) {
     rows = (rows || []).filter(function (r) { return r && r.uid; }).slice(0, 50);
@@ -140,16 +189,17 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     var r = ++req, b = BOARDS.filter(function (x) { return x.id === cur; })[0];
     var src = span === "w" ? b.week : b.all;
     $("board").innerHTML = '<div class="empty">Loading…</div>';
+    if ($("myplace") && !(b.id === "xp")) $("myplace").hidden = true;
     var isCtx = b.id === "contexto";
     [].forEach.call($("span").children, function (x) {
-      x.textContent = isCtx ? (x.getAttribute("data-span") === "w" ? "Today" : "All time") : (x.getAttribute("data-span") === "w" ? "This week" : "All time");
+      x.textContent = isCtx ? (x.getAttribute("data-span") === "w" ? "Today" : "All time") : b.id === "xp" ? (x.getAttribute("data-span") === "w" ? "This month" : "All time") : (x.getAttribute("data-span") === "w" ? "This week" : "All time");
     });
-    $("reset").textContent = isCtx ? (span === "w" ? "Today's word · resets at midnight ET" : "Total points from every daily puzzle solved") : (span === "w" ? nextReset() : "Best ever");
+    $("reset").textContent = isCtx ? (span === "w" ? "Today's word · resets at midnight ET" : "Total points from every daily puzzle solved") : (b.id === "xp" && span === "w") ? monthReset() : (span === "w" ? nextReset() : "Best ever");
     var notes = {
       duel: "Online City Sim duel wins.",
       ffa: "Online City Sim free-for-all match wins (up to 6 players).",
       tvt: "Online City Sim 2v2 match wins.",
-      xp: span === "w" ? "XP earned this season (" + GrokAuth.etSeason() + ")." : "Highest season XP ever reached.",
+      xp: span === "w" ? "Season XP this month (" + GrokAuth.etSeason() + "). Updates live whenever XP goes up or down, including Shop purchases and Casino losses. The season refreshes once a month." : "Highest season XP ever reached.",
       streak: span === "w" ? "Current daily login streaks." : "Longest daily login streak ever.",
       tour18: "Best finished 18-hole round, to par.", tour9: "Best finished 9-hole round, to par.",
       snake: "Best score.", g2048: "Best score.", blast: "Best score."
@@ -158,9 +208,13 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
       ? (span === "w" ? "Fewest guesses to solve today's Contexto word. Earlier finishes break ties." : "Total Contexto points from every daily puzzle solved. Fewer guesses earn more points.")
       : (notes[b.id] || b.note || "")) + " Scores come from the games on this site while you're signed in.";
     var finished = false;
-    var done = function (rows, empty) {
-      if (r !== req || finished) return;
+    var live = src === "season" || src === "top";
+    var done = function (rows, empty, fromLive) {
+      if (r !== req) return;
+      // Live Season XP snapshots must keep painting after the first result, including when XP goes down.
+      if (finished && !(live && fromLive)) return;
       finished = true;
+      if (live && fromLive) paintPlace(rows, src);
       render(rows, b, empty);
     };
     // Don't leave a tab stuck on "Loading…" if a query hangs (network, index, or rules).
@@ -251,9 +305,9 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
           var v = d.data() || {};
           var s = src === "season" ? v.xp : src === "top" ? v.top : src === "streak" ? v.n : v.best;
           if (src === "streak" && v.day < today - 1) return; // streak already broken
-          if (s > 0) rows.push({ uid: d.id, name: v.name || "Player", s: s, sub: src === "season" || src === "top" ? "Tier " + Math.min(120, Math.floor(s / (S.TIER_XP || 250))) : "" });
+          if (s > 0 || d.id === me) rows.push({ uid: d.id, name: v.name || "Player", s: s, sub: src === "season" || src === "top" ? "Tier " + Math.min(S.MAX_TIER || 180, Math.floor(s / (S.TIER_XP || 250))) : "" });
         });
-        done(rows);
+        done(rows, undefined, true);
       };
       // v2.4.25: Season XP boards update live through one listener; other boards load once.
       if (window.__lbUnsub) { try { window.__lbUnsub(); } catch (e) {} window.__lbUnsub = null; }
@@ -287,7 +341,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
         if (b && ["asylumsurv", "asylumtimed", "plague", "mlb"].indexOf(b.id) >= 0) load();
       }).catch(function () {});
     }
-    setInterval(function () { if (span === "w" && cur !== "contexto") $("reset").textContent = nextReset(); }, 30000);
+    setInterval(function () { if (span === "w" && cur !== "contexto") $("reset").textContent = cur === "xp" ? monthReset() : nextReset(); }, 30000);
   });
 })();
 </script>

@@ -74,9 +74,51 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   .wbar { display: block; width: 110px; height: 6px; border-radius: 3px; background: #2a2f35; overflow: hidden; }
   .wbar i { display: block; height: 100%; background: #4FC3F7; }
   .wt { font-size: 11px; color: #a4abb3; }
+  .monthbar { margin: 14px 16px 0; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border: 1px solid rgba(79,195,247,.55); border-radius: 12px; padding: 10px 14px; background: rgba(79,195,247,.08); }
+  .monthbar .mb-badge { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; padding: 4px 9px; border-radius: 999px; background: #4FC3F7; color: #06131f; white-space: nowrap; }
+  .monthbar .mb-txt { flex: 1; min-width: 240px; font-size: 13px; line-height: 1.45; }
+  .monthbar .mb-txt b { color: #fff; }
+  .monthbar .mb-count { text-align: right; }
+  .monthbar .mb-count b { display: block; font-size: 22px; letter-spacing: -0.03em; color: #fde68a; }
+  .monthbar .mb-count span { font-size: 11px; opacity: .8; }
+  .where { margin: 12px 16px 0; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; }
+  .wcard { border: 1px solid rgba(255,255,255,.12); border-radius: 14px; padding: 12px 14px; background: rgba(255,255,255,.03); }
+  .wcard .k { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; opacity: .7; }
+  .wcard .big { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; margin: 2px 0; }
+  .wcard .big small { font-size: 14px; font-weight: 600; opacity: .7; }
+  .wcard .d { font-size: 12.5px; line-height: 1.45; opacity: .9; }
+  .wcard a { color: #7dd3fc; font-weight: 700; text-decoration: none; }
+  .wbar2 { height: 8px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; margin: 8px 0 4px; }
+  .wbar2 i { display: block; height: 100%; background: linear-gradient(90deg, #7c3aed, #db2777); }
+  .climb { margin: 12px 16px 0; border-radius: 14px; padding: 14px 16px; border: 1.5px solid #f59e0b; background: linear-gradient(135deg, rgba(120,53,15,.55), rgba(127,29,29,.35)); }
+  .climb.ok { border-color: #16a34a; background: linear-gradient(135deg, rgba(20,83,45,.5), rgba(6,78,59,.3)); }
+  .climb h3 { margin: 0 0 6px; font-size: 17px; letter-spacing: -0.02em; }
+  .climb .cline { font-size: 13.5px; line-height: 1.5; }
+  .climb .cline b { color: #fde68a; }
+  .climb.ok .cline b { color: #86efac; }
+  .cbar { position: relative; height: 14px; border-radius: 7px; background: rgba(255,255,255,.14); overflow: hidden; margin: 10px 0 4px; }
+  .cbar i { display: block; height: 100%; background: linear-gradient(90deg, #f59e0b, #fde68a); }
+  .cbar u { position: absolute; top: 0; bottom: 0; width: 3px; background: #fff; text-decoration: none; }
+  .cscale { display: flex; justify-content: space-between; font-size: 11.5px; opacity: .85; }
+  .climbback { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .cb { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 10px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.12); color: inherit; text-decoration: none; }
+  .cb b { font-size: 13px; }
+  .cb strong { font-size: 15px; color: #fde68a; }
+  .cb span { font-size: 11.5px; opacity: .85; line-height: 1.35; }
+  .cb em { font-style: normal; font-size: 11.5px; color: #7dd3fc; font-weight: 700; margin-top: auto; }
+  .sect { margin: 22px 16px 8px; display: flex; align-items: baseline; gap: 10px; }
+  .sect h2 { margin: 0; }
+  .sect span { font-size: 12px; opacity: .7; }
+  .sect .new { font-size: 11px; font-weight: 800; letter-spacing: .06em; padding: 2px 8px; border-radius: 999px; background: #db2777; color: #fff; opacity: 1; }
+  .tier.lost { border-style: dashed; border-color: #f59e0b; }
+  .tier.lost .lock { color: #f59e0b; font-weight: 700; }
+  .tier.peak::after { content: "YOUR BEST"; position: absolute; top: -8px; right: 8px; font-size: 9px; font-weight: 800; letter-spacing: .06em; background: #f59e0b; color: #1c1917; padding: 1px 6px; border-radius: 999px; }
+  .tier.cur { outline: 2px solid #4FC3F7; outline-offset: 1px; }
 </style>
 <link rel="stylesheet" href="../../v2/theme.css">
 <script src="../../v2/theme.js"></script>
+<link rel="stylesheet" id="gg-crimson-css" href="../../v2/crimson.css?v=2.4.122">
+<script defer src="../../v2/crimson.js?v=2.4.122"></script>
 </head>
 <body>
 <div class="app">
@@ -92,14 +134,36 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   "use strict";
   var S = window.GGSocial, $ = function (id) { return document.getElementById(id); }, esc = S.esc;
   var MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-  var pass = null, scrolled = false;
-  var MAX_TIER = 120;
+  var pass = null, scrolled = false, place = null;
+  var MAX_TIER = S.MAX_TIER || 180;
+  var TIER_XP = S.TIER_XP || 250;
   function rewardHtml(r) {
     if (r.type === "color") return '<span><span class="chipc" style="background:' + r.v + '"></span> ' + esc(r.label) + '</span>';
     if (r.type === "frame") return '<span>' + S.avatarHtml("x", "A", 26).replace('<span class="gg-av"', '<span class="gg-av" data-frame="' + r.v + '"') + ' ' + esc(r.label) + '</span>';
-    return '<span>Title <span class="ttl">' + esc(r.v) + '</span>' + (r.frame ? ' + ' + S.avatarHtml("x", "A", 26).replace('<span class="gg-av"', '<span class="gg-av" data-frame="' + r.frame + '"') + ' ' + esc(r.frame.charAt(0).toUpperCase() + r.frame.slice(1)) + ' frame' : "") + '</span>';
+    return '<span>Title <span class="ttl">' + esc(r.v) + '</span>' + (r.frame ? ' + ' + S.avatarHtml("x", "A", 26).replace('<span class="gg-av"', '<span class="gg-av" data-frame="' + r.frame + '"') + ' ' + esc(r.label ? r.label.replace(/^.*\+ /, "") : r.frame + " frame") : "") + '</span>';
+  }
+  function rewardName(r) {
+    if (!r) return "";
+    if (r.label) return r.label;
+    if (r.type === "title") return r.v + " title";
+    return r.v;
   }
   function ls(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function tierOf(xp) { return Math.min(MAX_TIER, Math.floor(Math.max(0, xp) / TIER_XP)); }
+  // Best Season XP reached this month. Remembered on this device, and never below the
+  // highest tier whose reward is already unlocked (rewards unlock from the season peak).
+  function peakKey(season) { return "gg-season-peak-" + (S.me() || "me") + "-" + season; }
+  function seasonPeak(season, xp, top, sameSeason) {
+    var stored = Number(ls(peakKey(season))) || 0;
+    var peak = Math.max(stored, xp);
+    if (sameSeason && top > peak) {
+      // top is the lifetime best; only trust it for this month when it lines up with an unlocked reward tier at or above current XP.
+      peak = Math.max(peak, top);
+    }
+    if (peak > stored) lsSet(peakKey(season), String(peak));
+    return peak;
+  }
   function waysHtml(p, season) {
     var day = GrokAuth.etDay();
     var logged = !!(p && p.season === season && p.day === day);
@@ -112,6 +176,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     var rows = [
       ["Daily login", "+100 to +250 per day; increases by 25 XP for each consecutive day", mark(logged)],
       ["Daily challenges", "+50 to +75 per challenge, plus +100 for finishing all 3", ""],
+      ["Lucky XP rewards", "Free bonus: +10 to +25 often, +100 sometimes, +1,000 jackpot rarely", ""],
       ["Daily play time", "+25 per game, once a day, after 2 minutes", played ? '<span class="wm ok">&#10003; ' + played + ' game' + (played === 1 ? "" : "s") + ' today</span>' : '<span class="wm">Not yet today</span>'],
       ["City Sim online wins", "+50 per online duel win", ""],
       ["Hill.io online wins", "+50 per online match win", ""],
@@ -119,38 +184,102 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
       ["Tank.io score", "Score / 150 per life, max 100 per life, 400 per day", bar(tank, 400)],
       ["Casino XP games", "Bet Season XP. Wins add XP, losses subtract XP", ""]
     ];
-    return '<h2>Ways to earn XP</h2><div class="ways">' + rows.map(function (r) {
+    return '<h2 id="ways">Ways to earn XP</h2><div class="ways">' + rows.map(function (r) {
       return '<div class="way"><div class="wl"><b>' + r[0] + '</b><span>' + r[1] + '</span></div><div class="wr">' + r[2] + '</div></div>';
-    }).join("") + '<div class="way note"><div class="wl"><span>No daily limit on total XP. Season XP is the one balance used everywhere, including the Season leaderboard.</span></div></div></div>';
+    }).join("") + '<div class="way note"><div class="wl"><span>No daily limit on total XP. Season XP is the one balance used everywhere, including the Season leaderboard. Buying from the Shop or losing a Casino bet subtracts Season XP.</span></div></div></div>';
+  }
+  function monthInfo(season) {
+    var parts = season.split("-"), y = +parts[0], m = +parts[1];
+    var last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    var todayD = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", day: "numeric" }).format(new Date());
+    var nm = m === 12 ? 1 : m + 1, ny = m === 12 ? y + 1 : y;
+    return { y: y, m: m, last: last, daysLeft: Math.max(0, last - todayD), nextName: MONTHS[nm - 1], name: MONTHS[m - 1] };
+  }
+  function tierCard(r, tier, peakTier, top) {
+    var need = r.tier * TIER_XP, got = (top || 0) >= need;
+    var lost = !got && r.tier <= peakTier && r.tier > tier;
+    var cls = (got ? " got" : "") + (r.tier === tier + 1 ? " next" : "") + (r.tier === tier ? " cur" : "") +
+      (r.tier === MAX_TIER || r.tier === 120 ? " cap" : (r.tier % 5 === 0 ? " ms" : "")) +
+      (lost ? " lost" : "") + (peakTier > tier && r.tier === peakTier ? " peak" : "");
+    var lock = got ? "Unlocked" : lost ? "Climb back · " + Math.max(0, need - tier * TIER_XP).toLocaleString() + " XP" : need.toLocaleString() + " XP";
+    if (lost) lock = "Reach again · tier " + r.tier;
+    return '<div class="tier' + cls + '" id="tier-' + r.tier + '"><span class="n">TIER ' + r.tier + '</span><span class="r">' + rewardHtml(r) + '</span>' +
+      '<span class="lock">' + (got ? "Unlocked" : lost ? "Was reached · climb back" : need.toLocaleString() + " XP") + '</span></div>';
   }
   function render() {
     var p = pass || { xp: 0, top: 0, n: 0, best: 0, days: 0, dayXp: 0, season: GrokAuth.etSeason() };
     var season = GrokAuth.etSeason();
-    var xp = p.season === season ? p.xp : 0;
-    var tier = Math.min(MAX_TIER, Math.floor(xp / S.TIER_XP));
-    var into = tier >= MAX_TIER ? S.TIER_XP : xp - tier * S.TIER_XP;
-    var parts = season.split("-"), y = +parts[0], m = +parts[1];
-    var last = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    var todayD = +new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", day: "numeric" }).format(new Date());
-    var daysLeft = Math.max(0, last - todayD);
+    var sameSeason = p.season === season;
+    var xp = sameSeason ? Math.max(0, Number(p.xp) || 0) : 0;
+    var top = sameSeason ? Math.max(Number(p.top) || 0, xp) : (Number(p.top) || 0);
+    var tier = tierOf(xp);
+    var into = tier >= MAX_TIER ? TIER_XP : xp - tier * TIER_XP;
+    var mi = monthInfo(season);
+    // Peak: best XP this month. If the stored peak is missing, use top only when top is from this season and >= xp.
+    var storedPeak = Number(ls(peakKey(season))) || 0;
+    var peak = Math.max(storedPeak, xp);
+    // top survives spending, and resets are monthly only for xp. If top is bigger than xp and the player
+    // has not started a new month, top is the best this season only if we recorded it. Use stored peak.
+    // Also treat a drop recorded this session.
+    if (peak > storedPeak) lsSet(peakKey(season), String(peak));
+    var peakTier = tierOf(peak);
+    var dropped = peak > xp;
+    var lostXp = Math.max(0, peak - xp);
+    var fell = Math.max(0, peakTier - tier);
     var prof = S.cachedProfile(S.me()) || {};
-    var have = S.unlocked(p.top || 0);
-    var h = '<div class="hero"><div class="k">Season · ' + esc(MONTHS[m - 1] + " " + y) + '</div><div class="t">Tier ' + tier + ' <span style="font-size:16px;opacity:.75">of ' + MAX_TIER + '</span></div>' +
-      '<div class="s">' + xp.toLocaleString() + ' XP this season · ' + (tier >= MAX_TIER ? "Pass complete! Prestige unlocked." : (S.TIER_XP - into) + " XP to tier " + (tier + 1)) + '</div>' +
-      '<div class="xpbar"><i style="width:' + Math.round(100 * into / S.TIER_XP) + '%"></i></div>' +
-      '<div class="s">Season ends ' + esc(MONTHS[m - 1]) + ' ' + last + ' (' + daysLeft + ' day' + (daysLeft === 1 ? "" : "s") + ' left). Free for everyone. Rewards are cosmetic and stay yours.</div></div>';
+    var have = S.unlocked(Math.max(top, peak));
+    var nextReward = S.REWARDS.filter(function (r) { return r.tier === tier + 1; })[0];
+
+    var h = '<div class="monthbar"><span class="mb-badge">Refreshes once a month</span>' +
+      '<div class="mb-txt"><b>' + esc(mi.name + " " + mi.y) + ' Season Pass · ' + MAX_TIER + ' tiers.</b> This pass refreshes once a month. The ' + esc(mi.name) + ' season ends <b>' + esc(mi.name) + ' ' + mi.last + ' at midnight ET</b>, then the ' + esc(mi.nextName) + ' pass starts fresh: Season XP and tiers go back to the start. Cosmetics you already unlocked stay yours.</div>' +
+      '<div class="mb-count"><b>' + mi.daysLeft + ' day' + (mi.daysLeft === 1 ? "" : "s") + '</b><span>left in ' + esc(mi.name) + '</span></div></div>';
+
+    h += '<div class="hero"><div class="k">Monthly Season · ' + esc(mi.name + " " + mi.y) + '</div><div class="t">Tier ' + tier + ' <span style="font-size:16px;opacity:.75">of ' + MAX_TIER + '</span></div>' +
+      '<div class="s">' + xp.toLocaleString() + ' XP this season · ' + (tier >= MAX_TIER ? "Pass complete! You reached the top tier." : (TIER_XP - into) + " XP to tier " + (tier + 1)) + '</div>' +
+      '<div class="xpbar"><i style="width:' + Math.round(100 * into / TIER_XP) + '%"></i></div>' +
+      '<div class="s">Season ends ' + esc(mi.name) + ' ' + mi.last + ' (' + mi.daysLeft + ' day' + (mi.daysLeft === 1 ? "" : "s") + ' left). Free for everyone. Rewards are cosmetic. No games are locked behind XP.</div></div>';
+
+    var pct = tier >= MAX_TIER ? 100 : Math.round(100 * into / TIER_XP);
+    h += '<div class="where">' +
+      '<div class="wcard"><div class="k">Where you are</div><div class="big">Tier ' + tier + ' <small>of ' + MAX_TIER + '</small></div>' +
+      '<div class="wbar2"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="d">' + xp.toLocaleString() + ' Season XP · ' + (tier >= MAX_TIER ? "top tier reached" : (TIER_XP - into).toLocaleString() + " XP to tier " + (tier + 1)) + (nextReward ? " · next reward: " + esc(rewardName(nextReward)) : "") + '</div></div>' +
+      '<div class="wcard"><div class="k">Your best this month</div><div class="big">Tier ' + peakTier + '</div><div class="d">' + peak.toLocaleString() + ' XP at your highest point' + (dropped ? ' · <b style="color:#fbbf24">now ' + lostXp.toLocaleString() + ' XP below it</b>' : " · you are at your best") + '</div></div>' +
+      '<div class="wcard"><div class="k">Leaderboard place</div><div class="big">' + (place ? "#" + place.rank : "—") + '</div><div class="d">' + (place ? "of " + place.total + " players this season" + (place.drop ? ' · <b style="color:#fbbf24">down ' + place.drop + ' place' + (place.drop === 1 ? "" : "s") + '</b>' : "") : "Season XP ranking") + ' · <a href="../leaderboard/index.html?g=xp">See leaderboard</a></div></div>' +
+      '</div>';
+
+    if (dropped) {
+      var backPct = peak > 0 ? Math.round(100 * xp / peak) : 0;
+      h += '<div class="climb" id="climb"><h3>How to get back up</h3>' +
+        '<div class="cline">You were at <b>Tier ' + peakTier + '</b> with <b>' + peak.toLocaleString() + ' XP</b>. You are now at <b>Tier ' + tier + '</b> with <b>' + xp.toLocaleString() + ' XP</b>. ' +
+        'You lost <b>' + lostXp.toLocaleString() + ' XP</b>' + (fell ? ' and fell <b>' + fell + ' tier' + (fell === 1 ? "" : "s") + '</b>' : "") + '. Earn <b>' + lostXp.toLocaleString() + ' XP</b> to get back to Tier ' + peakTier + '.</div>' +
+        '<div class="cbar"><i style="width:' + backPct + '%"></i><u style="left:calc(100% - 3px)"></u></div>' +
+        '<div class="cscale"><span>Now: ' + xp.toLocaleString() + ' XP · Tier ' + tier + '</span><span>' + backPct + '% of the way back</span><span>Best: ' + peak.toLocaleString() + ' XP · Tier ' + peakTier + '</span></div>' +
+        '<div class="climbback">' +
+        '<a class="cb" href="../../index.html"><b>Play games</b><strong>+XP every game</strong><span>Wins, scores and play time all add Season XP.</span><em>Open games →</em></a>' +
+        '<a class="cb" href="../../index.html#cd-daily"><b>Daily challenges</b><strong>+50 to +75 each</strong><span>Finish all 3 for an extra +100 XP.</span><em>See challenges →</em></a>' +
+        '<a class="cb" href="../../index.html#cd-daily"><b>Login streak</b><strong>+100 to +250</strong><span>Come back each day. Each day in a row adds 25 XP.</span><em>Keep your streak →</em></a>' +
+        '<a class="cb" href="../../index.html#cd-daily"><b>Lucky XP rewards</b><strong>+10 to +1,000</strong><span>Free bonus XP when you earn XP. Jackpot is +1,000.</span><em>Play to get lucky →</em></a>' +
+        '</div></div>';
+    } else {
+      h += '<div class="climb ok" id="climb"><h3>You are at your best this month</h3><div class="cline">Tier <b>' + tier + '</b> · <b>' + xp.toLocaleString() + ' XP</b>. ' +
+        (tier >= MAX_TIER ? "You finished the pass." : "Earn <b>" + (TIER_XP - into).toLocaleString() + " XP</b> to reach tier " + (tier + 1) + (nextReward ? " and " + esc(rewardName(nextReward)) : "") + ".") +
+        ' If a Shop purchase or a Casino loss lowers your XP, this spot shows how far you fell and how to climb back.</div></div>';
+    }
+
     h += '<div class="stats"><div class="stat"><b>' + (p.n || 0) + '</b><span>Day login streak</span></div><div class="stat"><b>' + (p.best || 0) +
-      '</b><span>Best streak</span></div><div class="stat"><b>' + (p.season === season ? (p.dayXp || 0) : 0) + '</b><span>XP today · no daily limit</span></div></div>';
+      '</b><span>Best streak</span></div><div class="stat"><b>' + (sameSeason ? (p.dayXp || 0) : 0) + '</b><span>XP today · no daily limit</span></div></div>';
     h += waysHtml(p, season);
-    var unlockedCount = S.REWARDS.filter(function (r) { return (p.top || 0) >= r.tier * S.TIER_XP; }).length;
-    h += '<div class="trackhead"><h2>Rewards</h2><span class="cnt">' + unlockedCount + ' of ' + S.REWARDS.length + ' unlocked</span>' +
+
+    var unlockedCount = S.REWARDS.filter(function (r) { return Math.max(top, peak) >= r.tier * TIER_XP; }).length;
+    var first = S.REWARDS.filter(function (r) { return r.tier <= 120; });
+    var rest = S.REWARDS.filter(function (r) { return r.tier > 120; });
+    h += '<div class="trackhead"><h2>Rewards</h2><span class="cnt">' + unlockedCount + ' of ' + S.REWARDS.length + ' unlocked · ' + MAX_TIER + ' tiers</span>' +
       '<button class="btn sm" id="jump-next" type="button">Jump to my tier</button></div>' +
-      '<div class="ovbar"><i style="width:' + Math.round(100 * unlockedCount / S.REWARDS.length) + '%"></i></div><div class="track">' + S.REWARDS.map(function (r) {
-      var need = r.tier * S.TIER_XP, got = (p.top || 0) >= need;
-      var cls = (got ? " got" : "") + (r.tier === tier + 1 ? " next" : "") + (r.tier === MAX_TIER ? " cap" : (r.tier % 5 === 0 ? " ms" : ""));
-      return '<div class="tier' + cls + '" id="tier-' + r.tier + '"><span class="n">TIER ' + r.tier + '</span><span class="r">' + rewardHtml(r) + '</span>' +
-        '<span class="lock">' + (got ? "Unlocked" : need.toLocaleString() + " XP") + '</span></div>';
-    }).join("") + '</div>';
+      '<div class="ovbar"><i style="width:' + Math.round(100 * unlockedCount / S.REWARDS.length) + '%"></i></div>';
+    h += '<div class="sect"><h2>Tiers 1–120</h2><span>Original track</span></div><div class="track">' + first.map(function (r) { return tierCard(r, tier, peakTier, Math.max(top, peak)); }).join("") + '</div>';
+    h += '<div class="sect" id="new-tiers"><h2>Tiers 121–' + MAX_TIER + '</h2><span class="new">NEW THIS EXPANSION</span><span>' + rest.length + ' new rewards</span></div><div class="track">' + rest.map(function (r) { return tierCard(r, tier, peakTier, Math.max(top, peak)); }).join("") + '</div>';
+
     var titles = have.filter(function (r) { return r.type === "title"; });
     var frames = have.filter(function (r) { return r.type === "frame" || r.frame; }).map(function (r) { return r.frame || r.v; });
     h += '<h2>Show off</h2><div class="equip"><div class="preview" id="preview"></div>' +
@@ -169,8 +298,28 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     el.innerHTML = av + '<div><div style="font-weight:700;font-size:18px">' + esc(S.myName()) + '</div>' + (t ? '<span class="ttl">' + esc(t) + '</span>' : "") + '</div>';
   }
   function jumpNext() {
-    var el = document.querySelector(".tier.next") || document.getElementById("tier-" + MAX_TIER);
+    var el = document.querySelector(".tier.cur") || document.querySelector(".tier.next") || document.getElementById("tier-" + MAX_TIER);
     if (el && el.scrollIntoView) el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }
+  function loadPlace() {
+    var season = GrokAuth.etSeason();
+    return S.db().collection("pass").where("season", "==", season).orderBy("xp", "desc").limit(200).get().then(function (snap) {
+      var rows = [];
+      snap.forEach(function (d) { var v = d.data() || {}; rows.push({ uid: d.id, xp: Number(v.xp) || 0 }); });
+      rows.sort(function (a, b) { return b.xp - a.xp; });
+      var idx = -1;
+      rows.forEach(function (r, i) { if (r.uid === S.me()) idx = i; });
+      if (idx < 0) return;
+      var rank = idx + 1;
+      var key = "gg-season-rank-" + S.me() + "-" + season;
+      var prev = Number(ls(key)) || 0;
+      var drop = prev && rank > prev ? rank - prev : 0;
+      // Keep the best (lowest) rank seen so a later drop is visible, but update stored rank to current after showing.
+      place = { rank: rank, total: rows.length, drop: drop };
+      if (!prev || rank < prev) lsSet(key, String(rank));
+      else if (rank > prev) { /* keep previous best rank so the drop stays visible */ }
+      if (window.__passReady) render();
+    }).catch(function () {});
   }
   document.addEventListener("change", function (e) { if (e.target.id === "eq-title" || e.target.id === "eq-frame") paintPreview(); });
   document.addEventListener("click", function (e) {
@@ -184,10 +333,12 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   });
   S.init().then(function (ok) {
     if (!ok) { $("body").innerHTML = '<div class="empty">The Season Pass works on the online site after you sign in.</div>'; return; }
-    S.db().collection("pass").doc(S.me()).get().then(function (s) { if (s.exists) pass = s.data(); render(); window.__passReady = true; if (!scrolled) { scrolled = true; setTimeout(jumpNext, 300); } }).catch(function () { render(); });
-    GrokAuth.onPass(function (p) { pass = p; if (window.__passReady) render(); });
+    S.db().collection("pass").doc(S.me()).get().then(function (s) { if (s.exists) pass = s.data(); render(); window.__passReady = true; loadPlace(); }).catch(function () { render(); });
+    GrokAuth.onPass(function (p) { pass = p; if (window.__passReady) { render(); loadPlace(); } });
+    S.db().collection("pass").doc(S.me()).onSnapshot(function (s) { if (s.exists) { pass = s.data(); if (window.__passReady) { render(); loadPlace(); } } });
   });
 })();
 </script>
+
 </body>
 </html>

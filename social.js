@@ -6,7 +6,7 @@
     "#111111", "#e11d48", "#f97316", "#eab308", "#16a34a", "#0d9488",
     "#0284c7", "#2563eb", "#7c3aed", "#c026d3", "#db2777", "#78716c"
   ];
-  // Season pass track: 120 tiers, 250 XP each (tiers 61-120 added in v2.4.94). Cosmetic only.
+  // Season pass track: 180 tiers, 250 XP each (tiers 61-120 added in v2.4.94, tiers 121-180 in the monthly expansion preview). Cosmetic only.
   var TIER_XP = 250;
   var REWARDS = [
     { tier: 1, type: "title", v: "Rookie" }, { tier: 2, type: "color", v: "#22d3ee", label: "Cyan avatar" },
@@ -118,7 +118,68 @@
     { tier: 117, type: "frame", v: "radiant", label: "Radiant frame" },
     { tier: 118, type: "title", v: "Timeless" },
     { tier: 119, type: "color", v: "#fda4af", label: "Blush avatar" },
-    { tier: 120, type: "title", v: "Prestige", frame: "prestige", label: "Prestige title + frame" }
+    { tier: 120, type: "title", v: "Prestige", frame: "prestige", label: "Prestige title + frame" },
+    // Tiers 121-180: monthly season expansion. Cosmetic only.
+    { tier: 121, type: "color", v: "#22c55e", label: "Fern avatar" },
+    { tier: 122, type: "frame", v: "meteor", label: "Meteor frame" },
+    { tier: 123, type: "title", v: "Vanguard" },
+    { tier: 124, type: "color", v: "#f43f5e", label: "Cherry avatar" },
+    { tier: 125, type: "title", v: "Pathfinder", frame: "copper", label: "Pathfinder title + Copper frame" },
+    { tier: 126, type: "color", v: "#38bdf8", label: "Glacier blue avatar" },
+    { tier: 127, type: "frame", v: "jade", label: "Jade frame" },
+    { tier: 128, type: "title", v: "Marauder" },
+    { tier: 129, type: "color", v: "#c084fc", label: "Lilac avatar" },
+    { tier: 130, type: "title", v: "Warlord Supreme", frame: "crimson", label: "Warlord Supreme title + Crimson frame" },
+    { tier: 131, type: "color", v: "#fbbf24", label: "Marigold avatar" },
+    { tier: 132, type: "frame", v: "sapphire", label: "Sapphire frame" },
+    { tier: 133, type: "title", v: "Sentinel" },
+    { tier: 134, type: "color", v: "#2dd4bf", label: "Aquamarine avatar" },
+    { tier: 135, type: "title", v: "High Roller", frame: "velvet", label: "High Roller title + Velvet frame" },
+    { tier: 136, type: "color", v: "#fb7185", label: "Flamingo avatar" },
+    { tier: 137, type: "frame", v: "onyxgold", label: "Onyx gold frame" },
+    { tier: 138, type: "title", v: "Renegade" },
+    { tier: 139, type: "color", v: "#a3e635", label: "Chartreuse glow avatar" },
+    { tier: 140, type: "title", v: "Overlord Prime", frame: "solarflare", label: "Overlord Prime title + Solar flare frame" },
+    { tier: 141, type: "color", v: "#818cf8", label: "Periwinkle avatar" },
+    { tier: 142, type: "frame", v: "aurora2", label: "Northern lights frame" },
+    { tier: 143, type: "title", v: "Paragon Prime" },
+    { tier: 144, type: "color", v: "#f97316", label: "Pumpkin avatar" },
+    { tier: 145, type: "title", v: "Titanborn", frame: "obsidian", label: "Titanborn title + Obsidian frame" },
+    { tier: 146, type: "color", v: "#06b6d4", label: "Cyan storm avatar" },
+    { tier: 147, type: "frame", v: "rosegold", label: "Rose gold frame" },
+    { tier: 148, type: "title", v: "Ironclad" },
+    { tier: 149, type: "color", v: "#e879f9", label: "Orchid flare avatar" },
+    { tier: 150, type: "title", v: "Mythbreaker", frame: "mythic", label: "Mythbreaker title + Mythic frame" },
+    { tier: 151, type: "color", v: "#84cc16", label: "Sprout avatar" },
+    { tier: 152, type: "frame", v: "glacier", label: "Glacier frame" },
+    { tier: 153, type: "title", v: "Starborn" },
+    { tier: 154, type: "color", v: "#f472b6", label: "Bubblegum avatar" },
+    { tier: 155, type: "title", v: "Eclipse King", frame: "eclipse2", label: "Eclipse King title + Total eclipse frame" },
+    { tier: 156, type: "color", v: "#60a5fa", label: "Cornflower avatar" },
+    { tier: 157, type: "frame", v: "ember2", label: "Wildfire frame" },
+    { tier: 158, type: "title", v: "Nightfall" },
+    { tier: 159, type: "color", v: "#fde047", label: "Lemon avatar" },
+    { tier: 160, type: "title", v: "Grandmaster", frame: "grandmaster", label: "Grandmaster title + Grandmaster frame" },
+    { tier: 161, type: "color", v: "#34d399", label: "Seafoam avatar" },
+    { tier: 162, type: "frame", v: "plasma2", label: "Ion frame" },
+    { tier: 163, type: "title", v: "Apex Hunter" },
+    { tier: 164, type: "color", v: "#c026d3", label: "Orchid night avatar" },
+    { tier: 165, type: "title", v: "Celestial King", frame: "starlight", label: "Celestial King title + Starlight frame" },
+    { tier: 166, type: "color", v: "#fb923c", label: "Apricot avatar" },
+    { tier: 167, type: "frame", v: "diamond2", label: "Blue diamond frame" },
+    { tier: 168, type: "title", v: "Worldbreaker" },
+    { tier: 169, type: "color", v: "#ef4444", label: "Lava red avatar" },
+    { tier: 170, type: "title", v: "Immortal King", frame: "immortal", label: "Immortal King title + Immortal frame" },
+    { tier: 171, type: "color", v: "#14b8a6", label: "Deep teal avatar" },
+    { tier: 172, type: "frame", v: "galaxy2", label: "Deep galaxy frame" },
+    { tier: 173, type: "title", v: "Eternal" },
+    { tier: 174, type: "color", v: "#a855f7", label: "Royal purple avatar" },
+    { tier: 175, type: "title", v: "Ascendant Prime", frame: "halo", label: "Ascendant Prime title + Halo frame" },
+    { tier: 176, type: "color", v: "#facc15", label: "Pure gold avatar" },
+    { tier: 177, type: "frame", v: "prism2", label: "Spectrum frame" },
+    { tier: 178, type: "title", v: "Legendborn" },
+    { tier: 179, type: "color", v: "#f0abfc", label: "Stardust avatar" },
+    { tier: 180, type: "title", v: "Immortal Legend", frame: "legend180", label: "Immortal Legend title + frame" }
   ];
   var db = null, me = null, myName = "";
   var profCache = {}, profWaiters = {};
@@ -214,7 +275,31 @@
       ".gg-av[data-frame=radiant]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fde68a,0 0 0 6px #fb7185,0 0 18px 6px rgba(253,230,138,.8);}" +
       ".gg-av[data-frame=prestige]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #facc15,0 0 0 6px #fff,0 0 0 8px #7c3aed,0 0 20px 7px rgba(250,204,21,.85);}" +
       ".gg-av[data-frame=goat]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #ff3fb4,0 0 0 6px #27e6ff,0 0 16px 5px rgba(255,63,180,.75);}" +
-      ".gg-av[data-frame=neon]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #22d3ee,0 0 10px 3px rgba(34,211,238,.6);}";
+      ".gg-av[data-frame=neon]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #22d3ee,0 0 10px 3px rgba(34,211,238,.6);}" +
+      ".gg-av[data-frame=meteor]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fb923c,0 0 0 6px #fde68a,0 0 12px 4px rgba(251,146,60,.7);}" +
+      ".gg-av[data-frame=copper]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #b45309,0 0 0 6px #fdba74;}" +
+      ".gg-av[data-frame=jade]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #10b981,0 0 10px 3px rgba(16,185,129,.6);}" +
+      ".gg-av[data-frame=crimson]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #991b1b,0 0 0 6px #f87171,0 0 14px 4px rgba(248,113,113,.7);}" +
+      ".gg-av[data-frame=sapphire]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #1e40af,0 0 0 6px #60a5fa,0 0 12px 4px rgba(96,165,250,.6);}" +
+      ".gg-av[data-frame=velvet]{box-shadow:0 0 0 2px #f5d0fe,0 0 0 5px #581c87,0 0 12px 4px rgba(168,85,247,.6);}" +
+      ".gg-av[data-frame=onyxgold]{box-shadow:0 0 0 2px #d4a017,0 0 0 5px #050505,0 0 0 7px #d4a017;}" +
+      ".gg-av[data-frame=solarflare]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #f97316,0 0 0 6px #fde047,0 0 16px 6px rgba(253,224,71,.75);}" +
+      ".gg-av[data-frame=aurora2]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #22c55e,0 0 0 6px #22d3ee,0 0 0 8px #a855f7,0 0 14px 5px rgba(34,211,238,.6);}" +
+      ".gg-av[data-frame=obsidian]{box-shadow:0 0 0 2px #6b7280,0 0 0 5px #030712,0 0 0 7px #4b5563,0 0 12px 4px rgba(107,114,128,.6);}" +
+      ".gg-av[data-frame=rosegold]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fda4af,0 0 0 6px #fbcfe8,0 0 12px 4px rgba(253,164,175,.7);}" +
+      ".gg-av[data-frame=mythic]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #7c3aed,0 0 0 6px #f0abfc,0 0 0 8px #7c3aed,0 0 16px 5px rgba(240,171,252,.7);}" +
+      ".gg-av[data-frame=glacier]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #e0f2fe,0 0 0 6px #38bdf8,0 0 14px 5px rgba(186,230,253,.8);}" +
+      ".gg-av[data-frame=eclipse2]{box-shadow:0 0 0 2px #f97316,0 0 0 5px #000,0 0 0 7px #f97316,0 0 18px 6px rgba(249,115,22,.75);}" +
+      ".gg-av[data-frame=ember2]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #ef4444,0 0 0 6px #fbbf24,0 0 0 8px #ef4444,0 0 14px 5px rgba(239,68,68,.7);}" +
+      ".gg-av[data-frame=grandmaster]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #facc15,0 0 0 6px #111827,0 0 0 8px #facc15,0 0 16px 5px rgba(250,204,21,.75);}" +
+      ".gg-av[data-frame=plasma2]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #67e8f9,0 0 0 6px #2563eb,0 0 14px 5px rgba(103,232,249,.75);}" +
+      ".gg-av[data-frame=starlight]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fff,0 0 0 6px #c7d2fe,0 0 18px 6px rgba(199,210,254,.85);}" +
+      ".gg-av[data-frame=diamond2]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #bfdbfe,0 0 0 6px #3b82f6,0 0 14px 5px rgba(147,197,253,.8);}" +
+      ".gg-av[data-frame=immortal]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #fef3c7,0 0 0 6px #f59e0b,0 0 0 8px #fff,0 0 18px 6px rgba(245,158,11,.75);}" +
+      ".gg-av[data-frame=galaxy2]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #1e1b4b,0 0 0 6px #7c3aed,0 0 0 8px #ec4899,0 0 16px 5px rgba(124,58,237,.7);}" +
+      ".gg-av[data-frame=halo]{box-shadow:0 0 0 3px #12051f,0 0 0 5px #fef9c3,0 0 20px 8px rgba(254,249,195,.85);}" +
+      ".gg-av[data-frame=prism2]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #ef4444,0 0 0 6px #22c55e,0 0 0 8px #3b82f6,0 0 14px 5px rgba(59,130,246,.6);}" +
+      ".gg-av[data-frame=legend180]{box-shadow:0 0 0 2px #12051f,0 0 0 4px #facc15,0 0 0 6px #fff,0 0 0 8px #db2777,0 0 0 10px #7c3aed,0 0 22px 8px rgba(250,204,21,.85);}";
     document.head.appendChild(css);
   }
 
@@ -386,6 +471,7 @@
     COLORS: COLORS,
     REWARDS: REWARDS,
     TIER_XP: TIER_XP,
+    MAX_TIER: 180,
     unlocked: function (top) { return REWARDS.filter(function (r) { return r.tier * TIER_XP <= (top || 0); }); },
     report: function (uid, name, reason, details, context) {
       var day = GrokAuth.etDay();

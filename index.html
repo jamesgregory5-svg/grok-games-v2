@@ -205,6 +205,8 @@
       .foot { margin-top:clamp(3px,0.6vh,8px); }
     }
   </style>
+<link rel="stylesheet" id="gg-crimson-css" href="v2/crimson.css?v=2.4.122">
+<script defer src="v2/crimson.js?v=2.4.122"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -331,7 +333,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.121";
+    const HUB_BUILD = "2.4.122";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -758,7 +760,7 @@
           var chip = document.getElementById("pass-chip");
           if (!chip || !p) return;
           var xp = p.season === GrokAuth.etSeason() ? p.xp : 0;
-          chip.textContent = "Tier " + Math.min(20, Math.floor(xp / 250)) + " · " + (p.n || 0) + "-day streak";
+          chip.textContent = "Tier " + Math.min(180, Math.floor(xp / 250)) + " · " + (p.n || 0) + "-day streak";
         });
       } else {
         userbar.classList.add("hidden");
@@ -815,11 +817,15 @@
       try {
         var db = GrokAuth.firestore && GrokAuth.firestore();
         if (!db) { list.innerHTML = '<li class="lbmsg">Standings are on the online site.</li>'; return; }
-        db.collection("pass").where("season", "==", GrokAuth.etSeason()).orderBy("xp", "desc").limit(5).get().then(function (snap) {
+        var q5 = db.collection("pass").where("season", "==", GrokAuth.etSeason()).orderBy("xp", "desc").limit(5);
+        var paint5 = function (snap) {
           var rows = [];
           snap.forEach(function (d) { var v = d.data() || {}; if (v.xp > 0) rows.push('<li><i>' + (rows.length + 1) + '</i>' + escHtml(v.name || "Player") + '<em>' + Number(v.xp).toLocaleString() + ' XP</em></li>'); });
           list.innerHTML = rows.length ? rows.join("") : '<li class="lbmsg">No scores yet this season. Be the first on the board.</li>';
-        }).catch(function () { list.innerHTML = '<li class="lbmsg">Standings are unavailable right now.</li>'; });
+        };
+        // Live: repaint when anyone's Season XP changes, including when it goes down.
+        if (q5.onSnapshot) q5.onSnapshot(paint5, function () { list.innerHTML = '<li class="lbmsg">Standings are unavailable right now.</li>'; });
+        else q5.get().then(paint5).catch(function () { list.innerHTML = '<li class="lbmsg">Standings are unavailable right now.</li>'; });
       } catch (e) { list.innerHTML = '<li class="lbmsg">Standings are unavailable right now.</li>'; }
     }
 

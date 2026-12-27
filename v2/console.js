@@ -70,7 +70,7 @@
       '<p class="cd-explain">XP is season points. Use XP to move up the Season Pass and buy items in the Shop.</p>' +
       '<div class="cd-stats"><strong class="cd-current">Loading XP…</strong><strong class="cd-tier"></strong><span class="cd-next"></span></div>' +
       '<div class="cd-meter" role="progressbar" aria-label="Progress to next tier" aria-valuemin="0" aria-valuemax="250" aria-valuenow="0"><i></i></div>' +
-      '<p class="cd-tiernote">Every 250 XP moves you up one tier, up to tier 20. Buying from the Shop subtracts XP, which can lower your tier.</p>' +
+      '<p class="cd-tiernote">Every 250 XP moves you up one tier, up to tier 180. Buying from the Shop subtracts XP, which can lower your tier.</p>' +
       '<div class="cd-xpinfo"></div></section>';
     h.addEventListener("click", function (e) {
       var b = e.target.closest("[data-xp-nav]"); if (!b) return;
@@ -88,10 +88,10 @@
       return;
     }
     var xp = Math.max(0, Math.floor(Number(value) || 0));
-    var tier = Math.min(20, Math.floor(xp / 250));
-    var max = tier >= 20, progress = max ? 250 : xp % 250;
+    var tier = Math.min(180, Math.floor(xp / 250));
+    var max = tier >= 180, progress = max ? 250 : xp % 250;
     box.querySelector(".cd-current").textContent = xp.toLocaleString() + " XP";
-    box.querySelector(".cd-tier").textContent = "Tier " + tier + " of 20";
+    box.querySelector(".cd-tier").textContent = "Tier " + tier + " of 180";
     box.querySelector(".cd-next").textContent = max ? "You've reached the highest tier!" : (250 - progress).toLocaleString() + " XP until tier " + (tier + 1);
     var meter = box.querySelector(".cd-meter");
     meter.setAttribute("aria-valuenow", String(progress));
@@ -488,10 +488,18 @@
       else { var pb = document.querySelector("#gg-xp-pill b"); if (pb && /\d/.test(pb.textContent || "")) txt = pb.textContent.trim(); }
       if (txt === null) { if (!b.textContent) b.style.display = "none"; return; }
       updateProgress(Number(String(txt).replace(/,/g, "")));
+      try {
+        var peakXp = Number(String(txt).replace(/,/g, "")) || 0;
+        var peakUid = GA && GA.currentUid && GA.currentUid();
+        if (peakUid && GA.etSeason) {
+          var pk = "gg-season-peak-" + peakUid + "-" + GA.etSeason();
+          if (peakXp > (Number(localStorage.getItem(pk)) || 0)) localStorage.setItem(pk, String(peakXp));
+        }
+      } catch (e) {}
       b.textContent = txt + " XP";
       b.style.display = "";
       var chip = document.getElementById("pass-chip");
-      if (chip && p && GA) chip.textContent = "Tier " + Math.min(20, Math.floor(Math.max(0, sx + adj) / 250)) + " \u00b7 " + (p.n || 0) + "-day streak";
+      if (chip && p && GA) chip.textContent = "Tier " + Math.min(180, Math.floor(Math.max(0, sx + adj) / 250)) + " \u00b7 " + (p.n || 0) + "-day streak";
     };
     tick(); setInterval(tick, 1500);
     if (window.GrokAuth && GrokAuth.onPass) GrokAuth.onPass(tick);
