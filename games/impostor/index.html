@@ -409,7 +409,17 @@ function mySecretKnowsWord() { return !isImp(ME); }
 
 /* ======================= AUTHORITATIVE ENGINE (runs on host / solo) ======================= */
 let botPlan = {};   // id -> { at, fn }
-function addChat(name, text, sys) {
+let impApiPosting = false, impChatCapture = null, impDirectPending = 0;
+function impPremiumChat() { return !!(window.GrokPremium && GrokPremium.botsOn()); }
+function addChat(name, text, sys, human) {
+  if (!sys && name && !human && !impApiPosting && isHost && impPremiumChat()) {
+    const bot = plist().find(p => p.bot && p.name === name);
+    if (bot) {
+      if (impChatCapture) impChatCapture.push(bot.id);
+      else impPremiumSay(bot.id, null);
+      return;
+    }
+  }
   S.chat = S.chat || [];
   S.chat.push({ name: name || "", text: String(text).slice(0, 160), sys: !!sys, at: now() });
   if (S.chat.length > 80) S.chat = S.chat.slice(-80);
@@ -419,6 +429,7 @@ function addChat(name, text, sys) {
 let impChain = 0, impChainAt = 0, impFollowAt = 0;
 function impBotFollow(name, text) {
   const L = window.GrokBotLines; if (!L || !S) return;
+  if (impPremiumChat()) return;
   if (aiSuppressFollow) return;
   const speaker = plist().find(p => p.bot && p.name === name);
   if (!speaker) return;
@@ -848,6 +859,132 @@ function applyExplanation(senderId, rawText) {
 }
 
 function scheduleBotReplies(senderId, rawText) {
+  if (!impPremiumChat()) return impRegularBotReplies(senderId, rawText);
+  const sender = P(senderId);
+  const living = S.status === "playing" ? alive() : plist().map(p => p.id);
+  const bots = living.filter(id => P(id).bot && id !== senderId);
+  if (!bots.length) return;
+
+  // Keep the regular game logic (evidence, accusations, votes), but never its canned chat.
+  const previousPlan = botPlan;
+  const captured = [];
+  const queued = {};
+  botPlan = queued;
+  impChatCapture = captured;
+  try {
+    lastBotReplyAt = 0;
+    impRegularBotReplies(senderId, rawText);
+  } catch (e) {
+    console.warn(e);
+  } finally {
+    impChatCapture = null;
+    botPlan = previousPlan;
+    lastBotReplyAt = now();
+  }
+  Object.keys(queued).forEach(k => {
+    const item = queued[k];
+    botPlan[k] = {
+      at: item.at,
+      fn: () => {
+        const prev = impChatCapture;
+        impChatCapture = [];
+        try { item.fn(); } finally { impChatCapture = prev; }
+      }
+    };
+  });
+
+  const low = " " + norm(rawText) + " ";
+  const named = bots.find(id => {
+    const n = norm(P(id).name);
+    return n && low.includes(" " + n + " ");
+  });
+  const responder = named || captured.find(id => bots.includes(id)) || pick(bots);
+  impLastBotChat = now();
+  impPremiumSay(responder, { name: sender.name || "Player", text: String(rawText || "") });
+}
+
+async function impPremiumSay(id, direct, context) {
+  if (!S || !S.players[id] || !impPremiumChat()) return;
+  const game = S, round = S.round || 0, created = S.createdAt;
+  const bot = P(id);
+  const playing = S.status === "playing";
+  const styles = {
+    asshole: "Cocky and lightly sarcastic, but still give a clear, relevant answer.",
+    dumbass: "Playful and a little goofy, but understand the message and give a sensible answer.",
+    goodboy: "Friendly and supportive.",
+    average: "Casual and friendly."
+  };
+  const style = styles[impPers(id)] || styles.average;
+  let role = "The game is " + (S.status === "over" ? "over." : S.status === "lobby" ? "in the lobby before starting." : "in progress.");
+  if (playing) {
+    role = isImp(id)
+      ? "You are the Impostor and do not know the secret word. Blend in and do not reveal your role."
+      : "You are Crew. The secret word is " + JSON.stringify(S.word || "") + ".";
+    role += " Never say or reveal the secret word.";
+  }
+  const arr = x => !x ? [] : Array.isArray(x) ? x : Object.values(x);
+  const clues = arr(S.clues).slice(-12).map(c => P(c.by).name + ": " + (c.skip ? "(skip)" : c.text)).join("; ").slice(-600);
+  const history = arr(S.chat).filter(c => !c.sys).slice(-10).map(c => c.name + ": " + c.text).join(" | ").slice(-1000);
+  const players = plist().map(p => p.name + (playing && !alive().includes(p.id) ? " (out)" : "")).join(", ");
+  let prompt = "You are " + bot.name + ", a player in the word deduction game Impostor on Grok Games. " +
+    "Personality: " + style + " Write one natural, complete chat message of 5 to 25 words. " +
+    "Output only the chat message, without your name or surrounding quotes. Never use slurs.\n" +
+    role + " Phase: " + S.phase + ". Players: " + players + ".\n" +
+    "Clues: " + (clues || "none") + ".\nRecent chat: " + (history || "none") + ".\n";
+  if (direct) {
+    prompt += "Respond directly to this message from " + direct.name + ". Understand casual texting and slang: " +
+      "\"wsp\", \"wsg\", \"sup\" and \"wassup\" mean \"what's up?\". " +
+      "If it is a greeting or casual question, answer that greeting or question normally before changing the subject. " +
+      "If it is about the game, answer based on the clues and chat.\n" +
+      direct.name + " said: " + JSON.stringify(direct.text);
+  } else {
+    prompt += "Start or continue a natural conversation about the current game situation. " +
+      (context ? String(context).slice(0, 300) : "Do not repeat something already said in the recent chat.");
+  }
+
+  if (direct) impDirectPending++;
+  try {
+    let reply = "";
+    for (let attempt = 0; attempt < (direct ? 2 : 1); attempt++) {
+      const api = await GrokPremium.askBot("impostor", prompt, { timeout: direct ? 10000 : 8000, directChat: !!direct });
+      if (!api) break;
+      reply = GrokPremium.cleanLine ? GrokPremium.cleanLine(api, 160) : String(api).trim().slice(0, 160);
+      const current = S;
+      if (!current || current !== game || (current.round || 0) !== round || current.createdAt !== created) return;
+      if (current.status === "playing" && current.word && mentionsWord(reply, current.word)) reply = "";
+      if (/^(dumb|dumbass|asshole|good ?boy|average|k|ok|huh)[.!?]*$/i.test(reply)) reply = "";
+      if (reply) break;
+      prompt += "\nYour previous answer was unusable. Give a complete conversational sentence and do not reveal any secret word.";
+    }
+    if (!S || S !== game || (S.round || 0) !== round || S.createdAt !== created || !S.players[id]) return;
+    if (!direct && S.status === "playing" && !alive().includes(id)) return;
+    impApiPosting = true;
+    const prev = aiSuppressFollow;
+    aiSuppressFollow = true;
+    try {
+      if (reply) {
+        addChat(P(id).name, reply);
+        impLastBotChat = now();
+      } else if (direct) {
+        addChat("", "AI chat couldn't reply right now. Try sending your message again.", true);
+      }
+    } finally {
+      impApiPosting = false;
+      aiSuppressFollow = prev;
+    }
+    publish();
+  } catch (e) {
+    console.warn(e);
+    if (direct && S === game && (S.round || 0) === round) {
+      addChat("", "AI chat couldn't reply right now. Try sending your message again.", true);
+      publish();
+    }
+  } finally {
+    if (direct) impDirectPending--;
+  }
+}
+
+function impRegularBotReplies(senderId, rawText) {
   const tNow = now();
   if (tNow - lastBotReplyAt < 1100) return;
   const sender = P(senderId);
@@ -1191,7 +1328,7 @@ function applyAction(uid, a) {
       const text = String(a.text || "").trim().slice(0, 140); if (!text) break;
       // during clue phase, block revealing the word in chat
       if (S.status === "playing" && S.phase !== "over" && !isImp(uid) && mentionsWord(text, S.word)) { notifyPlayer(uid, "Don't say the secret word!"); break; }
-      addChat(p.name, text); publish();
+      addChat(p.name, text, false, true); publish();
       if (!p.bot) scheduleBotReplies(uid, text);
       break;
     }
@@ -1481,6 +1618,15 @@ function aiSafe(text) {
 let aiSuppressFollow = false;
 function aiSay(id, text, event) {
   if (!S || !S.players[id] || !alive().includes(id)) return;
+  if (impPremiumChat() && S.players[id].bot) {
+    if (event) aiRecord(id, event.type, event.target);
+    if (impChatCapture) { impChatCapture.push(id); return; }
+    impLastBotChat = now();
+    // Keep ambient discussion from flooding the conversation while a player is waiting.
+    if (impDirectPending) return;
+    impPremiumSay(id, null, "Discuss the clues and who seems suspicious, or defend yourself if you were accused.");
+    return;
+  }
   let safe = aiSafe(text);
   const recent = (S.chat || []).slice(-8).filter(c => !c.sys);
   if (recent.some(c => c.text === safe)) {
@@ -1497,18 +1643,6 @@ function aiSay(id, text, event) {
     }
   }
   impLastBotChat = now();
-  if (window.GrokPremium && GrokPremium.botsOn() && S.players[id].bot) {
-    const lastHuman = (S.chat || []).slice().reverse().find(c => !c.sys && c.name && c.name !== P(id).name);
-    const phase = S.phase;
-    GrokPremium.chatReply("impostor", (lastHuman && lastHuman.text) || "What do you think?", { bot: P(id).name, info: "phase " + phase + (isImp(id) ? ", you are the Impostor and do not know the word" : ", you are Crew, secret word " + S.word) + ". Clues: " + (S.clues || []).map(c => (P(c.by) ? P(c.by).name : "?") + ": " + c.text).join("; ") }).then(api => {
-      if (!S || !S.players[id]) return;
-      aiSuppressFollow = true;
-      try { addChat(P(id).name, api ? aiSafe(api) : safe); } finally { aiSuppressFollow = false; }
-      publish();
-    });
-    impLastBotChat = now();
-    return;
-  }
   aiSuppressFollow = true;
   try { addChat(P(id).name, safe); } finally { aiSuppressFollow = false; }
   if (event) aiRecord(id, event.type, event.target);

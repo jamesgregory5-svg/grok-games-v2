@@ -95,6 +95,7 @@
     return fetch(url, opts).then(function (r) { clearTimeout(timer); return r; }, function (e) { clearTimeout(timer); throw e; });
   }
   var callTimes = [];
+  var directChatTimes = [];
   function budgetOk() {
     var now = Date.now();
     callTimes = callTimes.filter(function (t) { return now - t < 60000; });
@@ -135,7 +136,12 @@
     opts = opts || {};
     await ready();
     if (!state.premium || !state.uid) return null;
-    if (!budgetOk()) return null;
+    if (opts.directChat && game === "impostor") {
+      var ct = Date.now();
+      directChatTimes = directChatTimes.filter(function (t) { return ct - t < 60000; });
+      if (directChatTimes.length >= 20) return null;
+      directChatTimes.push(ct);
+    } else if (!budgetOk()) return null;
     var token = await idToken();
     if (!token) return null;
     var body = { kind: "bot", game: String(game || "game").slice(0, 24), uid: state.uid, prompt: String(prompt || "").slice(0, 3000), ts: Date.now(),
