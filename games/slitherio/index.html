@@ -206,7 +206,12 @@ Snake.prototype.reset = function (x, y, a, len) {
   for (var i = n; i >= 0; i--) this.push(x - Math.cos(a) * i * SPACING, y - Math.sin(a) * i * SPACING);
   this.boostDrop = 0; this.speed = BASE_SPEED;
 };
-Snake.prototype.radius = function () { return 11 + Math.min(13, Math.sqrt(this.len) * 0.55); };
+var MAX_SNAKE_RADIUS = 42;
+Snake.prototype.radius = function () {
+  var l = Math.max(0, this.len);
+  if (l <= 20) return 11 + Math.sqrt(l) * 0.55;
+  return Math.min(MAX_SNAKE_RADIUS, 11 + Math.sqrt(20) * 0.55 + 6.2 * Math.log(1 + (l - 20) / 45));
+};
 Snake.prototype.segCount = function () { return Math.max(6, Math.floor(this.len)); };
 // rebuild segment positions from path (called once per update)
 Snake.prototype.buildSegs = function () {
@@ -372,7 +377,7 @@ function eliteDanger(b, offset) {
     x += Math.cos(a) * speed * step; y += Math.sin(a) * speed * step;
     var weight = 1 / (1 + (k - 1) * .35);
     if (Math.hypot(x, y) > ARENA - 120) danger += 30 * weight;
-    bodyHash.query(x, y, 60, eliteBuf);
+    bodyHash.query(x, y, safe + MAX_SNAKE_RADIUS * 0.85, eliteBuf);
     for (var i = 0; i < eliteBuf.length; i++) {
       var sg = eliteBuf[i]; if (sg.s === b) continue;
       if (Math.hypot(sg.x - x, sg.y - y) < safe + sg.r) { danger += 20 * weight; break; }
@@ -453,7 +458,7 @@ function botThink(b, dt) {
   // danger: look ahead for other bodies
   var look = (70 + r * 3) * (weak ? .8 : 1);
   var ax = b.x + Math.cos(b.a) * look, ay = b.y + Math.sin(b.a) * look;
-  bodyHash.query(ax, ay, look * 0.8, qbuf2);
+  bodyHash.query(ax, ay, Math.max(look * 0.8, look * 0.7 + MAX_SNAKE_RADIUS * 0.85), qbuf2);
   var danger = null;
   for (var i = 0; i < qbuf2.length; i++) { var sg = qbuf2[i]; if (sg.s === b) continue; if (Math.hypot(sg.x - ax, sg.y - ay) < look * 0.7 + sg.r) { danger = sg; break; } }
   if (danger) {
@@ -530,7 +535,7 @@ function collisions() {
   for (var i = 0; i < snakes.length; i++) {
     var s = snakes[i]; if (s.dead || s.remote) continue;
     var r = s.radius();
-    bodyHash.query(s.x, s.y, r + 30, qbuf2);
+    bodyHash.query(s.x, s.y, r * 0.75 + MAX_SNAKE_RADIUS * 0.85, qbuf2);
     for (var k = 0; k < qbuf2.length; k++) {
       var sg = qbuf2[k]; if (sg.s === s) continue;
       if (Math.hypot(sg.x - s.x, sg.y - s.y) < sg.r + r * 0.75) { killSnake(s, sg.s.remote ? null : sg.s); if (sg.s.remote && s === me) { /* credited remotely */ } break; }
@@ -576,7 +581,7 @@ function render() {
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
   g.fillStyle = "#070b14"; g.fillRect(0, 0, W, H);
   var z = cam.z;
-  var hw = W / 2 / z, hh = H / 2 / z, M = 60;
+  var hw = W / 2 / z, hh = H / 2 / z, M = 100;
   var vx0 = cam.x - hw - M, vy0 = cam.y - hh - M, vx1 = cam.x + hw + M, vy1 = cam.y + hh + M;
   g.setTransform(DPR * z, 0, 0, DPR * z, DPR * (W / 2 - cam.x * z), DPR * (H / 2 - cam.y * z));
   // background pattern (cached)
