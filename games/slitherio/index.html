@@ -234,15 +234,65 @@ var snakes = [], me = null, remotes = {};
 var BOTNAMES = ["Viper", "Ziggy", "Noodle", "Pixel", "Mochi", "Fang", "Turbo", "Comet", "Jelly", "Razor", "Bubbles", "Echo", "Dash", "Luna", "Bolt", "Kiwi", "Oreo", "Ghost", "Mango", "Sparky", "Neo", "Zippy"];
 
 function spawnBot(b) {
-  var p = randInArena(400);
+  var len;
+  if (b.tier === "elite") len = 360 + Math.random() * 80;
+  else if (b.tier === "weak") len = 11 + Math.random() * 14;
+  else if (b.tier === "average") len = 40 + Math.random() * 80;
+  else len = 12 + Math.random() * Math.random() * 140;
+  var p = randInArena(400), a = Math.random() * TAU;
+  if (b.tier === "elite") {
+    var half = len * SEG_STEP / 2;
+    for (var tries = 0; tries < 30; tries++) {
+      var mid = randInArena(1800);
+      a = Math.random() * TAU;
+      p = [mid[0] + Math.cos(a) * half, mid[1] + Math.sin(a) * half];
+      var clear = true;
+      for (var j = 0; j < snakes.length && clear; j++) {
+        var o = snakes[j]; if (o === b || o.dead) continue;
+        var gap = o === me ? 650 : 100;
+        for (var k = 0; k <= 20; k++) {
+          var f = k / 20 * len * SEG_STEP;
+          if (Math.hypot(o.x - (p[0] - Math.cos(a) * f), o.y - (p[1] - Math.sin(a) * f)) < gap) { clear = false; break; }
+        }
+      }
+      if (clear) break;
+    }
+  } else {
+    for (var t = 0; t < 12; t++) {
+      var blocked = false;
+      for (var e = 0; e < snakes.length && !blocked; e++) {
+        var big = snakes[e];
+        if (big === b || big.dead || big.tier !== "elite") continue;
+        for (var q = 0; q < big.drawn; q += 4) {
+          if (Math.hypot(p[0] - big.segs[q * 2], p[1] - big.segs[q * 2 + 1]) < 180) { blocked = true; break; }
+        }
+      }
+      if (!blocked) break;
+      p = randInArena(400);
+    }
+  }
   b.skin = (Math.random() * SKINS.length) | 0;
-  b.reset(p[0], p[1], Math.random() * TAU, 12 + Math.random() * Math.random() * 140);
+  b.reset(p[0], p[1], a, len);
   b.buildSegs();
   b.ai = b.ai || {}; b.ai.t = 0; b.ai.boostT = 0; b.ai.wander = Math.random() * TAU;
+  b.ai.huntT = 0; b.ai.prey = null;
 }
 function makeBots() {
   for (var i = snakes.length - 1; i >= 0; i--) if (snakes[i].bot) snakes.splice(i, 1);
-  for (var k = 0; k < BOT_COUNT; k++) { var b = new Snake("bot" + k, BOTNAMES[k % BOTNAMES.length], 0, true); spawnBot(b); snakes.push(b); }
+  var tiers = [];
+  for (var n = 0; n < BOT_COUNT; n++) tiers.push(n === 0 ? "elite" : n <= 8 ? "weak" : "average");
+  for (var m = tiers.length - 1; m > 0; m--) {
+    var z = (Math.random() * (m + 1)) | 0, tmp = tiers[m]; tiers[m] = tiers[z]; tiers[z] = tmp;
+  }
+  var made = [];
+  for (var k = 0; k < BOT_COUNT; k++) {
+    var b = new Snake("bot" + k, BOTNAMES[k % BOTNAMES.length], 0, true);
+    b.tier = tiers[k]; made.push(b);
+  }
+  for (var e = 0; e < made.length; e++) if (made[e].tier === "elite") { spawnBot(made[e]); snakes.push(made[e]); }
+  for (var c = 0; c < made.length; c++) if (made[c].tier !== "elite") { spawnBot(made[c]); snakes.push(made[c]); }
+  for (var d = snakes.length - 1; d >= 0; d--) if (snakes[d].bot) snakes.splice(d, 1);
+  for (var f = 0; f < made.length; f++) snakes.push(made[f]);
 }
 
 // ---------------- game state ----------------
@@ -311,14 +361,97 @@ window.addEventListener("keydown", function (e) { keys[e.code] = true; if (e.cod
 window.addEventListener("keyup", function (e) { keys[e.code] = false; });
 
 // ---------------- AI ----------------
+var eliteBuf = [];
+function eliteDanger(b, offset) {
+  var turn = 4.6 - Math.min(2.2, b.len / 900);
+  var a = b.a, x = b.x, y = b.y, target = b.a + offset, danger = 0;
+  var speed = Math.max(BASE_SPEED, b.speed || BASE_SPEED), step = .1;
+  var safe = b.radius() * .75 + 16;
+  for (var k = 1; k <= 9; k++) {
+    a += clamp(angDiff(a, target), -turn * step, turn * step);
+    x += Math.cos(a) * speed * step; y += Math.sin(a) * speed * step;
+    var weight = 1 / (1 + (k - 1) * .35);
+    if (Math.hypot(x, y) > ARENA - 120) danger += 30 * weight;
+    bodyHash.query(x, y, 60, eliteBuf);
+    for (var i = 0; i < eliteBuf.length; i++) {
+      var sg = eliteBuf[i]; if (sg.s === b) continue;
+      if (Math.hypot(sg.x - x, sg.y - y) < safe + sg.r) { danger += 20 * weight; break; }
+    }
+  }
+  return danger;
+}
+function eliteThink(b) {
+  var ai = b.ai;
+  if (ai.t > 0) return;
+  ai.t = .08;
+  var desired = b.a, urgent = false, chase = false;
+  foodHash.query(b.x, b.y, 650, qbuf);
+  var best = null, bs = 0;
+  for (var k = 0; k < qbuf.length; k++) {
+    var f = qbuf[k]; if (f.dead) continue;
+    var dd = Math.hypot(f.x - b.x, f.y - b.y) + 1;
+    var fa = Math.atan2(f.y - b.y, f.x - b.x);
+    var sc = (f.v * (f.big ? 3 : 1)) / (dd * (1 + Math.abs(angDiff(b.a, fa)) * .5));
+    if (sc > bs) { bs = sc; best = f; }
+  }
+  if (best) desired = Math.atan2(best.y - b.y, best.x - b.x);
+  else {
+    if (Math.hypot(b.x, b.y) > ARENA - 1000) ai.wander = Math.atan2(-b.y, -b.x);
+    else ai.wander += (Math.random() - .5) * .3;
+    desired = ai.wander;
+  }
+
+  // occasionally cut across the path of a nearby smaller snake
+  ai.huntT = (ai.huntT || 0) - .08;
+  if (ai.huntT <= 0) {
+    ai.prey = null;
+    if (Math.random() < .35) {
+      var pd = 380;
+      for (var i = 0; i < snakes.length; i++) {
+        var o = snakes[i]; if (o === b || o.dead || o.len >= b.len * .8) continue;
+        var od = Math.hypot(o.x - b.x, o.y - b.y);
+        if (od < pd && od > 80 && Math.abs(angDiff(b.a, Math.atan2(o.y - b.y, o.x - b.x))) < 1.2) { pd = od; ai.prey = o; }
+      }
+    }
+    ai.huntT = ai.prey ? 1.2 : 1.5;
+  }
+  var prey = ai.prey;
+  if (prey && !prey.dead && snakes.indexOf(prey) >= 0 && Math.hypot(prey.x - b.x, prey.y - b.y) < 550) {
+    var lead = Math.min(.8, Math.hypot(prey.x - b.x, prey.y - b.y) / BASE_SPEED);
+    var tx = prey.x + Math.cos(prey.a) * (prey.speed || BASE_SPEED) * (lead + .35);
+    var ty = prey.y + Math.sin(prey.a) * (prey.speed || BASE_SPEED) * (lead + .35);
+    desired = Math.atan2(ty - b.y, tx - b.x);
+    chase = true;
+  }
+  if (Math.hypot(b.x, b.y) > ARENA - 400) {
+    desired = Math.atan2(-b.y, -b.x); urgent = true; chase = false;
+  }
+
+  var direct = angDiff(b.a, desired);
+  var offsets = [clamp(direct, -2.6, 2.6), 0, -.4, .4, -.8, .8, -1.3, 1.3, -1.9, 1.9, -2.6, 2.6];
+  var bestOffset = 0, bestCost = Infinity, bestDanger = 0;
+  for (var j = 0; j < offsets.length; j++) {
+    var off = offsets[j], danger = eliteDanger(b, off);
+    var cost = danger * 10 + Math.abs(angDiff(b.a + off, desired)) * (urgent ? 1.5 : 1) + Math.abs(off) * .15;
+    if (cost < bestCost) { bestCost = cost; bestOffset = off; bestDanger = danger; }
+  }
+  b.ta = b.a + bestOffset;
+  var aligned = Math.abs(bestOffset) < .35;
+  var wantBoost = chase || (best && best.big && Math.hypot(best.x - b.x, best.y - b.y) < 300);
+  ai.boostClock = (ai.boostClock || 0) + .08;
+  b.boost = !!(wantBoost && aligned && bestDanger === 0 && !urgent && b.len > 300 && (ai.boostClock % 3) < .6);
+}
+
 function botThink(b, dt) {
   var ai = b.ai; ai.t -= dt;
+  if (b.tier === 'elite') { eliteThink(b); return; }
+  var weak = b.tier === 'weak';
   var r = b.radius();
   // wall avoid
   var d = Math.hypot(b.x, b.y);
   if (d > ARENA - 260) { b.ta = Math.atan2(-b.y, -b.x); b.boost = false; return; }
   // danger: look ahead for other bodies
-  var look = 70 + r * 3;
+  var look = (70 + r * 3) * (weak ? .8 : 1);
   var ax = b.x + Math.cos(b.a) * look, ay = b.y + Math.sin(b.a) * look;
   bodyHash.query(ax, ay, look * 0.8, qbuf2);
   var danger = null;
@@ -332,12 +465,12 @@ function botThink(b, dt) {
     return;
   }
   if (ai.t > 0) return;
-  ai.t = 0.12 + Math.random() * 0.15;
+  ai.t = weak ? 0.3 + Math.random() * 0.25 : 0.12 + Math.random() * 0.15;
   // seek nearest valuable food
-  foodHash.query(b.x, b.y, 380, qbuf);
+  foodHash.query(b.x, b.y, weak ? 250 : 380, qbuf);
   var best = null, bs = 0;
   for (var k = 0; k < qbuf.length; k++) { var f = qbuf[k]; if (f.dead) continue; var dd = Math.hypot(f.x - b.x, f.y - b.y) + 1; var sc = (f.v * (f.big ? 3 : 1)) / dd; if (sc > bs) { bs = sc; best = f; } }
-  if (best) b.ta = Math.atan2(best.y - b.y, best.x - b.x);
+  if (best) b.ta = Math.atan2(best.y - b.y, best.x - b.x) + (weak ? (Math.random() - .5) * .5 : 0);
   else { ai.wander += (Math.random() - 0.5) * 0.8; b.ta = ai.wander; }
   // occasional boost toward big loot
   ai.boostT -= 0.2;

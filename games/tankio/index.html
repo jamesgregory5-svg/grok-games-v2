@@ -587,7 +587,7 @@ function onTankDeath(t, by) {
   } else if (t.bot) {
     feed("<b>" + esc(t.name) + "</b> was destroyed");
     if (by && by !== "shape") creditKill(by, xp, t.name);
-    setTimeout(function () { if (bots[t.id] === t) { t.reset(); t.shield = 0; botBuild(t, Math.random() * 2500); } }, 4000);
+    setTimeout(function () { if (bots[t.id] === t) { t.reset(); t.shield = 0; botBuild(t, botStartScore(t)); } }, 4000);
   }
 }
 function creditKill(by, xp, vname) {
@@ -599,16 +599,23 @@ function creditKill(by, xp, vname) {
 /* ---------- bots ---------- */
 var BOTN = ["Rusty", "Blaster", "Tankette", "Zed", "Grizzly", "Bolt", "Nova", "Kiwi"];
 var BOT_STAT_CAP = 4; // v2.4.22: bots never max out a stat
+// bot0 remains whenever any shared bots exist, so every player sees the same standout
+function botStartScore(t) {
+  if (t.tier === "elite") return lvlScore(30 + Math.floor(Math.random() * 3));
+  if (t.tier === "weak") return Math.random() * 100;
+  if (t.tier === "average") return 300 + Math.random() * 1000;
+  return Math.random() * 1500;
+}
 function botUpgrade(t) {
   if (t.pts() <= 0) return;
   var pref = [5, 6, 3, 1, 4, 7, 0, 2], order = [];
   for (var j = 0; j < 8; j++) { var k = pref[Math.floor(Math.pow(Math.random(), 1.6) * 8)]; if (order.indexOf(k) < 0) order.push(k); }
   for (var q = 0; q < 8; q++) if (order.indexOf(q) < 0) order.push(q);
-  for (var i = 0; i < order.length; i++) { var kk = order[i], cap = (kk === 0 || kk === 1) ? 2 : BOT_STAT_CAP; if (t.st[kk] < cap) { t.upgrade(kk); return; } } // v2.4.43: bots max 2 in regen / max health
+  for (var i = 0; i < order.length; i++) { var kk = order[i], cap = (kk === 0 || kk === 1) ? (t.tier === "elite" && kk === 1 ? 3 : 2) : (t.tier === "elite" ? 5 : BOT_STAT_CAP); if (t.st[kk] < cap) { t.upgrade(kk); return; } } // v2.4.43: bots max 2 in regen / max health
 }
 function botBuild(t, score) {
   t.addScore(score | 0);
-  var spend = Math.floor(t.pts() * (.35 + Math.random() * .3)); // start only partly upgraded
+  var spend = t.tier === "elite" ? t.pts() : Math.floor(t.pts() * (.35 + Math.random() * .3)); // ordinary bots start only partly upgraded
   for (var guard = 0; guard < spend; guard++) botUpgrade(t);
   var c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
   c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
@@ -620,8 +627,9 @@ function syncBots(humans) {
     var id = "bot" + i;
     if (i < want && !bots[id]) {
       var t = new Tank(id, BOTN[i] + " [BOT]", true), src = rbots[id]; t.shield = 0;
-      if (src && !src.dead && src.snaps.length) { var l = src.snaps[src.snaps.length - 1]; t.x = l.x; t.y = l.y; botBuild(t, src.score * .6); t.cls = src.cls; t.hp = t.maxHp() * (src.hp || 1); t.shield = 0; }
-      else botBuild(t, Math.random() * 1500);
+      t.tier = i === 0 ? "elite" : i === 2 ? "weak" : i === 3 ? (Math.random() < .5 ? "weak" : "average") : "average";
+      if (src && !src.dead && src.snaps.length) { var l = src.snaps[src.snaps.length - 1]; t.x = l.x; t.y = l.y; botBuild(t, t.tier === "elite" ? src.score : src.score * .6); t.cls = src.cls; t.hp = t.maxHp() * (src.hp || 1); t.shield = 0; }
+      else botBuild(t, botStartScore(t));
       t.ai = { tx: t.x, ty: t.y, retarget: 0 }; bots[id] = t;
     } else if (i >= want && bots[id]) delete bots[id];
   }
@@ -638,6 +646,12 @@ function botThink(t, dt) {
     ai.duty = .45 + ai.sk * .2;            // share of time spent firing
     ai.dodge = .25 + Math.random() * .25;  // strafe strength
     ai.tgt = null; ai.seen = 0; ai.e = 0; ai.eT = 0; ai.fT = 0; ai.fOn = true; ai.upT = 1.5 + Math.random() * 2;
+    if (t.tier === "elite") {
+      ai.react = .22; ai.turn = 4.6; ai.err = .065; ai.lead = .7; ai.duty = .75; ai.dodge = .65;
+    } else if (t.tier === "weak") {
+      ai.react = .65 + Math.random() * .15; ai.turn = 1.8 + Math.random() * .3; ai.err = .25;
+      ai.lead = .05; ai.duty = .4; ai.dodge = .2;
+    }
   }
   var best = null, bd = 900 * t.view();
   var cands = [];
@@ -646,7 +660,7 @@ function botThink(t, dt) {
   for (var b in bots) if (bots[b] !== t && !bots[b].dead) cands.push({ id: b, x: bots[b].x, y: bots[b].y, hp: 1, vx: bots[b].vx, vy: bots[b].vy });
   cands.forEach(function (c) { var d = Math.hypot(c.x - t.x, c.y - t.y); if (d < bd) { bd = d; best = c; } });
   var input = { mx: 0, my: 0, a: t.a, fire: false, wx: t.x, wy: t.y };
-  var low = t.hp / t.maxHp() < .3;
+  var low = t.hp / t.maxHp() < (t.tier === "elite" ? .35 : .3);
   var want = null;
   if (best) {
     if (ai.tgt !== best.id) { ai.tgt = best.id; ai.seen = 0; }
