@@ -25,8 +25,12 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5;display:none}
 #hud.on{display:block}
 #banner{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;align-items:stretch;filter:drop-shadow(0 6px 18px rgba(0,0,0,.35))}
-#banner .hn{background:#fff;color:#0b1a14;font-weight:900;font-size:24px;min-width:48px;display:grid;place-items:center;padding:0 8px;border-radius:10px 0 0 10px;line-height:1}
+#banner .hn{background:#fff;color:#07140e;font-weight:900;font-size:24px;min-width:48px;display:grid;place-items:center;padding:0 8px;border-radius:10px 0 0 10px;line-height:1}
 #banner .hn small{display:block;font-size:9px;letter-spacing:.14em;font-weight:800;opacity:.6;text-align:center}
+/* hole number stays dark and bold on the white plate; the site theme forces light text otherwise */
+#banner .hn,#banner .hn #bHn{color:#07140e!important;-webkit-text-fill-color:#07140e!important;font-family:Arial,"Helvetica Neue",Helvetica,sans-serif!important}
+#banner .hn #bHn{display:block;font-size:32px;font-weight:900;line-height:1;letter-spacing:0;font-variant-numeric:tabular-nums}
+#banner .hn small{color:#07140e!important;-webkit-text-fill-color:#07140e!important;opacity:.85;font-size:10px}
 #banner .hi{background:var(--pan);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:5px 10px;min-width:130px}
 #banner .hi b{display:block;font-size:13px;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;max-width:46vw;overflow:hidden;text-overflow:ellipsis}
 #banner .hi span{font-size:12px;opacity:.8;font-weight:600;letter-spacing:.04em}
@@ -488,7 +492,7 @@ html,body,button,input,select,textarea{font-family:Outfit,"Helvetica Neue",syste
 <div id="ldr" style="position:fixed;inset:0;z-index:9999;background:#0b1014;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#e8eef2;font:700 28px/1 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.18em;transition:opacity .6s ease"><div>LOADING</div><div style="width:min(420px,70vw)"><div style="height:10px;background:#1a2430;border-radius:999px;overflow:hidden;border:1px solid #2a3a44"><div id="ldrBar" style="height:100%;width:0%;background:linear-gradient(90deg,#3fe0b0,#7cf0d0);border-radius:999px;box-sizing:border-box;transition:none"></div></div><div id="ldrPct" style="margin-top:8px;text-align:center;font:800 14px/1.2 system-ui,sans-serif;letter-spacing:.12em;opacity:.85">0%</div></div></div><div id="fps"></div><div id="gimme"><div class="gb"><b>GIMME</b><span id="gimmeS"></span></div></div>
 <script type="text/x-tour" id="gsrc">
 'use strict';
-const VERSION='v1.16.1';
+const VERSION='v1.16.2';
 const TAU=Math.PI*2,DEG=Math.PI/180;
 const clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,smooth=t=>t*t*(3-2*t);
 const pad=n=>String(n).padStart(2,'0');
@@ -1458,8 +1462,8 @@ void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=normalize(uEye-v
  col+=uSunCol*pow(max(dot(reflect(-uSun,N),V),0.),40.)*.3;col=fogit(col,vP);o=vec4(pow(tm(col),vec3(1./2.2)),1.);}`);
   R.pTr=prog(`
 layout(location=0) in vec4 aP;uniform mat4 uVP;out vec2 vA;void main(){vA=aP.zw;gl_Position=uVP*vec4(aP.xy,0.,1.);}`.replace('vec4(aP.xy,0.,1.)','vec4(aP.xyz,1.)').replace('layout(location=0) in vec4 aP;','layout(location=0) in vec3 aP;layout(location=1) in vec2 aA;').replace('vA=aP.zw;','vA=aA;'),`
-in vec2 vA;out vec4 o;uniform vec3 uTc;uniform float uHead;uniform float uSty;uniform float uDots;
-void main(){float a=abs(vA.y);float glow=exp(-a*a*4.2)*.7;float core=1.-smoothstep(.08,.38,a);if(uSty>.5&&uSty<1.5){if(fract(vA.x*uDots)>.5)discard;}if(uSty>1.5){glow=exp(-a*a*1.8)*1.2;core=1.-smoothstep(.04,.2,a);}float fade=smoothstep(0.,.06,vA.x)*mix(.2,1.,pow(clamp(vA.x/max(uHead,.001),0.,1.),.55));float al=clamp(core+glow*.85,0.,1.);vec3 c=mix(uTc,vec3(1.),.22)*al;if(uSty>2.5){vec3 aur=.5+.5*cos(6.28318*(vec3(vA.x*.8)+vec3(0.,.33,.67)));c=mix(aur,vec3(1.),core*.45)*al;}o=vec4(c*fade,al*fade);}`);
+in vec2 vA;out vec4 o;uniform vec3 uTc;uniform float uHead;uniform float uSty;uniform float uDots;uniform float uTime;
+void main(){float a=abs(vA.y);float glow=exp(-a*a*4.2)*.7;float core=1.-smoothstep(.08,.38,a);if(uSty>.5&&uSty<1.5){if(fract(vA.x*uDots)>.5)discard;}if(uSty>1.5){glow=exp(-a*a*1.8)*1.2;core=1.-smoothstep(.04,.2,a);}float fade=smoothstep(0.,.06,vA.x)*mix(.2,1.,pow(clamp(vA.x/max(uHead,.001),0.,1.),.55));float al=clamp(core+glow*.85,0.,1.);vec3 c=mix(uTc,vec3(1.),.22)*al;if(uSty>2.5){float ph=vA.x*.35-uTime*.55;vec3 aur=.5+.5*cos(6.28318*(vec3(ph)+vec3(0.,.33,.67)));c=mix(aur,vec3(1.),core*.28)*al;}o=vec4(c*fade,al*fade);}`);
   // ---------- buffers ----------
   const vao=(attrs,idx)=>{const v=gl.createVertexArray();gl.bindVertexArray(v);for(const a of attrs){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a.d,a.dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);gl.enableVertexAttribArray(a.loc);gl.vertexAttribPointer(a.loc,a.n,gl.FLOAT,false,0,0);if(a.inst)gl.vertexAttribDivisor(a.loc,1);a.buf=b}
     let ib=null;if(idx){ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW)}gl.bindVertexArray(null);return{v,attrs,ib,n:idx?idx.length:0,it:idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT}};
@@ -1600,7 +1604,7 @@ function glDraw(R,cam,S){
     if(S.ballOn){const b=S.ballPos;const dE=Math.hypot(cam.eye[0]-b[0],cam.eye[1]-b[1],cam.eye[2]-b[2]);const r=Math.max(.0233,dE*.0012*Math.min(S.ballBoost||1,1.3));/* real size; only a slim minimum so a distant ball stays a visible dot */draw(R.ballM,TRS(b[0],b[1],b[2]+r,r,r,r),(G.tod==='night'&&typeof neonRGB==='function'?neonRGB():typeof custBallRGB==='function'?custBallRGB():[1,1,1]),0,G.tod==='night'?2.4:.35)}gl.uniform1f(u.uBallD,0);
     gl.enable(gl.CULL_FACE)}
   // tracer (additive)
-  if(R.tracerN>2){const p=R.pTr;gl.useProgram(p.p);gl.uniformMatrix4fv(p.u.uVP,false,VP);gl.uniform3fv(p.u.uTc,S.tracerCol||[1,.55,.15]);gl.uniform1f(p.u.uHead,S.tracerHead||1);if(p.u.uSty)gl.uniform1f(p.u.uSty,typeof custTrailSty==='function'?custTrailSty():0);if(p.u.uDots)gl.uniform1f(p.u.uDots,R.tracerDots||40);
+  if(R.tracerN>2){const p=R.pTr;gl.useProgram(p.p);gl.uniformMatrix4fv(p.u.uVP,false,VP);gl.uniform3fv(p.u.uTc,S.tracerCol||[1,.55,.15]);gl.uniform1f(p.u.uHead,S.tracerHead||1);if(p.u.uSty)gl.uniform1f(p.u.uSty,typeof custTrailSty==='function'?custTrailSty():0);if(p.u.uTime)gl.uniform1f(p.u.uTime,(performance.now()/1000)%1000);if(p.u.uDots)gl.uniform1f(p.u.uDots,R.tracerDots||40);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);gl.bindVertexArray(R.tracer.v);gl.drawArrays(gl.TRIANGLE_STRIP,0,R.tracerN);gl.depthMask(true);gl.disable(gl.BLEND);gl.enable(gl.CULL_FACE)}
   gl.bindVertexArray(null);
   R.lastVP=VP;return VP}
