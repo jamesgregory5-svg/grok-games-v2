@@ -1378,6 +1378,173 @@
     }, 2500);
   }
 
+  // ---- Additional game leaderboards ----
+  var EXTRA_LB = {
+    "slitherio": {
+      "kind": "high",
+      "max": 1000000
+    },
+    "tankio": {
+      "kind": "high",
+      "max": 100000000
+    },
+    "deeeepio": {
+      "kind": "high",
+      "max": 10000000
+    },
+    "holeio": {
+      "kind": "high",
+      "max": 10000000
+    },
+    "pong": {
+      "kind": "win",
+      "max": 100000
+    },
+    "chess": {
+      "kind": "win",
+      "max": 100000
+    },
+    "uno": {
+      "kind": "win",
+      "max": 100000
+    },
+    "impostor": {
+      "kind": "win",
+      "max": 100000
+    },
+    "hillio": {
+      "kind": "win",
+      "max": 100000
+    },
+    "roast": {
+      "kind": "win",
+      "max": 100000
+    },
+    "casino": {
+      "kind": "high",
+      "max": 1000000000
+    },
+    "asylumsurv": {
+      "kind": "high",
+      "max": 1000000
+    },
+    "asylumtimed": {
+      "kind": "low",
+      "max": 1000000
+    },
+    "plague": {
+      "kind": "low",
+      "max": 100000
+    },
+    "mlb": {
+      "kind": "high",
+      "max": 1000
+    }
+  };
+  var extraSeen = {}, extraQueue = Promise.resolve(), extraMemory = {};
+  function extraWrite(path, game, value, uid, db) {
+    var cfg = EXTRA_LB[game];
+    var name = presenceName();
+    return db.ref(path + "/" + game + "/" + uid).transaction(function (v) {
+      var next;
+      if (cfg.kind === "win") next = (v && typeof v.s === "number" ? v.s : 0) + 1;
+      else if (v && typeof v.s === "number" && (cfg.kind === "low" ? value >= v.s : value <= v.s)) return;
+      else next = value;
+      if (next > cfg.max) return;
+      return { name: name, s: next, at: firebase.database.ServerValue.TIMESTAMP };
+    }).then(function () { return true; }, function () { return false; });
+  }
+  function extraReport(game, value, opts) {
+    opts = opts || {};
+    var cfg = EXTRA_LB[game];
+    if (!cfg) return Promise.resolve();
+    var n = cfg.kind === "win" ? 1 : Number(value);
+    if (!isFinite(n) || n <= 0) return Promise.resolve();
+    n = Math.min(cfg.max, Math.max(1, Math.round(n)));
+    var week = etWeek();
+    var initialUid = fbUser && fbUser.uid;
+    var task = extraQueue.then(function () { return readyPromise; }).then(function () {
+      if (!fbRtdb || !fbUser || accountBlocked) return;
+      var uid = fbUser.uid, db = fbRtdb;
+      if (initialUid && initialUid !== uid) return;
+      if (opts.unique) {
+        var dk = "gg-lb-seen-" + uid + "-" + game;
+        var seen = extraMemory[dk];
+        if (!seen) {
+          try { seen = JSON.parse(localStorage.getItem(dk) || "[]"); } catch (e) { seen = []; }
+          if (!Array.isArray(seen)) seen = [];
+        }
+        var id = String(opts.unique);
+        if (seen.indexOf(id) >= 0) return;
+        seen.push(id);
+        seen = seen.slice(-100);
+        extraMemory[dk] = seen;
+        try { localStorage.setItem(dk, JSON.stringify(seen)); } catch (e) {}
+      }
+      var jobs = [];
+      var paths = [];
+      if (!opts.allOnly) paths.push("lb/w/" + week);
+      paths.push("lb/a");
+      paths.forEach(function (path) {
+        var ck = uid + "/" + path + "/" + game;
+        var prev = extraSeen[ck];
+        if (cfg.kind !== "win" && prev != null && (cfg.kind === "low" ? n >= prev : n <= prev)) return;
+        if (cfg.kind !== "win") extraSeen[ck] = n;
+        jobs.push(extraWrite(path, game, n, uid, db).then(function (ok) {
+          if (!ok && extraSeen[ck] === n) delete extraSeen[ck];
+          return ok;
+        }));
+      });
+      return Promise.all(jobs);
+    }).catch(function () {});
+    // Wins must stay ordered; best scores can also share the queue safely.
+    extraQueue = task;
+    return task;
+  }
+
+  var savedImport = null;
+  function importSavedLeaderboards() {
+    if (savedImport) return savedImport;
+    savedImport = readyPromise.then(function () {
+      if (!fbRtdb || !fbUser || accountBlocked) return;
+      var flag = "gg-lb-imported-v1";
+      try { if (localStorage.getItem(flag)) return; } catch (e) {}
+      var items = [];
+      try {
+        var surv = parseFloat(localStorage.getItem("gg-asylum-best-survival") || "0");
+        if (surv > 0) items.push(["asylumsurv", surv]);
+        var timed = parseFloat(localStorage.getItem("gg-asylum-best-timed") || "0");
+        if (timed > 0) items.push(["asylumtimed", timed]);
+      } catch (e) {}
+      try {
+        var pl = JSON.parse(localStorage.getItem("plague_lb") || "{}"), best = 0;
+        Object.keys(pl || {}).forEach(function (d) {
+          (Array.isArray(pl[d]) ? pl[d] : []).forEach(function (r) {
+            var days = Number(r && r.days);
+            if (days > 0 && (!best || days < best)) best = days;
+          });
+        });
+        if (best > 0) items.push(["plague", best]);
+      } catch (e) {}
+      try {
+        var m = JSON.parse(localStorage.getItem("gg-mlb-gm-save") || "null");
+        var st = m && m.standings && m.standings[String(m.userTeam)];
+        if (st && Number(st.w) > 0) items.push(["mlb", Number(st.w)]);
+      } catch (e) {}
+      return Promise.all(items.map(function (it) { return extraReport(it[0], it[1], { allOnly: true }); })).then(function (results) {
+        var failed = results.some(function (r) { return !r || r.some(function (ok) { return !ok; }); });
+        if (!failed) { try { localStorage.setItem(flag, "1"); } catch (e) {} }
+      });
+    }).catch(function () {});
+    return savedImport;
+  }
+
+  readyPromise.then(function () {
+    try {
+      if (fbUser && fbRtdb && !localStorage.getItem("gg-lb-imported-v1")) importSavedLeaderboards();
+    } catch (e) {}
+  });
+
   // ---- Owner announcement banner (RTDB announce) ----
   function startAnnounceWatch() {
     if (!fbRtdb || !fbUser || presenceState.annOff) return;
@@ -1504,6 +1671,9 @@
     },
     // Leaderboards: game = snake | g2048 | blast | duel | tour18 | tour9.
     reportScore: function (game, s) { try { reportScore(game, s); } catch (e) {} },
+    reportGame: function (game, s) { try { if (EXTRA_LB[game] && EXTRA_LB[game].kind !== "win") return extraReport(game, s); } catch (e) {} },
+    reportWin: function (game, unique) { try { if (EXTRA_LB[game] && EXTRA_LB[game].kind === "win") return extraReport(game, 1, { unique: unique || null }); } catch (e) {} },
+    importSavedLeaderboards: function () { try { return importSavedLeaderboards(); } catch (e) { return Promise.resolve(); } },
     etDay: etDay, etSeason: etSeason, etWeek: etWeek,
     // Live match others can watch: "cs:<matchId>" or "ts:<roomCode>", or null.
     __showAnnounce: function (a) { showAnnounce(a); },
@@ -1868,7 +2038,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.110";
+    var LOADED = "2.4.111";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {

@@ -93,6 +93,10 @@
     .mini:hover, .mini:focus-visible { transform:translateY(-2px); outline:none; border-color:var(--cyan); box-shadow:0 0 16px rgba(79,195,247,.8), inset 0 0 12px rgba(79,195,247,.25); }
     .mini .ic { width:38px; height:38px; border-radius:9px; flex:none; box-shadow:inset 0 0 8px rgba(0,0,0,.4); }
     .mini b { font-size:13px; letter-spacing:.08em; text-transform:uppercase; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .lbstrip { flex-wrap:wrap; }
+    .lbstrip .lb-games { flex-basis:100%; display:flex; flex-wrap:wrap; gap:6px; }
+    .lbstrip .lb-games a { color:#e5e7eb; text-decoration:none; font-size:12px; border:1px solid rgba(255,255,255,.18); border-radius:14px; padding:4px 10px; }
+    .lbstrip .lb-games a:hover { border-color:var(--cyan); color:var(--cyan); }
     .lbstrip { margin-top:16px; display:flex; align-items:center; gap:18px; padding:12px 18px; min-height:62px; }
     .lbstrip .lt { font-family:Georgia,serif; letter-spacing:.14em; font-size:18px; text-transform:uppercase; color:#fff; white-space:nowrap; }
     .lbstrip .lt small { display:block; font-size:10px; letter-spacing:.2em; color:var(--cyan2); font-family:inherit; }
@@ -311,6 +315,7 @@
           <div class="lt">Leaderboard<small>Season XP</small></div>
           <ol id="lb-list"><li class="lbmsg">Loading standings…</li></ol>
           <a class="full" id="lb-full" href="games/leaderboard/index.html">View full standings →</a>
+          <nav class="lb-games" id="lb-games" aria-label="Game leaderboards"><a href="games/leaderboard/index.html?g=duel">City Sim duels</a><a href="games/leaderboard/index.html?g=ffa">City Sim free-for-all</a><a href="games/leaderboard/index.html?g=tvt">City Sim 2v2</a><a href="games/leaderboard/index.html?g=xp">Season XP</a><a href="games/leaderboard/index.html?g=streak">Login streak</a><a href="games/leaderboard/index.html?g=tour18">Tour Sim 18 holes</a><a href="games/leaderboard/index.html?g=tour9">Tour Sim 9 holes</a><a href="games/leaderboard/index.html?g=snake">Grok Snake</a><a href="games/leaderboard/index.html?g=g2048">2048</a><a href="games/leaderboard/index.html?g=blast">Grok Blast</a><a href="games/leaderboard/index.html?g=slitherio">Slither.io</a><a href="games/leaderboard/index.html?g=tankio">Tank.io</a><a href="games/leaderboard/index.html?g=deeeepio">Deeeep.io</a><a href="games/leaderboard/index.html?g=holeio">Hole.io</a><a href="games/leaderboard/index.html?g=pong">Pong</a><a href="games/leaderboard/index.html?g=chess">Chess</a><a href="games/leaderboard/index.html?g=uno">UNO</a><a href="games/leaderboard/index.html?g=impostor">Impostor</a><a href="games/leaderboard/index.html?g=hillio">Hill.io</a><a href="games/leaderboard/index.html?g=roast">Roast Battles</a><a href="games/leaderboard/index.html?g=casino">Grok Casino</a><a href="games/leaderboard/index.html?g=asylumsurv">Grok Asylum survival</a><a href="games/leaderboard/index.html?g=asylumtimed">Grok Asylum timed escape</a><a href="games/leaderboard/index.html?g=plague">Plague</a><a href="games/leaderboard/index.html?g=mlb">MLB GM Mode</a></nav>
         </section>
       </main>
     </div>
@@ -326,7 +331,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.110";
+    const HUB_BUILD = "2.4.111";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -411,7 +416,7 @@
         id: "leaderboard",
         online: true,
         title: "Leaderboard",
-        description: "Top players in every game — this week (resets Monday) and all time. Duel wins, Tour Sim rounds, Snake, 2048, Blast, XP and streaks.",
+        description: "Top players in every game — this week (resets Monday) and all time. Compare wins, best scores, XP and streaks across Grok Games.",
         href: "games/leaderboard/index.html?build=1.19.50",
         accent: "linear-gradient(160deg, #fff7d6 0%, #f5b700 50%, #7a4b00 100%)",
         cta: "Open"

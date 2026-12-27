@@ -266,6 +266,7 @@
   }
   function recordResult(won) {
     if (!db || !me) return;
+    if (won) { try { if (window.GrokAuth && GrokAuth.reportWin) GrokAuth.reportWin("pong"); } catch (e) {} }
     try { db.ref("pong/stats/" + me).transaction(function (v) { v = v || { w: 0, l: 0 }; if (won) v.w = (v.w || 0) + 1; else v.l = (v.l || 0) + 1; return v; }); } catch (e) {}
   }
   function loadRecord() {

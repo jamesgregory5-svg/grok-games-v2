@@ -2014,6 +2014,7 @@ function updateHill(dt) {
   zoneRing.material.color.set(0xff9000);
 }
 function endGame(f) {
+  if (!gameOver && f && f.isPlayer) { try { if (window.GrokAuth && GrokAuth.reportWin) GrokAuth.reportWin("hillio"); } catch (e) {} }
   netEv({ t: "w", v: f.id });
   gameOver = true;
   const onlineM = !!(NET && NET.mt);

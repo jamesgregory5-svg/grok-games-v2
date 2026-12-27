@@ -2661,6 +2661,7 @@ function AsylumAudio() {
     var msg = this.mode === "survival"
       ? ("You lasted " + fmtTime(this.t) + "." + (this.t > this.best ? " A new best." : (this.best ? " Best " + fmtTime(this.best) + "." : "")))
       : "It reaches you in the dark. The run is over.";
+    if (this.mode === "survival" && !this.harness) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("asylumsurv", this.t); } catch (e) {} }
     if (this.mode === "survival") {
       try { if (this.t > this.best) localStorage.setItem(C.SAVE_SURV, String(this.t)); } catch (e) {}
     }
@@ -2672,6 +2673,7 @@ function AsylumAudio() {
     this.ended = true; this.escaped = true; this.running = false;
     if (document.pointerLockElement) document.exitPointerLock();
     var msg = "You find the night air. Time " + fmtTime(this.t) + ".";
+    if (this.mode === "timed" && !this.harness) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("asylumtimed", this.t); } catch (e) {} }
     if (this.mode === "timed") {
       try {
         if (!this.best || this.t < this.best) { localStorage.setItem(C.SAVE_TIMED, String(this.t)); msg += " A new best time."; }

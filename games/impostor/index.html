@@ -1845,6 +1845,7 @@ function awardForRound(won) {
   if (xpAwardedFor === S.round) return;
   xpAwardedFor = S.round;
   if (!S.players[ME]) return;
+  if (won) { try { if (window.GrokAuth && GrokAuth.reportWin) GrokAuth.reportWin("impostor", MODE === "online" ? CODE + ":" + S.round : null); } catch (e) {} }
   const amt = won ? 80 : 25;
   try { if (window.GrokAuth && GrokAuth.awardXp) GrokAuth.awardXp(amt); } catch (e) {}
   const el = $("xpLine"); if (el) el.textContent += "  +" + amt + " Season XP";

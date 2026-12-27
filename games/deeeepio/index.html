@@ -410,6 +410,7 @@ function showDead() {
   $("dTier").textContent = SP[TIER_SP[Math.min(peakTier, 7)]].n + " (Tier " + peakTier + ")";
   if (peakTier >= 8) $("dTier").textContent = "Apex (Tier 8)";
   $("dScore").textContent = Math.round(me.xp);
+  try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("deeeepio", Math.round(me.xp)); } catch (e) {}
   $("dKills").textContent = kills;
   var s = Math.round((performance.now() - startedAt) / 1000);
   $("dTime").textContent = Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2);
@@ -1072,6 +1073,15 @@ GrokAuth.whenReady().then(function () {
   renderLivePlayers();
 });
 setInterval(renderLivePlayers, 4000);
+// Global leaderboard: save the player's best result.
+(function () {
+  function saveGlobalBest() {
+    try { if (playing && me && !me.dead) { var value = Math.floor(me.xp); if (value > 0 && window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("deeeepio", value); } } catch (e) {}
+  }
+  setInterval(saveGlobalBest, 10000);
+  window.addEventListener("pagehide", saveGlobalBest);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveGlobalBest(); });
+})();
 window.__deeeep = { animals: function () { return animals; }, me: function () { return me; }, start: startGame, evolve: function (sp) { if (me) doEvolve(me, sp); } };
 })();
 </script>

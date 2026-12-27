@@ -449,6 +449,12 @@
   // ---------- XP ----------
   var meName = "Player", me = null, db = null, ONLINE = false;
   function awardForGame() {
+    if (G && !G.lbDone && G.result && G.myColor && G.result === G.myColor && (G.mode === "online" || G.mode === "bot")) {
+      G.lbDone = true;
+      if (G.moves.length >= (G.mode === "online" ? 2 : 4)) {
+        try { if (window.GrokAuth && GrokAuth.reportWin) GrokAuth.reportWin("chess", G.mode === "online" ? "online:" + G.code + ":" + G.game : null); } catch (e) {}
+      }
+    }
     if (G.xpDone || !G.myColor && G.mode !== "bot") { G.xpDone = true; return; }
     G.xpDone = true;
     var amt = 0;

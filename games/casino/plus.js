@@ -373,7 +373,7 @@ input,select,textarea{background:#0b1220!important;color:#f1f5f9!important;borde
     crash.run = false; cancelAnimationFrame(crash.raf);
     const m = won ? crash.cashed : crash.cp;
     crashDraw(m, !won);
-    if (won) { const pay = Math.floor(crash.bet * crash.cashed); Casino.add(pay); Sfx.win(); $("#cr-msg").textContent = "Cashed out at " + crash.cashed.toFixed(2) + "x · +" + xp(pay); }
+    if (won) { const pay = Math.floor(crash.bet * crash.cashed); Casino.add(pay); if (pay > crash.bet) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("casino", pay - crash.bet); } catch (e) {} } Sfx.win(); $("#cr-msg").textContent = "Cashed out at " + crash.cashed.toFixed(2) + "x · +" + xp(pay); }
     else { Sfx.bust(); $("#cr-msg").textContent = "Crashed at " + crash.cp.toFixed(2) + "x · -" + xp(crash.bet); }
     crash.hist.unshift(crash.cp); crash.hist = crash.hist.slice(0, 8); crashHist();
     const bet = $("#fg-bet"); if (bet) bet.disabled = false;
@@ -432,6 +432,7 @@ input,select,textarea{background:#0b1220!important;color:#f1f5f9!important;borde
       if (k >= b.rows && !b.done) {
         b.done = true; const m = b.mults[b.slot], pay = Math.floor(b.bet * m);
         if (pay > 0) Casino.add(pay);
+          if (pay > b.bet) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("casino", pay - b.bet); } catch (e) {} }
         if (m >= 1) Sfx.win(); else Sfx.bust();
         const msg = $("#pl-msg"); if (msg) msg.textContent = m + "x · " + (pay - b.bet >= 0 ? "+" : "-") + xp(Math.abs(pay - b.bet));
       }
@@ -489,7 +490,7 @@ input,select,textarea{background:#0b1220!important;color:#f1f5f9!important;borde
   }
   function minesCash() {
     if (!mines.on || !mines.open.size) return;
-    mines.on = false; const pay = Math.floor(mines.bet * mines.mult); Casino.add(pay); Sfx.win();
+    mines.on = false; const pay = Math.floor(mines.bet * mines.mult); Casino.add(pay); if (pay > mines.bet) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("casino", pay - mines.bet); } catch (e) {} } Sfx.win();
     $("#mn-msg").textContent = "Cashed out " + mines.mult.toFixed(2) + "x · +" + xp(pay);
     minesDraw(true); minesEndUi();
   }

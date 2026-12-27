@@ -577,6 +577,7 @@ function iKilled(vname) {
 function onTankDeath(t, by) {
   var xp = Math.min(30000, Math.max(20, Math.floor(t.score * .5)));
   if (t === my) {
+    try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("tankio", Math.floor(my.score)); } catch (e) {}
     var g = awardSeason(); streak = 0; Sfx.die();
     var who = by ? (by === "shape" ? "a shape" : nameOf(by)) : "";
     feed("<b>" + esc(who || "Something") + "</b> destroyed <b>you</b>");
@@ -1241,6 +1242,15 @@ function spawn() {
   sendNow();
 }
 $("play").addEventListener("click", spawn);
+// Global leaderboard: save the player's best result.
+(function () {
+  function saveGlobalBest() {
+    try { if (started && my && !my.dead) { var value = Math.floor(my.score); if (value > 0 && window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("tankio", value); } } catch (e) {}
+  }
+  setInterval(saveGlobalBest, 10000);
+  window.addEventListener("pagehide", saveGlobalBest);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveGlobalBest(); });
+})();
 window.__tankio = { my: my, remotes: remotes, bots: bots, rbots: rbots, spawn: spawn, SET: SET, party: function () { return myParty; }, q: function () { return Q; }, lobbyOpen: lobbyOpen, fps: function () { var s = 0; fpsA.forEach(function (d) { s += d; }); return fpsA.length / s; }, state: function () { return { isHost: isHost, humans: humansLive, nb: Object.keys(bots).length, nrb: Object.keys(rbots).length, bullets: bullets.length, rb: rbullets.length, parts: parts.length }; } };
 syncSet(); buildGallery(); renderSkins(); showLobby(null);
 requestAnimationFrame(frame);

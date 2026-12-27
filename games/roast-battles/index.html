@@ -519,6 +519,7 @@ function showVote(b, j) {
   $("tYou").style.width = "0%"; $("tGrok").style.width = "0%";
   setTimeout(function () { $("tYou").style.width = votesYou + "%"; $("tGrok").style.width = votesGrok + "%"; }, 50);
   $("nYou").textContent = votesYou; $("nGrok").textContent = votesGrok;
+  if (!b.lbDone) { b.lbDone = true; if (votesYou > votesGrok) { try { if (window.GrokAuth && GrokAuth.reportWin) GrokAuth.reportWin("roast"); } catch (e) {} } }
   var w = $("winner");
   if (votesYou > votesGrok) { w.textContent = "You win, " + votesYou + " to " + votesGrok + "! 🏆"; w.style.color = "#38bdf8"; }
   else if (votesGrok > votesYou) { w.textContent = "Grok wins, " + votesGrok + " to " + votesYou + "."; w.style.color = "#fb7185"; }
@@ -1178,6 +1179,7 @@ function showOnlineResult(p, r) {
   $("tYou").style.width = "0%"; $("tGrok").style.width = "0%";
   setTimeout(function () { if (P === p) { $("tYou").style.width = my + "%"; $("tGrok").style.width = ot + "%"; } }, 50);
   $("nYou").textContent = my; $("nGrok").textContent = ot;
+  if (my > ot) { try { if (window.GrokAuth && GrokAuth.reportWin) GrokAuth.reportWin("roast", "online:" + p.id); } catch (e) {} }
   var w = $("winner");
   if (my > ot) { w.textContent = myName + " wins, " + my + " to " + ot + "! 🏆"; w.style.color = "#38bdf8"; }
   else if (ot > my) { w.textContent = otherName + " wins, " + ot + " to " + my + "."; w.style.color = "#fb7185"; }

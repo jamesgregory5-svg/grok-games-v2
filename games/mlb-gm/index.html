@@ -1234,6 +1234,7 @@ window.DATA = DATA;
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+    try { const st = state && state.standings && state.standings[String(state.userTeam)]; if (st && st.w > 0) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("mlb", st.w); } catch (e) {} } } catch (e) {}
   }
   function load() {
     try {

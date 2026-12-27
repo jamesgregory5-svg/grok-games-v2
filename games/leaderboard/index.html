@@ -69,8 +69,28 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     { id: "tour9", name: "Tour Sim 9 holes", unit: "", low: true, week: "lb:tour9", all: "lb:tour9" },
     { id: "snake", name: "Grok Snake", unit: "", week: "lb:snake", all: "lb:snake" },
     { id: "g2048", name: "2048", unit: "", week: "lb:g2048", all: "lb:g2048" },
-    { id: "blast", name: "Grok Blast", unit: "", week: "lb:blast", all: "lb:blast" }
+    { id: "blast", name: "Grok Blast", unit: "", week: "lb:blast", all: "lb:blast" },
+    { id: "slitherio", name: "Slither.io", unit: "length", week: "lb:slitherio", all: "lb:slitherio", note: "Longest snake length in one life, solo or online." },
+    { id: "tankio", name: "Tank.io", unit: "points", week: "lb:tankio", all: "lb:tankio", note: "Best score in one life." },
+    { id: "deeeepio", name: "Deeeep.io", unit: "XP", week: "lb:deeeepio", all: "lb:deeeepio", note: "Most growth XP in one life." },
+    { id: "holeio", name: "Hole.io", unit: "points", week: "lb:holeio", all: "lb:holeio", note: "Best score in a Hole.io match." },
+    { id: "pong", name: "Pong", unit: "wins", week: "lb:pong", all: "lb:pong", note: "Online Pong wins." },
+    { id: "chess", name: "Chess", unit: "wins", week: "lb:chess", all: "lb:chess", note: "Chess wins against other players online or against the bot." },
+    { id: "uno", name: "UNO", unit: "wins", week: "lb:uno", all: "lb:uno", note: "UNO wins against other players online or against bots." },
+    { id: "impostor", name: "Impostor", unit: "wins", week: "lb:impostor", all: "lb:impostor", note: "Impostor rounds won with the crew or as an impostor." },
+    { id: "hillio", name: "Hill.io", unit: "wins", week: "lb:hillio", all: "lb:hillio", note: "Hill.io matches won, solo or online." },
+    { id: "roast", name: "Roast Battles", unit: "wins", week: "lb:roast", all: "lb:roast", note: "Roast Battles won by the audience vote, against Grok or other players." },
+    { id: "casino", name: "Grok Casino", unit: "XP", week: "lb:casino", all: "lb:casino", note: "Biggest profit in a single casino round." },
+    { id: "asylumsurv", name: "Grok Asylum survival", unit: "sec", week: "lb:asylumsurv", all: "lb:asylumsurv", note: "Longest time survived in Grok Asylum Survival." },
+    { id: "asylumtimed", name: "Grok Asylum timed escape", unit: "sec", low: true, week: "lb:asylumtimed", all: "lb:asylumtimed", note: "Fastest escape in Grok Asylum Timed mode." },
+    { id: "plague", name: "Plague", unit: "days", low: true, week: "lb:plague", all: "lb:plague", note: "Fastest Plague win, in days, on any difficulty." },
+    { id: "mlb", name: "MLB GM Mode", unit: "wins", week: "lb:mlb", all: "lb:mlb", note: "Most wins by your club in one MLB GM season." }
   ];
+  // Additional games can register their boards here or through window.GG_EXTRA_LEADERBOARDS.
+  // Each entry needs: { id, name, unit, week, all, low?, note? }, using the same format as BOARDS.
+  (window.GG_EXTRA_LEADERBOARDS || []).forEach(function (b) {
+    if (b && b.id && !BOARDS.some(function (x) { return x.id === b.id; })) BOARDS.push(b);
+  });
   var span = "w", cur = "duel", me = null, req = 0;
   function par(n) { return n === 0 ? "E" : (n > 0 ? "+" + n : String(n)); }
   function paintGames() {
@@ -96,7 +116,10 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     $("board").innerHTML = rows.length ? rows.map(function (r, i) {
       var sc = Number(r.s);
       if (!isFinite(sc)) sc = 0;
-      var shown = b.low ? par(sc) : (sc.toLocaleString() + (b.unit ? " " + b.unit : ""));
+      var shown = b.low && (b.id === "tour18" || b.id === "tour9") ? par(sc) : (sc.toLocaleString() + (b.unit ? " " + b.unit : ""));
+      if (b.unit === "sec") shown = Math.floor(sc / 60) + ":" + (sc % 60 < 10 ? "0" : "") + (sc % 60);
+      else if (sc === 1 && b.unit === "wins") shown = "1 win";
+      else if (sc === 1 && b.unit === "days") shown = "1 day";
       var nm = r.name || "Player";
       return '<a class="row' + (r.uid === me ? " me" : "") + '" href="../friends/index.html?u=' + encodeURIComponent(r.uid) + '&name=' + encodeURIComponent(nm) + '">' +
         '<span class="rank r' + (i + 1) + '">' + (i + 1) + '</span>' + S.avatarHtml(r.uid, nm, 34) +
@@ -124,7 +147,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
       tour18: "Best finished 18-hole round, to par.", tour9: "Best finished 9-hole round, to par.",
       snake: "Best score.", g2048: "Best score.", blast: "Best score."
     };
-    $("note").textContent = (notes[b.id] || "") + " Scores come from the games on this site while you're signed in.";
+    $("note").textContent = (notes[b.id] || b.note || "") + " Scores come from the games on this site while you're signed in.";
     var finished = false;
     var done = function (rows, empty) {
       if (r !== req || finished) return;
@@ -136,7 +159,33 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     var db, rt;
     try { db = S.db(); } catch (e) { db = null; }
     try { rt = window.firebase && firebase.database ? firebase.database() : null; } catch (e) { rt = null; }
-    if (src.indexOf("lb:") === 0) {
+    if (b.id === "pong" && span === "a") {
+      if (!rt) { done([], "Nobody is on this board yet. Be the first!"); return; }
+      // Include online Pong wins recorded before this board existed.
+      Promise.all([
+        rt.ref("pong/stats").once("value"),
+        rt.ref("lb/a/pong").orderByChild("s").limitToLast(50).once("value")
+      ]).then(function (snaps) {
+        var merged = {};
+        snaps[0].forEach(function (c) {
+          var v = c.val() || {};
+          if (v.w > 0) merged[c.key] = { uid: c.key, name: "", s: Number(v.w), sub: (v.w || 0) + "–" + (v.l || 0) + " record" };
+        });
+        snaps[1].forEach(function (c) {
+          var v = c.val() || {};
+          if (merged[c.key]) { merged[c.key].name = v.name || ""; merged[c.key].s = Math.max(merged[c.key].s, Number(v.s) || 0); }
+          else if (v.s > 0) merged[c.key] = { uid: c.key, name: v.name || "Player", s: Number(v.s) };
+        });
+        var rows = Object.keys(merged).map(function (k) { return merged[k]; }).sort(function (x, y) { return y.s - x.s; }).slice(0, 50);
+        return Promise.resolve(S.loadProfiles(rows.map(function (x) { return x.uid; }))).catch(function () {}).then(function () {
+          rows.forEach(function (x) {
+            var p = S.cachedProfile(x.uid);
+            x.name = x.name || (p && p.name) || (x.uid === me ? S.myName() : "") || "Player";
+          });
+          done(rows);
+        });
+      }).catch(function () { done([], "This leaderboard couldn't load right now. Try again."); });
+    } else if (src.indexOf("lb:") === 0) {
       if (!rt) { done([], "Nobody is on this board yet. Be the first!"); return; }
       var g = src.slice(3), path = span === "w" ? "lb/w/" + GrokAuth.etWeek() + "/" + g : "lb/a/" + g;
       var q = rt.ref(path).orderByChild("s");
@@ -199,6 +248,12 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     if (q.get("g") && BOARDS.some(function (b) { return b.id === q.get("g"); })) cur = q.get("g");
     paintGames(); load();
     window.__lbReady = true;
+    if (GrokAuth.importSavedLeaderboards) {
+      Promise.resolve(GrokAuth.importSavedLeaderboards()).then(function () {
+        var b = BOARDS.filter(function (x) { return x.id === cur; })[0];
+        if (b && ["asylumsurv", "asylumtimed", "plague", "mlb"].indexOf(b.id) >= 0) load();
+      }).catch(function () {});
+    }
     setInterval(function () { if (span === "w") $("reset").textContent = nextReset(); }, 30000);
   });
 })();

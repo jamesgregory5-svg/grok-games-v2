@@ -288,7 +288,8 @@ function endMatch() {
   var h = "";
   for (var i = 0; i < list.length; i++) { var s = list[i]; h += '<div class="' + (s === me ? "me " : "") + (i < 3 ? "top" + (i + 1) : "") + '"><span>#' + (i + 1) + (i === 0 ? " 🏆" : "") + "</span><b>" + esc(s.name) + "</b><span>" + Math.floor(s.score) + "</span></div>"; }
   $("podium").innerHTML = h;
-  $("eScore").textContent = Math.floor(me.score); $("eRank").textContent = "#" + rank; $("eKills").textContent = kills; $("eXp").textContent = xpEarned;
+  $("eScore").textContent = Math.floor(me.score);
+  try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("holeio", Math.floor(me.score)); } catch (e) {} $("eRank").textContent = "#" + rank; $("eKills").textContent = kills; $("eXp").textContent = xpEarned;
   $("endOv").classList.add("show");
   leaveArena();
 }
@@ -708,6 +709,15 @@ GrokAuth.whenReady().then(function () {
   if (ONLINE_OK) { db = firebase.database(); startWatch(); }
   renderLivePlayers();
 });
+// Global leaderboard: save the player's best result.
+(function () {
+  function saveGlobalBest() {
+    try { if (playing && me) { var value = Math.floor(me.score); if (value > 0 && window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("holeio", value); } } catch (e) {}
+  }
+  setInterval(saveGlobalBest, 10000);
+  window.addEventListener("pagehide", saveGlobalBest);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveGlobalBest(); });
+})();
 window.__holeio = { holes: function () { return holes; }, props: function () { return props; }, start: startMatch };
 })();
 </script>

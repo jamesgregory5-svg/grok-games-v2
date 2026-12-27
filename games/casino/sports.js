@@ -363,6 +363,7 @@
             if (won && payout > 0) Casino.cashAdd(payout);
           }
         }
+        if (won && status === "won" && payout > b.stake) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("casino", payout - b.stake); } catch (e) {} }
         if (won && status !== "lost") msg = (status === "won" ? "You won " : "Push — refunded ") + fmt(payout, b.cur) + " on " + b.team + ".";
       }
     }

@@ -349,6 +349,7 @@ function killSnake(s, killer) {
   else if (s.remote) { /* remote player handles own death */ }
 }
 function die() {
+  if (playing && me) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("slitherio", Math.floor(me.len)); } catch (e) {} }
   playing = false;
   sendDeath();
   var t = Math.floor((performance.now() - startTime) / 1000);
@@ -829,6 +830,15 @@ GrokAuth.whenReady().then(function () {
   renderLivePlayers();
 });
 setInterval(renderLivePlayers, 4000);
+// Global leaderboard: save the player's best result.
+(function () {
+  function saveGlobalBest() {
+    try { if (playing && me && !me.dead) { var value = Math.floor(me.len); if (value > 0 && window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("slitherio", value); } } catch (e) {}
+  }
+  setInterval(saveGlobalBest, 10000);
+  window.addEventListener("pagehide", saveGlobalBest);
+  document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") saveGlobalBest(); });
+})();
 window.__slither = { snakes: function () { return snakes; }, foods: function () { return foods; }, start: startGame };
 })();
 </script>

@@ -1108,6 +1108,7 @@ function endGame(won, msg) {
   if (!G.xpGiven) { G.xpGiven = true; if (xp > 0 && window.GrokAuth && GrokAuth.awardXp) { try { GrokAuth.awardXp(xp); } catch (e) {} } }
   var record = "";
   if (won) {
+    try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("plague", G.day); } catch (e) {}
     var lb = lbLoad(), key = G.diff, arr = lb[key] || [];
     arr.push({ name: G.name, p: PATHOGENS[G.pathogen].n, days: G.day, at: Date.now() });
     arr.sort(function (a, b) { return a.days - b.days; }); lb[key] = arr.slice(0, 10); lbSave(lb);

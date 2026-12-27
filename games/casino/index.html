@@ -1873,6 +1873,7 @@ function selfTest() {
     fn();
   }
   async function finishHand() {
+    const lbHuman = human, lbStart = human ? Number(human.stack || 0) + Number(human.contrib || 0) : 0;
     const live = livePlayers();
     returnUncalled(players);
     const pot = potSize();
@@ -1903,6 +1904,7 @@ function selfTest() {
       log(resultText);
       { const wb = (lastWinners || []).find(pkIsBot); pkEventChat(wb ? "win" : "lose", wb || null); }
     }
+    if (lbHuman && (!online || online.host)) { const lbProfit = Number(lbHuman.stack || 0) - lbStart; if (lbProfit > 0) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("casino", lbProfit); } catch (e) {} } }
     updatePeak();
     if (human && !online) Casino.set(human.stack);
     if (human && online && handOver) { pkXpSync(); if (online.host) setTimeout(pkHostTopups, 0); }
@@ -2473,6 +2475,10 @@ function selfTest() {
     if (!o) return;
     const cardsOf = (arr) => (arr || []).map((c) => parseCard(c));
     const prevBoard = board.map((c) => c.code).join(" ");
+    if (!o.host && v.handOver && !handOver && human && human.human && Number(handNo) === Number(v.hand || 0)) {
+      const lbNow = (v.players || []).find((q) => q.id === o.uid);
+      if (lbNow) { const lbProfit = Number(lbNow.stack || 0) - (Number(human.stack || 0) + Number(human.contrib || 0)); if (lbProfit > 0) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("casino", lbProfit); } catch (e) {} } }
+    }
     players = (v.players || []).map((q) => {
       const mine = q.id === o.uid;
       let hole = [];
@@ -3290,6 +3296,7 @@ function selfTest() {
     if (stack < 0) stack = 0;
     updatePeak();
     const overall = netTotal > 0 ? "win" : netTotal < 0 ? "lose" : "push";
+    if (netTotal > 0) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("casino", netTotal); } catch (e) {} }
     result = { lines, insNet, insuranceBet, netTotal, overall, dealerTotal: dealerTot, dealerBJ: isBlackjack(dealer, false), dealerCards: dealer.slice() };
     phase = "result";
     log(overallLabel(result) + "  " + (netTotal >= 0 ? "+" : "") + money(netTotal));
@@ -3638,6 +3645,7 @@ const Roulette = (function () {
     }
     Casino.add(returned);
     const net = returned - bets.reduce((s, b) => s + b.stake, 0);
+    if (net > 0) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("casino", net); } catch (e) {} }
     result = { win, color: color(win), hits, net, returned, wagered: bets.reduce((s, b) => s + b.stake, 0) };
     renderBoard();
   }
@@ -3849,6 +3857,7 @@ const Slots = (function () {
       });
       Casino.add(win);
       result = { win, hits, wager, net: win - wager, vis };
+      if (win > wager) { try { if (window.GrokAuth && GrokAuth.reportGame) GrokAuth.reportGame("casino", win - wager); } catch (e) {} }
       spinning = false;
       render(false);
     }, 1800);

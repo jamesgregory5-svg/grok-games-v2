@@ -626,6 +626,321 @@
                 ".validate": false
               }
             }
+          },
+          "slitherio": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "tankio": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 100000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "deeeepio": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 10000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "holeio": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 10000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "pong": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "chess": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "uno": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "impostor": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "hillio": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "roast": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "casino": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "asylumsurv": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "asylumtimed": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() <= data.child('s').val()))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "plague": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 100000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() <= data.child('s').val()))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          },
+          "mlb": {
+            ".indexOn": [
+              "s"
+            ],
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid",
+              ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+              "name": {
+                ".validate": true
+              },
+              "s": {
+                ".validate": true
+              },
+              "at": {
+                ".validate": true
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
           }
         }
       },
@@ -787,6 +1102,321 @@
           "$uid": {
             ".write": "auth != null && auth.uid === $uid",
             ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1 && now - data.child('at').val() >= 30000))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "slitherio": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "tankio": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 100000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "deeeepio": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 10000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "holeio": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 10000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "pong": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "chess": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "uno": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "impostor": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "hillio": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "roast": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() % 1 === 0 && ((!data.exists() && newData.child('s').val() === 1) || (data.exists() && newData.child('s').val() === data.child('s').val() + 1)))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "casino": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "asylumsurv": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "asylumtimed": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() <= data.child('s').val()))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "plague": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 100000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() <= data.child('s').val()))",
+            "name": {
+              ".validate": true
+            },
+            "s": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "mlb": {
+          ".indexOn": [
+            "s"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.hasChildren(['name', 's', 'at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('s').isNumber() && newData.child('at').isNumber() && newData.child('at').val() <= now + 60000 && newData.child('at').val() >= now - 60000 && (newData.child('s').val() >= 1 && newData.child('s').val() <= 1000 && newData.child('s').val() % 1 === 0 && (!data.exists() || newData.child('s').val() >= data.child('s').val()))",
             "name": {
               ".validate": true
             },

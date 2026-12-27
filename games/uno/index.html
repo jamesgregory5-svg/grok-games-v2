@@ -833,6 +833,7 @@ function showOver() {
   var amt = (G.winner === mi ? winXp : 0) + 25;
   if (awardedRound !== key && mi >= 0) {
     awardedRound = key;
+    if (G.winner === mi) { try { if (window.GrokAuth && GrokAuth.reportWin) GrokAuth.reportWin("uno", mode === "online" ? key : null); } catch (e) {} }
     try { if (window.GrokAuth && GrokAuth.awardXp) GrokAuth.awardXp(amt); } catch (e) {}
     $("xpLine").dataset.amt = amt;
   }
