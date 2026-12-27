@@ -29,6 +29,14 @@ service cloud.firestore {
       return isAdmin() || isShared() || (signedIn() && (request.auth.uid == "OICqpY2gKnNWP7tLKrdo5oBPydC2" || request.auth.uid == "BKeKj1pDptdGCmWXz2reyxEQjKm1"));
     }
 
+
+    // v2.4.145: Premium entitlement mirror (written only by James's admin account). Used to gate Messages.
+    function isPremiumUser() {
+      return isAdmin() || (signedIn()
+        && exists(/databases/$(database)/documents/premium/$(request.auth.uid))
+        && get(/databases/$(database)/documents/premium/$(request.auth.uid)).data.active == true);
+    }
+
     function noPasswordFields(data) {
       return !data.keys().hasAny([
         "password", "pass", "passwd", "sitePassword", "sitePass",
@@ -599,11 +607,11 @@ service cloud.firestore {
       }
 
       // The owner (admin UID) can read every conversation, read-only.
-      allow get: if inCid() || isBoss()
-        || (signedIn() && isGroup() && resource != null && request.auth.uid in resource.data.members);
-      allow list: if isBoss() || (signedIn() && request.auth.uid in resource.data.members);
+      allow get: if isBoss() || (isPremiumUser() && (inCid()
+        || (signedIn() && isGroup() && resource != null && request.auth.uid in resource.data.members)));
+      allow list: if isBoss() || (isPremiumUser() && signedIn() && request.auth.uid in resource.data.members);
 
-      allow create: if inCid()
+      allow create: if isPremiumUser() && (inCid())
         && notBlocked()
         && noBlockBetween()
         && request.resource.data.keys().hasOnly(["members", "names", "createdAt"])
@@ -614,7 +622,7 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/users/$(cidMembers()[1]));
 
       // Members may update the preview, their own read time, and their own name.
-      allow update: if inCid()
+      allow update: if isPremiumUser() && (inCid())
         && notBlocked()
         && request.resource.data.keys().hasOnly(["members", "names", "createdAt", "lastText", "lastAt", "lastFrom", "readAt"])
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["names", "lastText", "lastAt", "lastFrom", "readAt"])
@@ -637,7 +645,7 @@ service cloud.firestore {
             || "lastAt" in request.resource.data.diff(resource.data).affectedKeys());
 
       // ---- Group chats ----
-      allow create: if signedIn() && isGroup()
+      allow create: if isPremiumUser() && (signedIn() && isGroup())
         && notBlocked()
         && request.resource.data.keys().hasOnly(["members", "names", "createdAt", "group", "title", "owner"])
         && request.resource.data.group == true
@@ -653,7 +661,7 @@ service cloud.firestore {
         && request.resource.data.createdAt is int;
 
       // Members: preview, own read time, own name (same shape as 1:1).
-      allow update: if signedIn() && isGroup()
+      allow update: if isPremiumUser() && (signedIn() && isGroup())
         && notBlocked()
         && request.auth.uid in resource.data.members
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["names", "lastText", "lastAt", "lastFrom", "readAt"])
@@ -675,7 +683,7 @@ service cloud.firestore {
             || "lastAt" in request.resource.data.diff(resource.data).affectedKeys());
 
       // Owner: rename, add or remove members (owner stays in).
-      allow update: if signedIn() && isGroup()
+      allow update: if isPremiumUser() && (signedIn() && isGroup())
         && notBlocked()
         && request.auth.uid == resource.data.owner
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["members", "names", "title"])
@@ -690,7 +698,7 @@ service cloud.firestore {
         && groupNames(request.resource.data.names, request.resource.data.members);
 
       // Any non-owner member may leave (remove only themselves).
-      allow update: if signedIn() && isGroup()
+      allow update: if isPremiumUser() && (signedIn() && isGroup())
         && request.auth.uid in resource.data.members
         && request.auth.uid != resource.data.owner
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["members", "names"])
@@ -700,8 +708,8 @@ service cloud.firestore {
       allow delete: if false;
 
       match /messages/{mid} {
-        allow read: if convMember() || isBoss();
-        allow create: if convMember()
+        allow read: if isBoss() || (isPremiumUser() && convMember());
+        allow create: if isPremiumUser() && (convMember())
           && notBlocked()
           && (isGroup() || noBlockBetween())
           && exists(/databases/$(database)/documents/conversations/$(cid))
@@ -739,5 +747,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
-  }
+  
+    // v2.4.145: Premium mirror. Only James G (admin UID) can grant or revoke.
+    match /premium/{uid} {
+      allow read: if signedIn();
+      allow write: if isAdmin()
+        && request.resource.data.keys().hasOnly(["active", "at", "by"])
+        && request.resource.data.active is bool;
+      allow delete: if isAdmin();
+    }
+}
 }

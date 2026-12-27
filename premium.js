@@ -351,10 +351,10 @@
     var cu = state.uid && premEq(state.uid, "cursor");
     if (cu) root.setAttribute("data-gp-cursor", cu.id); else root.removeAttribute("data-gp-cursor");
   }
-  function applyAll() { applyCosmetics(); scheduleDecorate(); gateGrokChat(); }
+  function applyAll() { applyCosmetics(); scheduleDecorate(); gateGrokChat(); gateMessages(); }
 
   // ---------- ads ----------
-  var BENEFITS = "Supporter crown badge · exclusive frames, backgrounds, cursors & name colors · premium Season Pass track · custom title, profile banner & avatar outlines · Grok chat · API-powered bots in every game";
+  var BENEFITS = "Supporter crown badge · exclusive frames, backgrounds, cursors & name colors · premium Season Pass track · custom title, profile banner & avatar outlines · Grok chat · Messages · API-powered bots in every game";
   function adDismissed() { try { return sessionStorage.getItem("gp_ad_hide") === "1"; } catch (e) { return false; } }
   function makeAd(member) {
     var d = document.createElement("div");
@@ -439,6 +439,31 @@
       gate.innerHTML = '<div style="max-width:520px;background:#120c1f;border:1px solid #f5c542;border-radius:18px;padding:26px;color:#fff7d6;font:15px/1.5 system-ui,sans-serif;text-align:center">' +
         '<div style="font-size:44px">👑</div><h2 style="margin:6px 0 8px;color:#ffd966">Grok chat is a Premium feature</h2>' +
         '<p style="margin:0 0 10px">Get <b>Grok Games Premium</b> ($5 one-time) to chat with Grok, plus:</p>' +
+        '<p style="margin:0 0 14px;font-size:13px;opacity:.9">' + BENEFITS + '</p>' +
+        (pend ? '<p style="color:#fde68a"><b>Your Premium purchase is pending.</b> Pay James to get Premium — he approves it in Boss mode.</p>' : '') +
+        '<a href="' + pageUrl("games/premium/index.html") + '" style="display:inline-block;padding:10px 18px;border-radius:10px;font-weight:800;text-decoration:none;color:#3b2505;background:linear-gradient(135deg,#fff3b0,#f5c542 50%,#d99a12)">' + (pend ? "View pending purchase" : "Get Premium — $5") + '</a> ' +
+        '<a href="' + pageUrl("") + '" style="display:inline-block;margin-left:8px;padding:10px 18px;border-radius:10px;text-decoration:none;color:#fff7d6;border:1px solid #f5c542">Back to Hub</a></div>';
+      gate.style.display = "flex";
+    } else if (gate) gate.style.display = "none";
+  }
+
+
+  // ---------- Messages gate (premium only) ----------
+  function gateMessages() {
+    if (!/\/games\/messages\//.test(PATH)) return;
+    var gate = document.getElementById("gp-msg-gate");
+    if (state.known && !state.premium) {
+      if (!gate) {
+        injectCss();
+        gate = document.createElement("div");
+        gate.id = "gp-msg-gate";
+        gate.style.cssText = "position:fixed;inset:0;z-index:99990;display:flex;align-items:center;justify-content:center;background:rgba(5,3,15,.88);backdrop-filter:blur(4px);padding:20px";
+        document.body.appendChild(gate);
+      }
+      var pend = state.pending;
+      gate.innerHTML = '<div style="max-width:520px;background:#120c1f;border:1px solid #f5c542;border-radius:18px;padding:26px;color:#fff7d6;font:15px/1.5 system-ui,sans-serif;text-align:center">' +
+        '<div style="font-size:44px">👑</div><h2 style="margin:6px 0 8px;color:#ffd966">Messages is a Premium feature</h2>' +
+        '<p style="margin:0 0 10px">Get <b>Grok Games Premium</b> ($5 one-time) to send and read messages, plus:</p>' +
         '<p style="margin:0 0 14px;font-size:13px;opacity:.9">' + BENEFITS + '</p>' +
         (pend ? '<p style="color:#fde68a"><b>Your Premium purchase is pending.</b> Pay James to get Premium — he approves it in Boss mode.</p>' : '') +
         '<a href="' + pageUrl("games/premium/index.html") + '" style="display:inline-block;padding:10px 18px;border-radius:10px;font-weight:800;text-decoration:none;color:#3b2505;background:linear-gradient(135deg,#fff3b0,#f5c542 50%,#d99a12)">' + (pend ? "View pending purchase" : "Get Premium — $5") + '</a> ' +

@@ -1225,12 +1225,14 @@
         try {
           if (b.dataset.approve) {
             await rtdb.ref("premium/" + b.dataset.approve).set({ active: true, at: firebase.database.ServerValue.TIMESTAMP, by: ADMIN_UID });
+            await db.collection("premium").doc(b.dataset.approve).set({ active: true, at: Date.now(), by: ADMIN_UID });
             await rtdb.ref("premiumReq/" + b.dataset.approve + "/status").set("approved");
           } else if (b.dataset.deny) {
             await rtdb.ref("premiumReq/" + b.dataset.deny + "/status").set("denied");
           } else if (b.dataset.revoke) {
             if (!confirm("Revoke Premium for this player?")) return;
             await rtdb.ref("premium/" + b.dataset.revoke).set({ active: false, at: firebase.database.ServerValue.TIMESTAMP, by: ADMIN_UID });
+            await db.collection("premium").doc(b.dataset.revoke).set({ active: false, at: Date.now(), by: ADMIN_UID });
           }
         } catch (err) { alert("Could not update Premium. Only James G can do this."); }
         renderPremium();
@@ -1245,6 +1247,7 @@
           const uid = snap.exists ? (snap.data() || {}).uid : null;
           if (!uid) { msg.textContent = "No account with that username."; return; }
           await firebase.database().ref("premium/" + uid).set({ active: true, at: firebase.database.ServerValue.TIMESTAMP, by: ADMIN_UID });
+          await db.collection("premium").doc(uid).set({ active: true, at: Date.now(), by: ADMIN_UID });
           msg.textContent = "Premium granted.";
           renderPremium();
         } catch (e) { msg.textContent = "Could not grant Premium."; }
