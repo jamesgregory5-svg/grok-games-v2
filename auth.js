@@ -1368,6 +1368,16 @@
     var gid = gameIdFromPath(currentPath());
     if (!gid || ["feed", "messages", "friends", "leaderboard", "pass", "spectate", "boss"].indexOf(gid) >= 0) return;
     if (gid === "g2048") gid = "2048";
+    try {
+      if (fbUser && window.self === window.top) {
+        var recentKey = "gg-recent-games-" + fbUser.uid;
+        var recent = JSON.parse(localStorage.getItem(recentKey) || "[]");
+        if (!Array.isArray(recent)) recent = [];
+        recent = recent.filter(function (id) { return id !== gid; });
+        recent.unshift(gid);
+        localStorage.setItem(recentKey, JSON.stringify(recent.slice(0, 10)));
+      }
+    } catch (e) {}
     var shown = 0, last = Date.now(), day = etDay(), shortDone = false, longDone = false;
     setInterval(function () {
       var now = Date.now(), today = etDay();
@@ -2098,7 +2108,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.123";
+    var LOADED = "2.4.124";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {

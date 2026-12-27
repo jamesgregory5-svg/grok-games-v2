@@ -198,6 +198,7 @@
       });
       row.classList.toggle("cd-is-filtered", !!q || active !== "all");
       shelf.querySelector(".cd-empty").hidden = total !== 0;
+      if (simpleHome) syncSimple();
       filters.querySelectorAll("button").forEach(function (b) {
         var on = b.getAttribute("data-filter") === active;
         b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
@@ -217,6 +218,171 @@
     });
     shelf.querySelector(".cd-empty button").onclick = function () { search.value = ""; active = "all"; filter(); search.focus(); };
     filter();
+    /* Search-and-play hub: calm first screen, library revealed by search or scrolling. */
+    var simpleHome = document.createElement("section");
+    simpleHome.id = "hs-home";
+    simpleHome.setAttribute("data-ggt-preserve", "");
+    simpleHome.innerHTML = '<div class="hs-center"><div class="hs-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></div>' +
+      '<div class="hs-recent"><h2 id="hs-recent-title">Recent games</h2><div class="hs-recent-row"></div></div>' +
+      '<button type="button" class="hs-show-all" aria-controls="cd-row"><span>Show all games</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button></div>';
+    games.parentElement.insertBefore(simpleHome, games);
+    simpleHome.querySelector(".hs-search").appendChild(search);
+    main.appendChild(h);
+    main.appendChild(dailyPanel);
+    document.body.classList.add("hs");
+
+    var simpleBrowsed = false, simpleSearching = false, recentSignature = "";
+    var recentRow = simpleHome.querySelector(".hs-recent-row");
+    function recentKey() {
+      var uid = "";
+      try { uid = window.GrokAuth && GrokAuth.currentUid ? GrokAuth.currentUid() || "" : ""; } catch (e) {}
+      return "gg-recent-games-" + (uid || "guest");
+    }
+    function readRecent() {
+      try { var a = JSON.parse(localStorage.getItem(recentKey()) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+    }
+    function rememberGame(gid) {
+      if (!gid) return;
+      try {
+        var a = readRecent().filter(function (id) { return id !== gid; });
+        a.unshift(gid);
+        localStorage.setItem(recentKey(), JSON.stringify(a.slice(0, 10)));
+      } catch (e) {}
+    }
+    function drawRecent() {
+      var byId = {};
+      items.forEach(function (it) { byId[it.gid] = it; });
+      var ids = readRecent();
+      if (!ids.some(function (id) { return byId[id]; })) {
+        try {
+          var p = dailyLive || (window.GrokAuth && GrokAuth.passInfo && GrokAuth.passInfo());
+          if (p && p.daily && Array.isArray(p.daily.games)) ids = p.daily.games.slice().reverse();
+        } catch (e) {}
+      }
+      var chosen = [];
+      ids.forEach(function (id) {
+        if (id === "g2048") id = "2048";
+        if (byId[id] && chosen.indexOf(byId[id]) < 0 && chosen.length < 5) chosen.push(byId[id]);
+      });
+      var isRecent = chosen.length > 0;
+      if (!isRecent) {
+        ["city-sim", "tour-sim", "deeeepio", "slitherio", "tankio"].forEach(function (id) { if (byId[id]) chosen.push(byId[id]); });
+        if (!chosen.length) chosen = items.slice(0, 5);
+      }
+      var sig = (isRecent ? "recent:" : "default:") + chosen.map(function (it) { return it.gid; }).join(",");
+      if (sig === recentSignature) return;
+      recentSignature = sig;
+      simpleHome.querySelector("#hs-recent-title").textContent = isRecent ? "Recent games" : "Quick access";
+      recentRow.innerHTML = "";
+      chosen.forEach(function (it) {
+        var a = document.createElement("a");
+        a.className = "hs-game";
+        a.href = it.el.href;
+        if (it.el.target) a.target = it.el.target;
+        a.setAttribute("data-recent-gid", it.gid);
+        a.setAttribute("aria-label", "Open " + it.name);
+        var pic = document.createElement("span");
+        pic.className = "hs-pic";
+        pic.setAttribute("data-ggt-preserve", "");
+        var original = it.el.querySelector(".art, .ic");
+        if (original) pic.style.background = original.style.background || original.style.backgroundImage || it.bg;
+        if (original && original.style.backgroundImage) {
+          pic.style.backgroundImage = original.style.backgroundImage;
+        }
+        pic.style.backgroundSize = "cover";
+        pic.style.backgroundPosition = "center";
+        var label = document.createElement("span");
+        label.className = "hs-name";
+        label.textContent = it.name;
+        a.appendChild(pic); a.appendChild(label);
+        recentRow.appendChild(a);
+      });
+    }
+    function trackGameClick(e) {
+      if (e.type === "auxclick" && e.button !== 1) return;
+      var a = e.target.closest && e.target.closest("a");
+      if (!a) return;
+      var gid = a.getAttribute("data-recent-gid") || a.getAttribute("data-gid");
+      if (!gid && a.classList.contains("cd-play") && items[sel]) gid = items[sel].gid;
+      if (gid) rememberGame(gid);
+    }
+    document.addEventListener("click", trackGameClick, true);
+    document.addEventListener("auxclick", trackGameClick, true);
+    drawRecent();
+    window.addEventListener("pageshow", drawRecent);
+    window.addEventListener("storage", drawRecent);
+    setInterval(drawRecent, 1500);
+
+    function syncSimple() {
+      var wasSearching = simpleSearching;
+      simpleSearching = !!search.value.trim();
+      var open = simpleSearching || simpleBrowsed;
+      document.body.classList.toggle("hs-open", open);
+      document.body.classList.toggle("hs-searching", simpleSearching);
+      shelf.querySelector("h3").textContent = simpleSearching ? "Search results" : "Your games";
+      [games, h, dailyPanel].forEach(function (el) { el.inert = !open; });
+      simpleHome.querySelector(".hs-show-all").setAttribute("aria-expanded", String(open));
+      if (simpleSearching && !wasSearching) window.scrollTo({ top: 0, behavior: "instant" });
+      if (!simpleSearching && wasSearching && !simpleBrowsed) window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    function browseSimple() {
+      if (simpleBrowsed) return;
+      simpleBrowsed = true;
+      syncSimple();
+    }
+    function simpleActive() {
+      return !games.classList.contains("hidden") && (!ov || ov.hidden);
+    }
+    window.addEventListener("scroll", function () {
+      if (!simpleActive()) return;
+      if (window.scrollY > 8) browseSimple();
+    }, { passive: true });
+    window.addEventListener("wheel", function (e) {
+      if (simpleActive() && e.deltaY > 0) browseSimple();
+    }, { passive: true });
+    var touchStartY = null;
+    window.addEventListener("touchstart", function (e) { touchStartY = e.touches[0] ? e.touches[0].clientY : null; }, { passive: true });
+    window.addEventListener("touchmove", function (e) {
+      if (simpleActive() && touchStartY !== null && e.touches[0] && touchStartY - e.touches[0].clientY > 12) browseSimple();
+    }, { passive: true });
+    document.addEventListener("keydown", function (e) {
+      if (!simpleActive()) return;
+      var t = e.target;
+      if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) {
+        if (t === search && e.key === "ArrowDown") {
+          e.preventDefault();
+          browseSimple();
+          scrollToLibrary();
+        }
+        return;
+      }
+      if (["ArrowDown", "PageDown", "End", "ArrowLeft", "ArrowRight"].indexOf(e.key) >= 0 ||
+          (e.key === " " && !(t && t.closest && t.closest("button,a")))) browseSimple();
+      if (e.key === "/") { e.preventDefault(); search.focus(); }
+    }, true);
+    function scrollToLibrary() {
+      var top = shelf.getBoundingClientRect().top + window.scrollY - 88;
+      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      window.scrollTo({ top: Math.max(0, top), behavior: reduced ? "instant" : "smooth" });
+    }
+    simpleHome.querySelector(".hs-show-all").addEventListener("click", function () {
+      search.value = "";
+      active = "all";
+      simpleBrowsed = true;
+      filter();
+      scrollToLibrary();
+    });
+    shelf.querySelector(".cd-empty button").addEventListener("click", browseSimple);
+    document.getElementById("navlinks").addEventListener("click", function (e) {
+      var b = e.target.closest('[data-tab="games"]');
+      if (!b) return;
+      search.value = "";
+      active = "all";
+      simpleBrowsed = false;
+      window.scrollTo({ top: 0, behavior: "instant" });
+      filter();
+    });
+    syncSimple();
     function preview(e) {
       var el = e.target.closest(".tile, .mini"); if (!el) return;
       var i = items.findIndex(function (it) { return it.el === el; });
