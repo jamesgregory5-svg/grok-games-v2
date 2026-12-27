@@ -365,7 +365,7 @@ Tank.prototype.speed = function () { return 300 * (1 + .075 * this.st[7]) * Math
 Tank.prototype.bodyDps = function () { return 45 + 16 * this.st[2]; };
 Tank.prototype.hurt = function (d, by) {
   if (this.dead || (this.shield > 0 && !this.bot) || !(d > 0)) return; // v2.4.44: bots never ignore hits
-  this.hp -= d; this.flash = .18; this.lastHurt = performance.now(); fxHit(this, d);
+  this.hp -= d; this.flash = .18; this.lastHurt = performance.now(); if (this.bot && by && by !== "shape") this.aiAttacker = by; fxHit(this, d);
   if (this.hp <= 0) { this.hp = 0; this.dead = true; this.deadAt = performance.now(); this.killer = by || ""; this.fade = 1; explosion(this.x, this.y, this.bot ? COL.foe : SK[this.skin || 0].c, this.rad()); this.drones.length = 0; onTankDeath(this, by); }
 };
 Tank.prototype.step = function (dt, input) {
@@ -616,19 +616,63 @@ function botStartScore(t) {
   if (t.tier === "average") return lvlScore(8) + Math.random() * (lvlScore(23) - lvlScore(8));
   return Math.random() * 1500;
 }
+function botStatCap(t, k) {
+  return (k === 0 || k === 1) ? (t.tier === "elite" && k === 1 ? 3 : 2) : (t.tier === "elite" ? 5 : BOT_STAT_CAP);
+}
+var BOT_BUILDS = {
+  gunner: [5, 6, 5, 6, 4, 1, 5, 6, 3, 4, 7, 0, 5, 6, 3, 1, 4, 7, 3, 0, 4, 7, 3, 7],
+  sniper: [5, 3, 6, 5, 3, 4, 6, 5, 1, 3, 6, 4, 7, 5, 0, 3, 1, 6, 4, 7, 3, 4, 7],
+  heavy: [5, 3, 4, 5, 6, 3, 1, 5, 4, 6, 3, 7, 0, 5, 6, 4, 1, 3, 7, 4, 6, 7],
+  rapid: [6, 5, 6, 5, 4, 6, 1, 5, 4, 3, 6, 7, 5, 0, 4, 3, 1, 7, 3, 4, 7, 3],
+  drone: [5, 4, 6, 5, 4, 3, 6, 1, 5, 4, 6, 3, 7, 0, 5, 4, 6, 3, 1, 7, 3, 7]
+};
+function botStyleFor(t) {
+  var c = t.cls;
+  if (c === "sniper" || c === "assassin" || c === "phantom" || c === "railcannon") return "sniper";
+  if (c === "destroyer" || c === "titan") return "heavy";
+  if (c === "overseer" || c === "mothership" || c === "dreadnought") return "drone";
+  if ((c === "machine" || c === "flank") && t.botStyle) return t.botStyle;
+  if (c === "machine" || c === "nova" || c === "hyperocto") return "rapid";
+  if (c === "tank" && t.botStyle) return t.botStyle;
+  return "gunner";
+}
 function botUpgrade(t) {
   if (t.pts() <= 0) return;
-  var pref = [5, 6, 3, 1, 4, 7, 0, 2], order = [];
-  for (var j = 0; j < 8; j++) { var k = pref[Math.floor(Math.pow(Math.random(), 1.6) * 8)]; if (order.indexOf(k) < 0) order.push(k); }
-  for (var q = 0; q < 8; q++) if (order.indexOf(q) < 0) order.push(q);
-  for (var i = 0; i < order.length; i++) { var kk = order[i], cap = (kk === 0 || kk === 1) ? (t.tier === "elite" && kk === 1 ? 3 : 2) : (t.tier === "elite" ? 5 : BOT_STAT_CAP); if (t.st[kk] < cap) { t.upgrade(kk); return; } } // v2.4.43: bots max 2 in regen / max health
+  var seq = BOT_BUILDS[botStyleFor(t)], need = [0, 0, 0, 0, 0, 0, 0, 0];
+  function spend(k) { return t.st[k] < botStatCap(t, k) && t.upgrade(k); }
+  // Spend defensively when hurt, otherwise follow a build suited to the class.
+  if (t.hp / t.maxHp() < .5) {
+    if (t.st[0] < 1 && spend(0)) return;
+    if (t.st[1] < 2 && spend(1)) return;
+    if (t.st[0] < 2 && spend(0)) return;
+  }
+  for (var i = 0; i < seq.length; i++) {
+    var k = seq[i]; need[k]++;
+    if (t.st[k] < need[k] && spend(k)) return;
+  }
+  var rest = [5, 6, 4, 3, 7, 1, 0, 2];
+  for (var j = 0; j < rest.length; j++) if (spend(rest[j])) return;
+}
+function botChooseClass(t, c) {
+  var style = t.botStyle || botStyleFor(t), pref;
+  if (t.cls === "tank") {
+    pref = style === "sniper" ? ["sniper"] : style === "heavy" ? ["machine"] : style === "drone" ? ["flank"] : style === "rapid" ? ["machine"] : ["twin"];
+  } else if (style === "sniper") pref = ["assassin", "phantom", "railcannon"];
+  else if (style === "heavy") pref = ["destroyer", "titan", "railcannon"];
+  else if (style === "drone") pref = ["overseer", "mothership", "dreadnought"];
+  else pref = ["triple", "bulletstorm", "vortex", "hyperocto"];
+  for (var i = 0; i < pref.length; i++) if (c.indexOf(pref[i]) >= 0) return pref[i];
+  return c[0];
 }
 function botBuild(t, score) {
+  var roll = Math.random();
+  t.botStyle = roll < .3 ? "gunner" : roll < .5 ? "sniper" : roll < .7 ? "heavy" : roll < .88 ? "rapid" : "drone";
   t.addScore(score | 0);
-  var spend = t.tier === "elite" ? t.pts() : Math.floor(t.pts() * (.35 + Math.random() * .3)); // ordinary bots start only partly upgraded
-  for (var guard = 0; guard < spend; guard++) botUpgrade(t);
-  var c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
-  c = t.canClass(); if (c) t.cls = c[Math.floor(Math.random() * c.length)];
+  var c = t.canClass(); if (c) t.cls = botChooseClass(t, c);
+  c = t.canClass(); if (c) t.cls = botChooseClass(t, c);
+  for (var guard = 0; guard < 100 && t.pts() > 0; guard++) {
+    var before = t.pts(); botUpgrade(t); if (t.pts() >= before) break;
+  }
 }
 function botsWanted(humans) { return humans >= 4 ? 0 : Math.min(MAXBOTS, MAXBOTS + 3 - humans * 3); } // solo 12, 2 humans 9, 3 humans 6, 4+ none
 function syncBots(humans) {
@@ -645,68 +689,437 @@ function syncBots(humans) {
   }
 }
 function angDiff(a, b) { var d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; }
+function botRemoteVelocity(R) {
+  var S = R.snaps; if (!S || S.length < 2) return { x: 0, y: 0 };
+  var last = S[S.length - 1], first = S[S.length - 2];
+  for (var i = S.length - 2; i >= 0; i--) {
+    first = S[i];
+    if (last.t - first.t >= 160) break;
+  }
+  var dt = (last.t - first.t) / 1000;
+  if (dt <= 0) return { x: 0, y: 0 };
+  var x = (last.x - first.x) / dt, y = (last.y - first.y) / dt, v = Math.hypot(x, y);
+  if (v > 900) return { x: 0, y: 0 }; // respawn or teleport
+  return { x: x, y: y };
+}
+var BOT_TIMES = [0, .1, .2, .32, .46, .62, .82];
+var BOT_EASE = BOT_TIMES.map(function (tm) { return (1 - Math.exp(-6 * tm)) / 6; });
+
+function botBarrel(t) {
+  var C = CLASSES[t.cls], best = null;
+  for (var i = 0; i < C.b.length; i++) {
+    var b = C.b[i]; if (b.dr) continue;
+    if (!best || Math.abs(b.a) < Math.abs(best.a)) best = b;
+  }
+  return best;
+}
+function botAim(t, target, lead) {
+  var C = CLASSES[t.cls], b = botBarrel(t);
+  var speed = t.bSpd() * (b ? (b.s || 1) * (b.sp ? .95 : 1) : .55);
+  var muzzle = b ? t.rad() * b.l * .9 : 0;
+  var d = Math.hypot(target.x - t.x, target.y - t.y), time = Math.max(0, d - muzzle) / speed;
+  var x = target.x, y = target.y;
+  for (var i = 0; i < 5; i++) {
+    x = clamp(target.x + (target.vx || 0) * time * lead, 0, MAP);
+    y = clamp(target.y + (target.vy || 0) * time * lead, 0, MAP);
+    time = Math.max(0, Math.hypot(x - t.x, y - t.y) - muzzle) / speed;
+  }
+  var a = Math.atan2(y - t.y, x - t.x);
+  // Correct for a single off-center barrel; symmetric pairs aim between them.
+  if (b && b.y) {
+    var paired = C.b.some(function (o) { return o !== b && !o.dr && Math.abs(o.a - b.a) < .01 && Math.abs(o.y + b.y) < .01; });
+    if (!paired) a -= Math.asin(clamp(b.y * t.rad() / Math.max(1, d), -.9, .9));
+  }
+  if (b && Math.abs(b.a) > .01) {
+    var mirror = C.b.some(function (o) { return o !== b && !o.dr && Math.abs(o.a + b.a) < .01; });
+    if (!mirror) a -= b.a;
+  }
+  return { x: x, y: y, a: a, time: time, speed: speed, range: speed * 1.6 * (C.view || 1) + muzzle };
+}
+function botBlockers(t, x, y, near, radius) {
+  var dx = x - t.x, dy = y - t.y, len = Math.hypot(dx, dy), cost = 0;
+  if (len < 1) return 0;
+  for (var i = 0; i < near.length; i++) {
+    var s = near[i]; if (s.L && s.L.pend) continue;
+    var along = ((s.x - t.x) * dx + (s.y - t.y) * dy) / len;
+    if (along <= 0 || along >= len) continue;
+    var side = Math.abs((s.x - t.x) * dy - (s.y - t.y) * dx) / len;
+    if (side < s.r + radius * .5) cost += s.t >= 2 ? 1.5 : 1;
+  }
+  return cost;
+}
+function botBulletDanger(t, path, threats) {
+  var danger = 0, r = t.rad();
+  for (var j = 0; j < threats.length; j++) {
+    var s = threats[j], hit = r + s.r, worst = 0;
+    var prevX = s.x - path[0], prevY = s.y - path[1];
+    for (var k = 1; k < BOT_TIMES.length; k++) {
+      var tm = BOT_TIMES[k], pt = BOT_TIMES[k - 1];
+      if (pt > s.life) break;
+      var end = Math.min(tm, s.life), f = (end - pt) / (tm - pt);
+      var px = path[k * 2 - 2] + (path[k * 2] - path[k * 2 - 2]) * f;
+      var py = path[k * 2 - 1] + (path[k * 2 + 1] - path[k * 2 - 1]) * f;
+      var qx = s.x + s.vx * end - px, qy = s.y + s.vy * end - py;
+      var d = segDist(prevX, prevY, qx, qy, 0, 0);
+      if (d < hit + 22) {
+        var amount = d < hit + 3 ? 1 : (hit + 22 - d) / 19 * .35;
+        amount *= 1.25 - pt * .65;
+        if (amount > worst) worst = amount;
+      }
+      prevX = qx; prevY = qy;
+    }
+    if (worst) danger += worst * (1 + Math.min(3, (s.dmg || 12) / Math.max(20, t.maxHp()) * 5));
+  }
+  return danger;
+}
+function botPath(t, mx, my) {
+  var sp = t.speed(), r = t.rad(), out = [];
+  for (var k = 0; k < BOT_TIMES.length; k++) {
+    var tm = BOT_TIMES[k], e = BOT_EASE[k];
+    out.push(clamp(t.x + mx * sp * tm + (t.vx - mx * sp) * e, r, MAP - r));
+    out.push(clamp(t.y + my * sp * tm + (t.vy - my * sp) * e, r, MAP - r));
+  }
+  return out;
+}
+
 function botThink(t, dt) {
   var ai = t.ai, r = t.rad(); ai.retarget -= dt;
-  if (ai.sk === undefined) { // per-bot variety
-    ai.sk = Math.random();                 // 0 sloppy .. 1 sharper
-    ai.react = .4 + Math.random() * .2;    // 400-600 ms reaction
-    ai.turn = 2.2 + ai.sk * 1.4;           // turret turn speed (rad/s)
-    ai.err = .2 - ai.sk * .09;             // aim error (rad)
-    ai.lead = .1 + ai.sk * .25;            // partial target leading
-    ai.duty = .45 + ai.sk * .2;            // share of time spent firing
-    ai.dodge = .25 + Math.random() * .25;  // strafe strength
-    ai.tgt = null; ai.seen = 0; ai.e = 0; ai.eT = 0; ai.fT = 0; ai.fOn = true; ai.upT = 1.5 + Math.random() * 2;
+  if (ai.sk === undefined || !ai.smart) {
+    ai.smart = true;
+    ai.sk = Math.random();
+    ai.react = .25 + (1 - ai.sk) * .1;
+    ai.turn = 3.8 + ai.sk * 1.2;
+    ai.err = .1 - ai.sk * .035;
+    ai.lead = .85 + ai.sk * .1;
+    ai.dodgeReact = .16 + (1 - ai.sk) * .06;
+    ai.dodgeChance = .58 + ai.sk * .12;
+    ai.fT = 1.2 + Math.random() * .5; ai.fOn = true;
+    ai.tgt = null; ai.seen = 0; ai.e = 0; ai.eT = 0; ai.upT = 0;
+    ai.clock = 0; ai.seenBullets = new WeakMap(); ai.pickT = 0; ai.moveT = 0;
+    ai.strafe = Math.random() < .5 ? -1 : 1; ai.strafeT = .5 + Math.random();
+    ai.retreat = false; ai.farm = null;
     if (t.tier === "elite") {
-      ai.react = .22; ai.turn = 4.6; ai.err = .065; ai.lead = .7; ai.duty = .75; ai.dodge = .65;
+      ai.react = .16; ai.turn = 6; ai.err = .04; ai.lead = 1; ai.dodgeReact = .1; ai.dodgeChance = .82;
     } else if (t.tier === "weak") {
-      ai.react = .65 + Math.random() * .15; ai.turn = 1.8 + Math.random() * .3; ai.err = .25;
-      ai.lead = .05; ai.duty = .4; ai.dodge = .2;
+      ai.react = .38; ai.turn = 3.2; ai.err = .13; ai.lead = .78; ai.dodgeReact = .24; ai.dodgeChance = .45;
     }
   }
-  var best = null, bd = 900 * t.view();
+  ai.clock += dt;
+  var C = CLASSES[t.cls], hp = t.hp / t.maxHp();
+
+  // Spend earned points promptly, including points saved before a host change.
+  ai.upT -= dt;
+  if (ai.upT <= 0) {
+    ai.upT = .35;
+    for (var up = 0; up < 3 && t.pts() > 0; up++) {
+      var before = t.pts(); botUpgrade(t); if (t.pts() >= before) break;
+    }
+  }
+  var cc = t.canClass();
+  if (cc) {
+    t.cls = botChooseClass(t, cc); t.recoil = []; t.drones.length = 0;
+    C = CLASSES[t.cls];
+  }
+
   var cands = [];
-  if (!my.dead && my.shield <= 0) cands.push({ id: me, x: my.x, y: my.y, hp: my.hp / my.maxHp(), vx: my.vx, vy: my.vy });
-  for (var u in remotes) { var R = remotes[u]; if (!R.dead && R.alive && !R.sh) cands.push({ id: u, x: R.rx, y: R.ry, hp: R.hp, vx: R.vx, vy: R.vy }); }
-  for (var b in bots) if (bots[b] !== t && !bots[b].dead) cands.push({ id: b, x: bots[b].x, y: bots[b].y, hp: 1, vx: bots[b].vx, vy: bots[b].vy });
-  cands.forEach(function (c) { var d = Math.hypot(c.x - t.x, c.y - t.y); if (d < bd) { bd = d; best = c; } });
+  if (!my.dead && my.shield <= 0) cands.push({ id: me, x: my.x, y: my.y, hp: my.hp / my.maxHp(), vx: my.vx, vy: my.vy, lvl: my.lvl, r: my.rad(), a: my.a, cls: my.cls });
+  for (var u in remotes) {
+    var R = remotes[u];
+    if (!R.dead && R.alive && !R.sh) {
+      var rv = botRemoteVelocity(R);
+      cands.push({ id: u, x: R.rx, y: R.ry, hp: typeof R.hp === "number" ? R.hp : 1, vx: rv.x, vy: rv.y, lvl: R.lvl || 1, r: R.lvlR || 24, a: R.ra || 0, cls: R.cls || "tank" });
+    }
+  }
+  for (var b in bots) {
+    var B = bots[b];
+    if (B !== t && !B.dead) cands.push({ id: b, x: B.x, y: B.y, hp: B.hp / B.maxHp(), vx: B.vx, vy: B.vy, lvl: B.lvl, r: B.rad(), a: B.a, cls: B.cls });
+  }
+
+  ai.nearT = (ai.nearT || 0) - dt;
+  if (!ai.near || ai.nearT <= 0) {
+    ai.near = []; ai.nearT = .15;
+    for (var si = 0; si < shapes.length; si++) {
+      var ss = shapes[si];
+      if (Math.abs(ss.x - t.x) < 1900 && Math.abs(ss.y - t.y) < 1900 && !(ss.L && ss.L.pend)) ai.near.push(ss);
+    }
+  }
+  var near = ai.near;
+
+  if (hp < .4) ai.retreat = true;
+  else if (ai.retreat && (hp > .65 || (hp > .5 && performance.now() - t.lastHurt > 10000))) ai.retreat = false;
+
+  var sight = 1000 * t.view(), best = null, bestScore = -1e9;
+  ai.pickT -= dt;
+  var cached = null;
+  if (ai.pickT > 0 && ai.tgt !== null) {
+    for (var ca = 0; ca < cands.length; ca++) if (cands[ca].id === ai.tgt) cached = cands[ca];
+    if (cached && Math.hypot(cached.x - t.x, cached.y - t.y) > sight + 150) cached = null;
+  }
+  var reuse = ai.pickT > 0 && (cached !== null || ai.tgt === null);
+  if (!reuse) ai.pickT = .2 + Math.random() * .1;
+  cands.forEach(function (c) {
+    c.d = Math.hypot(c.x - t.x, c.y - t.y);
+    var attacker = t.aiAttacker === c.id && performance.now() - t.lastHurt < 3500;
+    c.attacker = attacker;
+    if (c.d > sight + (c.id === ai.tgt ? 150 : 0) && !(attacker && c.d < sight + 350)) return;
+    var diff = c.lvl - t.lvl;
+    c.danger = diff >= 10 && c.hp > .3 || (diff >= 5 && hp < .55 && c.hp > hp);
+    var score = 2 - c.d / sight;
+    score += (1 - c.hp) * 1.65;
+    score += clamp(-diff / 15, -1.3, .7);
+    if (c.hp < .25) score += .65;
+    if (attacker) score += .85;
+    if (c.id === ai.tgt) score += .55;
+    if (c.danger) score -= .8;
+    if (reuse) {
+      if (cached && c.id === cached.id) best = c;
+      return;
+    }
+    if (botBlockers(t, c.x, c.y, near, 8) >= t.bPen()) score -= .3;
+    if (score > bestScore) { bestScore = score; best = c; }
+  });
+
   var input = { mx: 0, my: 0, a: t.a, fire: false, wx: t.x, wy: t.y };
-  var low = t.hp / t.maxHp() < (t.tier === "elite" ? .35 : .3);
-  var want = null;
+  var want = null, fleeing = false;
+  ai.strafeT -= dt;
+  if (ai.strafeT <= 0) {
+    ai.strafe = Math.random() < .78 ? -ai.strafe : ai.strafe;
+    ai.strafeT = .55 + Math.random() * 1.05;
+  }
+
   if (best) {
-    if (ai.tgt !== best.id) { ai.tgt = best.id; ai.seen = 0; }
+    if (ai.tgt !== best.id) {
+      ai.seen = ai.tgt !== null && ai.seen >= ai.react ? ai.react * .5 : 0;
+      ai.tgt = best.id;
+    }
     ai.seen += dt;
+    ai.lastX = best.x; ai.lastY = best.y; ai.memory = 2.5;
     var ready = ai.seen >= ai.react;
-    var lead = bd / t.bSpd(); var px = best.x + (best.vx || 0) * lead * ai.lead, py = best.y + (best.vy || 0) * lead * ai.lead;
+    var aim = botAim(t, best, ai.lead);
     ai.eT -= dt;
-    if (ai.eT <= 0) { ai.e = (Math.random() * 2 - 1) * ai.err * (1 + bd / 900); ai.eT = .35 + Math.random() * .45; }
-    want = Math.atan2(py - t.y, px - t.x) + ai.e;
+    if (ai.eT <= 0) { ai.e = (Math.random() * 2 - 1) * ai.err; ai.eT = .4 + Math.random() * .5; }
+    want = aim.a + ai.e;
+    input.wx = aim.x; input.wy = aim.y;
+
+    var barrel = botBarrel(t);
+    var blocked = botBlockers(t, aim.x, aim.y, near, barrel ? r * barrel.w * .5 : 8);
+    var penetration = t.bPen() * (barrel && barrel.z ? 3 : 1);
+    var clear = blocked < penetration;
+    var tolerance = Math.max(.055, Math.atan2(best.r + (barrel ? r * barrel.w * .3 : 0), Math.max(40, best.d)));
+    if (C.spin || t.cls === "hyperocto") tolerance = Math.max(tolerance, .22);
+    var aligned = Math.abs(angDiff(aim.a, t.a)) <= tolerance + .035;
+    // Fire controlled bursts, leaving brief openings for the opponent.
     ai.fT -= dt;
-    if (ai.fT <= 0) { ai.fOn = !ai.fOn; ai.fT = ai.fOn ? .5 + Math.random() * .6 : (1 - ai.duty) / ai.duty * (.5 + Math.random() * .6) + .25; }
-    input.fire = ready && ai.fOn;
-    input.wx = px; input.wy = py;
-    var keep = CLASSES[t.cls].view > 1.1 ? 650 : 380, dir = low ? -1 : (bd > keep ? 1 : -.6);
+    if (ai.fT <= 0) {
+      ai.fOn = !ai.fOn;
+      ai.fT = ai.fOn ? 1.1 + Math.random() * .6 : (t.tier === "elite" ? .3 : t.tier === "weak" ? .7 : .45) + Math.random() * .2;
+    }
+    input.fire = ready && (C.drones ? best.d < 1000 : (ai.fOn || (C.rl || 1) >= 1.5) && aligned && clear && best.d <= aim.range + best.r);
+
+    var style = botStyleFor(t);
+    var keep = style === "sniper" ? 720 : style === "heavy" ? 470 : style === "rapid" ? 300 : style === "drone" ? 500 : 400;
+    keep = Math.min(keep, Math.max(220, aim.range * .72));
+    // Close in on a short-range opponent when using a longer-range class.
+    var enemyC = CLASSES[best.cls] || CLASSES.tank;
+    if (enemyC.view > 1.1 && style !== "sniper" && hp > .65) keep -= 90;
+    if (best.hp < .25 && hp > .35) keep *= .75;
+    keep = Math.max(keep, r + best.r + 100);
+
     var face = Math.atan2(best.y - t.y, best.x - t.x);
-    var strafe = Math.sin(performance.now() / 700 + r) * ai.dodge * (low ? .6 : 1.4);
-    input.mx = Math.cos(face) * dir + Math.cos(face + 1.57) * strafe;
-    input.my = Math.sin(face) * dir + Math.sin(face + 1.57) * strafe;
+    var finish = best.hp < .2 && hp > .2 && best.d < 550;
+    fleeing = (ai.retreat && !finish) || !!best.danger;
+
+    var dir = 0;
+    if (fleeing) dir = -1;
+    else if (best.d > keep + 55) dir = 1;
+    else if (best.d < keep - 55) dir = -.85;
+
+    // Move across the enemy's line of fire, reversing irregularly.
+    var side = ai.strafe * (fleeing ? .65 : 1.05);
+    if (!clear && !fleeing) side = ai.strafe * 1.5;
+    input.mx = Math.cos(face) * dir - Math.sin(face) * side;
+    input.my = Math.sin(face) * dir + Math.cos(face) * side;
+
+    if (fleeing) {
+      // Escape from the combined direction of nearby enemies.
+      var ex = 0, ey = 0;
+      cands.forEach(function (c) {
+        if (c.d < 1100) {
+          var w = (1.2 - c.d / 1100) * (1 + Math.max(0, c.lvl - t.lvl) / 15);
+          ex -= (c.x - t.x) / (c.d || 1) * w;
+          ey -= (c.y - t.y) / (c.d || 1) * w;
+        }
+      });
+      var el = Math.hypot(ex, ey);
+      if (el > .01) {
+        input.mx = ex / el * 1.5 - Math.sin(face) * ai.strafe * .45;
+        input.my = ey / el * 1.5 + Math.cos(face) * ai.strafe * .45;
+      }
+    }
   } else {
     ai.tgt = null;
-    var sh = null, sd = 1e9;
-    for (var i = 0; i < shapes.length; i++) { var sp = shapes[i]; if (sp.t === 3) continue; var d = Math.hypot(sp.x - t.x, sp.y - t.y); if (d < sd) { sd = d; sh = sp; } }
-    if (sh && sd < 1000) {
-      want = Math.atan2(sh.y - t.y, sh.x - t.x); input.fire = true; input.wx = sh.x; input.wy = sh.y;
-      if (sd > 260) { input.mx = Math.cos(want); input.my = Math.sin(want); }
+    ai.memory = Math.max(0, (ai.memory || 0) - dt);
+    var sh = null, farmScore = -1e9;
+    ai.farmT = (ai.farmT || 0) - dt;
+    if (ai.farmT > 0 && ai.farm !== null) {
+      for (var fi = 0; fi < near.length; fi++) if (near[fi].i === ai.farm && !(near[fi].L && near[fi].L.pend)) { sh = near[fi]; break; }
+    }
+    if (!sh) {
+      ai.farmT = .4 + Math.random() * .2;
+    for (var i = 0; i < near.length; i++) {
+      var sp = near[i], d = Math.hypot(sp.x - t.x, sp.y - t.y);
+      if (sp.L && sp.L.pend) continue;
+      if (sp.t === 3 && !(t.lvl >= 30 && hp > .8)) continue;
+      var remain = sp.L ? Math.max(1, sp.L.hp) : SHP[sp.t].hp;
+      var value = Math.pow(SHP[sp.t].xp, .65) / Math.pow(remain, .3);
+      if (sp.t === 3) value *= .35;
+      var fs = value / (180 + d);
+      if (ai.farm === sp.i) fs *= 1.3;
+      for (var ci = 0; ci < cands.length; ci++) {
+        var enemy = cands[ci];
+        if ((enemy.lvl >= t.lvl + 10 || ai.retreat) && Math.hypot(enemy.x - sp.x, enemy.y - sp.y) < 650) fs *= .45;
+      }
+      if (fs > farmScore) { farmScore = fs; sh = sp; }
+    }
+    }
+    if (ai.memory > 0 && !ai.retreat && hp > .6 && Math.hypot(ai.lastX - t.x, ai.lastY - t.y) > 120) {
+      want = Math.atan2(ai.lastY - t.y, ai.lastX - t.x);
+      input.mx = Math.cos(want); input.my = Math.sin(want);
+    } else if (sh) {
+      ai.farm = sh.i;
+      var sd = Math.hypot(sh.x - t.x, sh.y - t.y);
+      var fa = botAim(t, { x: sh.x, y: sh.y, vx: 0, vy: 0 }, 0);
+      want = fa.a; input.wx = sh.x; input.wy = sh.y;
+      var farmRange = Math.max(220, r + sh.r + 150);
+      input.fire = !!C.drones || (sd < fa.range + sh.r && Math.abs(angDiff(want, t.a)) < Math.max(.08, Math.atan2(sh.r + 8, Math.max(1, sd))));
+      if (sd > farmRange + 20) { input.mx = Math.cos(want); input.my = Math.sin(want); }
+      else if (sd < r + sh.r + 65) { input.mx = -Math.cos(want); input.my = -Math.sin(want); }
     } else {
-      if (ai.retarget <= 0 || Math.hypot(ai.tx - t.x, ai.ty - t.y) < 80) { ai.tx = 400 + Math.random() * (MAP - 800); ai.ty = 400 + Math.random() * (MAP - 800); ai.retarget = 8; }
-      want = Math.atan2(ai.ty - t.y, ai.tx - t.x); input.mx = Math.cos(want); input.my = Math.sin(want);
+      var nearest = null, nd = 1e9;
+      for (var ni = 0; ni < shapes.length; ni++) {
+        var ns = shapes[ni]; if (ns.t === 3 || (ns.L && ns.L.pend)) continue;
+        var ndd = Math.hypot(ns.x - t.x, ns.y - t.y);
+        if (ndd < nd) { nd = ndd; nearest = ns; }
+      }
+      if (nearest) { ai.tx = nearest.x; ai.ty = nearest.y; }
+      else if (ai.retarget <= 0 || Math.hypot(ai.tx - t.x, ai.ty - t.y) < 80) {
+        ai.tx = 400 + Math.random() * (MAP - 800); ai.ty = 400 + Math.random() * (MAP - 800); ai.retarget = 8;
+      }
+      want = Math.atan2(ai.ty - t.y, ai.tx - t.x);
+      input.mx = Math.cos(want); input.my = Math.sin(want);
     }
   }
-  // slower turret tracking: turn toward the wanted angle at a limited speed
-  if (want !== null) { var dd = angDiff(want, t.a), mx2 = ai.turn * dt; input.a = t.a + (Math.abs(dd) < mx2 ? dd : (dd > 0 ? mx2 : -mx2)); }
-  // upgrade slowly, one point at a time
-  ai.upT -= dt;
-  if (ai.upT <= 0) { ai.upT = 2.5 + Math.random() * 2.5; botUpgrade(t); }
-  var cc = t.canClass(); if (cc && Math.random() < .5) t.cls = cc[Math.floor(Math.random() * cc.length)];
+
+  // Steer inward before reaching the edge of the arena.
+  var wall = 220 + r;
+  if (t.x < wall) input.mx += (1 - t.x / wall) * 1.8;
+  if (t.x > MAP - wall) input.mx -= (1 - (MAP - t.x) / wall) * 1.8;
+  if (t.y < wall) input.my += (1 - t.y / wall) * 1.8;
+  if (t.y > MAP - wall) input.my -= (1 - (MAP - t.y) / wall) * 1.8;
+
+  // Normalize desired movement; the tank always moves at full speed when given input.
+  var il = Math.hypot(input.mx, input.my);
+  if (il > 0) { input.mx /= il; input.my /= il; }
+
+  ai.moveT -= dt;
+  if (ai.moveT <= 0 || ai.moveTarget !== ai.tgt || (!il && ai.wasMoving)) {
+    ai.moveT = .1 + Math.random() * .05;
+    ai.moveTarget = ai.tgt;
+  var threats = [];
+  function scanBullet(s) {
+    if (s.own === t || s.hp <= 0 || s.life <= 0) return;
+    var dx = t.x - s.x, dy = t.y - s.y;
+    if (Math.abs(dx) > 1300 || Math.abs(dy) > 1300) return;
+    var first = ai.seenBullets.get(s);
+    if (first === undefined) {
+      first = Math.random() < ai.dodgeChance ? ai.clock : -100;
+      ai.seenBullets.set(s, first);
+    }
+    if (first === -100 || ai.clock - first < ai.dodgeReact) return;
+    var vv = s.vx * s.vx + s.vy * s.vy;
+    if (vv < 1) return;
+    var approach = (dx * s.vx + dy * s.vy) / vv;
+    if (approach < -.12) return;
+    var closest = Math.max(0, Math.min(.9, approach));
+    var miss = Math.hypot(dx + t.vx * closest - s.vx * closest, dy + t.vy * closest - s.vy * closest);
+    if (miss > r + s.r + t.speed() * .9 + 80) return;
+    threats.push(s);
+  }
+  for (var bi = 0; bi < bullets.length; bi++) scanBullet(bullets[bi]);
+  for (var ri = 0; ri < rbullets.length; ri++) {
+    var rb = rbullets[ri];
+    scanBullet(rb);
+  }
+  if (threats.length > 8) {
+    threats.sort(function (a, b) { return Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y); });
+    threats.length = 8;
+  }
+
+  var obstacles = near.filter(function (s) { return Math.abs(s.x - t.x) < 380 + r && Math.abs(s.y - t.y) < 380 + r; });
+  var closeEnemies = cands.filter(function (c) { return c.d < 650; });
+
+  function moveCost(mx, my) {
+    var path = botPath(t, mx, my), cost = 0;
+    cost -= (mx * input.mx + my * input.my) * 2.4;
+    if (!il && (mx || my)) cost += 1.2;
+    if (ai.mx !== undefined) cost -= (mx * ai.mx + my * ai.my) * .28;
+    if (threats.length) cost += botBulletDanger(t, path, threats) * 12;
+
+    for (var k = 2; k < BOT_TIMES.length; k += 2) {
+      var x = path[k * 2], y = path[k * 2 + 1], margin = 150 + r;
+      var edge = Math.max(0, margin - x) + Math.max(0, x - (MAP - margin)) + Math.max(0, margin - y) + Math.max(0, y - (MAP - margin));
+      cost += edge / margin * 3.5;
+      for (var o = 0; o < obstacles.length; o++) {
+        var ob = obstacles[o], od = Math.hypot(x - ob.x, y - ob.y), safe = r + ob.r + 15;
+        if (od < safe) cost += (1 + (safe - od) / safe) * (ob.t >= 2 ? 4 : 2.5);
+      }
+      for (var e = 0; e < closeEnemies.length; e++) {
+        var en = closeEnemies[e], tm = BOT_TIMES[k];
+        var ed = Math.hypot(x - (en.x + en.vx * tm), y - (en.y + en.vy * tm));
+        var personal = r + en.r + 65;
+        if (ed < personal) cost += 3 + (personal - ed) / personal * 5;
+      }
+    }
+    if (fleeing && best) {
+      var lx = path[path.length - 2], ly = path[path.length - 1];
+      var cover = false;
+      for (var q = 0; q < obstacles.length; q++) {
+        var cs = obstacles[q];
+        var alongX = best.x - lx, alongY = best.y - ly, ll = alongX * alongX + alongY * alongY;
+        var proj = ll ? ((cs.x - lx) * alongX + (cs.y - ly) * alongY) / ll : 0;
+        if (proj > 0 && proj < 1 && segDist(lx, ly, best.x, best.y, cs.x, cs.y) < cs.r) { cover = true; break; }
+      }
+      if (cover) cost -= .65;
+    }
+    return cost;
+  }
+
+  var chosenX = input.mx, chosenY = input.my;
+  var baseCost = moveCost(chosenX, chosenY);
+  // Keep the intended course unless a dodge or obstacle makes another course better.
+  var needsCheck = baseCost > (il ? -2.4 : 0) + .65 || (fleeing && threats.length > 0);
+    if (!needsCheck && threats.length) needsCheck = botBulletDanger(t, botPath(t, input.mx, input.my), threats) > 0;
+  if (needsCheck) {
+    var bestCost = baseCost;
+    for (var di = 0; di <= 12; di++) {
+      var mx = 0, myv = 0;
+      if (di < 12) { var da = di * Math.PI / 6; mx = Math.cos(da); myv = Math.sin(da); }
+      var cost = moveCost(mx, myv);
+      if (cost < bestCost - .001) { bestCost = cost; chosenX = mx; chosenY = myv; }
+    }
+  }
+  input.mx = chosenX; input.my = chosenY;
+  ai.mx = chosenX; ai.my = chosenY;
+
+  } else {
+    input.mx = ai.mx || 0; input.my = ai.my || 0;
+  }
+  ai.wasMoving = !!il;
+
+  if (want !== null) {
+    var dd = angDiff(want, t.a), turn = ai.turn * dt;
+    input.a = t.a + (Math.abs(dd) < turn ? dd : (dd > 0 ? turn : -turn));
+  }
   return input;
 }
 /* ---------- collisions (local authority) ---------- */
