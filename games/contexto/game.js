@@ -192,6 +192,12 @@
     });
     if (order === "close") list.sort(function (a, b) { return a.rank - b.rank; });
     else list.reverse();
+    // Keep the guess just made at the top so its rank is visible immediately.
+    if (order === "close" && lastWord) {
+      var li = -1;
+      for (var q = 0; q < list.length; q++) if (list[q].word === lastWord) { li = q; break; }
+      if (li > 0) list.unshift(list.splice(li, 1)[0]);
+    }
 
     var box = $("guesses");
     box.textContent = "";
