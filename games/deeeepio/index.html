@@ -282,7 +282,8 @@ function spawnPos(tier) {
   return { x: x, y: y };
 }
 function botTier(kind) {
-  if (kind === "elite") return 7;
+  if (kind === "elite") return Math.random() < 0.45 ? 8 : 7;
+  if (kind === "large") return Math.random() < 0.5 ? 5 : 6;
   if (kind === "weak") return Math.random() < 0.55 ? 1 : 2;
   return Math.random() < 0.5 ? 3 : 4;
 }
@@ -299,15 +300,37 @@ function safeBotPos(b, tier) {
   }
   return p;
 }
+// Each game rolls its own mix: sometimes a few huge bots, sometimes none.
+function rollHugeCount() {
+  var r = Math.random();
+  return r < 0.38 ? 0 : r < 0.72 ? 1 : r < 0.92 ? 2 : 3;
+}
+function rollBotKind() {
+  var r = Math.random();
+  if (r < 0.42) return "weak";
+  if (r < 0.74) return "average";
+  if (r < 0.94) return "large";
+  return "elite";
+}
+function botStartXp(kind, t) {
+  if (kind === "elite") return t >= 8 ? rnd(1000, 1200) : rnd(720, 960);
+  if (kind === "large") return EVO[t] + rnd(0, 40);
+  return EVO[t] + rnd(0, 20);
+}
 function makeBots() {
   var kinds = [];
-  for (var n = 0; n < BOT_COUNT; n++) kinds.push(n === 0 ? "elite" : n <= 15 ? "weak" : "average");
+  var hugeN = rollHugeCount();
+  for (var n = 0; n < BOT_COUNT; n++) {
+    if (n < hugeN) { kinds.push("elite"); continue; }
+    var rr = Math.random();
+    kinds.push(rr < 0.44 ? "weak" : rr < 0.76 ? "average" : "large");
+  }
   for (var m = kinds.length - 1; m > 0; m--) {
     var z = (Math.random() * (m + 1)) | 0, tmp = kinds[m]; kinds[m] = kinds[z]; kinds[z] = tmp;
   }
   for (var i = 0; i < BOT_COUNT; i++) {
     var kind = kinds[i], t = botTier(kind);
-    var sp = kind === "elite" ? "shark" : randomSpecies(t);
+    var sp = randomSpecies(t);
     var b = new Animal(BOT_NAMES[i % BOT_NAMES.length], sp, 0, 0);
     b.bot = true; b.botKind = kind;
     b.setSpecies(sp); b.hp = b.maxHp; b.boosts = b.maxBoosts;
@@ -321,7 +344,7 @@ function makeBots() {
       }
     }
     b.x = p.x; b.y = p.y;
-    b.xp = kind === "elite" ? rnd(800, 900) : EVO[t] + rnd(0, 20); b.shield = 0;
+    b.xp = botStartXp(kind, t); b.shield = 0;
     b.aiT = 0; b.ta = b.a;
     animals.push(b);
   }
@@ -400,7 +423,7 @@ function chooseEvolve(sp) {
 function evolveCheck(a) {
   if (a.remote) return;
   if (a.bot && a.botKind) {
-    var cap = a.botKind === "weak" ? 2 : a.botKind === "average" ? 5 : 7;
+    var cap = a.botKind === "weak" ? 2 : a.botKind === "average" ? 5 : a.botKind === "large" ? 6 : 8;
     if (a.xp >= NEXT(cap)) { a.xp = NEXT(cap) - 1; a.score = a.xp; }
   }
   while (a.tier < 8 && a.xp >= NEXT(a.tier)) {
@@ -544,10 +567,11 @@ function showDead() {
   leaveOnline();
 }
 function respawnBot(b) {
-  var t = b.botKind ? botTier(b.botKind) : 1 + ((Math.random() * Math.random()) * 7 | 0); if (t > 7) t = 7;
+  if (b.bot) b.botKind = rollBotKind();
+  var t = b.botKind ? botTier(b.botKind) : 1 + ((Math.random() * Math.random()) * 7 | 0); if (t > 8) t = 8;
   var p = safeBotPos(b, t);
-  b.setSpecies(b.botKind === "elite" ? "shark" : randomSpecies(t)); b.x = p.x; b.y = p.y;
-  b.xp = b.botKind === "elite" ? rnd(800, 900) : EVO[t]; b.score = b.xp; b.hp = b.maxHp; b.dead = false; b.kills = 0;
+  b.setSpecies(randomSpecies(t)); b.x = p.x; b.y = p.y;
+  b.xp = b.botKind ? botStartXp(b.botKind, t) : EVO[t]; b.score = b.xp; b.hp = b.maxHp; b.dead = false; b.kills = 0;
   if (b.grabbedBy) { if (b.grabbedBy.holding === b) b.grabbedBy.holding = null; b.grabbedBy = null; }
   if (b.holding) { b.holding.grabbedBy = null; b.holding = null; }
   b.boosts = b.maxBoosts; b.boostT = 0; b.boostCd = 0; b.shield = 1.5; b.inv = 0; b.poison = 0; b.bleed = 0; b.prs = 0; b.oxy = 100; b.vx = b.vy = 0; b.apexPending = false;
