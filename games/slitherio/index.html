@@ -33,7 +33,7 @@
   #liveNow .who { color: #7fd4ff; font-weight: 700; }
   .ov { position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center; background: rgba(7,11,20,.82); }
   .ov.show { display: flex; }
-  .card { width: min(94vw, 520px); background: #0c1322; border: 1px solid rgba(79,195,247,.45); border-radius: 16px; padding: 20px 22px; text-align: center; box-shadow: 0 0 40px rgba(79,195,247,.18); }
+  .card { width: min(94vw, 520px); max-height: 96vh; overflow: auto; background: #0c1322; border: 1px solid rgba(79,195,247,.45); border-radius: 16px; padding: 20px 22px; text-align: center; box-shadow: 0 0 40px rgba(79,195,247,.18); }
   .card h1 { margin: 0 0 4px; font-size: 40px; letter-spacing: 2px; color: #4FC3F7; }
   .card h2 { margin: 0 0 10px; font-size: 28px; color: #4FC3F7; }
   .card p { color: #9fb3c8; margin: 6px 0; font-size: 14px; }
@@ -119,7 +119,21 @@ var SKINS = [
   { name: "Rainbow", c: ["#ff5252", "#ffb142", "#fff35c", "#5cff7a", "#4FC3F7", "#b388ff"] },
   { name: "Candy", c: ["#ffffff", "#ff6fae"] },
   { name: "Toxic", c: ["#c6ff00", "#1de9b6", "#0b3d2e"] },
-  { name: "Ice", c: ["#e0f7ff", "#81d4fa", "#4FC3F7"] }
+  { name: "Ice", c: ["#e0f7ff", "#81d4fa", "#4FC3F7"] },
+  { name: "Crimson", c: ["#ff3b4a", "#a11222"] },
+  { name: "Sunset", c: ["#ff9a3c", "#ff4d2e"] },
+  { name: "Emerald", c: ["#2ee59d", "#0c8a58"] },
+  { name: "Teal", c: ["#22d3c5", "#0b7f78"] },
+  { name: "Indigo", c: ["#6d7cff", "#2a348f"] },
+  { name: "Coral", c: ["#ff8f7a", "#e2554a"] },
+  { name: "Mint", c: ["#b6ffd9", "#3ecf96"] },
+  { name: "Peach", c: ["#ffc7a1", "#ff8b62"] },
+  { name: "Ocean", c: ["#1f7ae0", "#26d0ce", "#d7fbff"] },
+  { name: "Bee", c: ["#ffe14a", "#2a2a2a"] },
+  { name: "Stars", c: ["#ff4d5a", "#ffffff", "#3b6cff"] },
+  { name: "Watermelon", c: ["#ff4f6d", "#62e36a", "#1f7a3a"] },
+  { name: "Copper", c: ["#ffb074", "#b85c2a"] },
+  { name: "Silver", c: ["#f2f6ff", "#9aabc4", "#5d6d86"] }
 ];
 var FOOD_COLORS = ["#ff4f6d", "#ffb142", "#fff35c", "#5cff7a", "#4FC3F7", "#b388ff", "#ff6fd8", "#ffffff"];
 
@@ -182,6 +196,7 @@ function spawnFood(x, y, v, col, glow) {
   var f = foodPool.pop() || {};
   f.x = x; f.y = y; f.v = v; f.c = col == null ? (Math.random() * FOOD_COLORS.length) | 0 : col; f.dead = false; f.ph = Math.random() * TAU; f.big = !!glow;
   f.exp = glow ? (performance.now() + 25000) : 0;
+  f.born = glow ? performance.now() : 0; // dropped loot fades in instead of popping in
   foods.push(f); foodHash.add(x, y, f);
   return f;
 }
@@ -204,7 +219,7 @@ Snake.prototype.reset = function (x, y, a, len) {
   this.head = 0; this.count = 0;
   var n = Math.ceil(len * SEG_STEP / SPACING) + 6;
   for (var i = n; i >= 0; i--) this.push(x - Math.cos(a) * i * SPACING, y - Math.sin(a) * i * SPACING);
-  this.boostDrop = 0; this.speed = BASE_SPEED;
+  this.boostDrop = 0; this.speed = BASE_SPEED; this.deathAt = 0;
 };
 var MAX_SNAKE_RADIUS = 42;
 Snake.prototype.radius = function () {
@@ -332,6 +347,7 @@ function toast(t) { var e = $("toast"); e.textContent = t; e.style.opacity = 1; 
 function killSnake(s, killer) {
   if (s.dead) return;
   s.dead = true;
+  s.deathAt = performance.now();
   // drop loot along body (spaced out + capped so map stays clean)
   var n = s.drawn || 1, step = Math.max(2, Math.ceil(n / 45));
   var drops = Math.max(1, Math.ceil(n / step));
@@ -355,7 +371,7 @@ function die() {
   var t = Math.floor((performance.now() - startTime) / 1000);
   $("dLen").textContent = Math.floor(me.len); $("dKills").textContent = kills; $("dRank").textContent = "#" + (peakRank === 999 ? 1 : peakRank);
   $("dTime").textContent = Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60); $("dXp").textContent = xpEarned;
-  setTimeout(function () { $("deadOv").classList.add("show"); }, 700);
+  setTimeout(function () { $("deadOv").classList.add("show"); }, 1250);
 }
 
 // ---------------- input ----------------
@@ -534,7 +550,7 @@ function rebuildBodyHash() {
 }
 function collisions() {
   for (var i = 0; i < snakes.length; i++) {
-    var s = snakes[i]; if (s.dead || s.remote) continue;
+    var s = snakes[i]; if (s.dead || s.remote || s.shared) continue;
     var r = s.radius();
     bodyHash.query(s.x, s.y, r * 0.75 + MAX_SNAKE_RADIUS * 0.85, qbuf2);
     for (var k = 0; k < qbuf2.length; k++) {
@@ -555,6 +571,10 @@ function update(dt) {
   }
   for (var i = 0; i < snakes.length; i++) {
     var s = snakes[i];
+    if (s.bot && s.shared) {
+      if (!s.dead) updateRemote(s, dt);
+      continue;
+    }
     if (s.bot && s.dead) { if (s.respawnAt && now > s.respawnAt) { spawnBot(s); } continue; }
     if (s.remote) { updateRemote(s, dt); continue; }
     if (s.bot) botThink(s, dt);
@@ -602,6 +622,18 @@ function render() {
       var f = arr[i]; if (f.dead) continue;
       var sz = (f.big ? 16 : 11) + Math.sqrt(f.v) * 3.2, pulse = 1 + Math.sin(time * 3 + f.ph) * 0.08;
       sz *= pulse * 2.2;
+      if (f.born) {
+        var fa = (performance.now() - f.born) / 520;
+        if (fa < 1) {
+          if (fa < 0) fa = 0;
+          fa = fa * fa * (3 - 2 * fa);
+          g.globalAlpha = fa;
+          sz *= 0.35 + 0.65 * fa;
+          g.drawImage(foodSprites[f.c], f.x - sz / 2, f.y - sz / 2, sz, sz);
+          g.globalAlpha = 1;
+          continue;
+        }
+      }
       g.drawImage(foodSprites[f.c], f.x - sz / 2, f.y - sz / 2, sz, sz);
     }
   }
@@ -609,9 +641,19 @@ function render() {
   for (var si = 0; si < snakes.length; si++) drawSnake(g, snakes[si], vx0, vy0, vx1, vy1);
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
+var DEATH_FADE = 1100;
 function drawSnake(g, s, vx0, vy0, vx1, vy1) {
-  if (s.dead || !s.drawn) return;
+  if (!s.drawn) return;
+  var dying = 0;
+  if (s.dead) {
+    if (!s.deathAt) return;
+    dying = (performance.now() - s.deathAt) / DEATH_FADE;
+    if (dying >= 1) return;
+    if (dying < 0) dying = 0;
+  }
   var r = s.radius(), n = s.drawn, spr = bodySprites[s.skin % bodySprites.length], L = spr.length;
+  var fade = dying ? dying * dying * (3 - 2 * dying) : 0;
+  if (dying) { g.save(); g.globalAlpha = 1 - fade; }
   if (s.boost && s.len > 14) {
     var hs = halo(SKINS[s.skin % SKINS.length].c[0]);
     for (var h = n - 1; h >= 0; h -= 2) { var hx = s.segs[h * 2], hy = s.segs[h * 2 + 1]; if (hx < vx0 || hx > vx1 || hy < vy0 || hy > vy1) continue; g.drawImage(hs, hx - r * 2.2, hy - r * 2.2, r * 4.4, r * 4.4); }
@@ -621,7 +663,15 @@ function drawSnake(g, s, vx0, vy0, vx1, vy1) {
     var x = s.segs[k * 2], y = s.segs[k * 2 + 1];
     if (x < vx0 || x > vx1 || y < vy0 || y > vy1) continue;
     var ci = L === 2 ? ((k >> 2) & 1) : (Math.floor(k / 2) % L);
-    g.drawImage(spr[ci], x - d / 2, y - d / 2, d, d);
+    var dd = d;
+    if (dying) {
+      // tail dissolves first, head last, and segments shrink as they fade
+      var along = n > 1 ? k / (n - 1) : 0;
+      var local = dying * 1.25 - along * 0.25;
+      if (local >= 1) continue;
+      if (local > 0) dd = d * (1 - 0.55 * local);
+    }
+    g.drawImage(spr[ci], x - dd / 2, y - dd / 2, dd, dd);
   }
   // eyes
   var ex = Math.cos(s.a), ey = Math.sin(s.a), px = -ey, py = ex, es = r * 0.62;
@@ -629,6 +679,7 @@ function drawSnake(g, s, vx0, vy0, vx1, vy1) {
     var ox = s.x + ex * r * 0.35 + px * r * 0.5 * e, oy = s.y + ey * r * 0.35 + py * r * 0.5 * e;
     g.save(); g.translate(ox, oy); g.rotate(s.a); g.drawImage(eyeSprite, -es, -es, es * 2, es * 2); g.restore();
   }
+  if (dying) { g.restore(); return; }
   // name
   if (s !== me) { g.fillStyle = "rgba(255,255,255,.75)"; g.font = "bold " + Math.round(13 / cam.z + 4) + "px sans-serif"; g.textAlign = "center"; g.fillText(s.name, s.x, s.y - r - 10); }
 }
@@ -641,20 +692,27 @@ function hud(dt) {
   lbArr.length = 0;
   for (var i = 0; i < snakes.length; i++) if (!snakes[i].dead) lbArr.push(snakes[i]);
   lbArr.sort(function (a, b) { return b.len - a.len; });
-  // Multiplayer leaderboard: real players only (you + remote players), ranked by the shared
-  // network lengths. Bots are simulated locally on each client, so including them made every
-  // player see a different leaderboard. Offline, the board still includes the local bots.
-  var board = lbArr;
+  // Leaderboard includes bots. Offline, those are the local bots.
+  // Multiplayer bots come from the bot host, so every player ranks the same bots.
+  // If no shared bot snapshot is available yet, or the host is an older client that does
+  // not publish bots, local bots stay off the multiplayer board so the boards do not diverge.
+  var board = [];
+  var sharedBots = false;
   if (online) {
-    board = [];
-    for (var bi = 0; bi < lbArr.length; bi++) if (!lbArr[bi].bot) board.push(lbArr[bi]);
-    board.sort(function (a, b) {
-      var d = Math.round(b.len) - Math.round(a.len);
-      if (d) return d;
-      var ak = a === me ? String(myUid) : String(a.id), bk = b === me ? String(myUid) : String(b.id);
-      return ak < bk ? -1 : ak > bk ? 1 : 0;
-    });
+    if (botHostId && botHostId === myUid) sharedBots = true;
+    else for (var si = 0; si < snakes.length; si++) if (snakes[si].bot && snakes[si].shared) { sharedBots = true; break; }
   }
+  for (var bi = 0; bi < lbArr.length; bi++) {
+    var bs = lbArr[bi];
+    if (online && bs.bot && !sharedBots) continue;
+    board.push(bs);
+  }
+  board.sort(function (a, b) {
+    var d = Math.round(b.len) - Math.round(a.len);
+    if (d) return d;
+    var ak = a === me ? String(myUid || "me") : String(a.id), bk = b === me ? String(myUid || "me") : String(b.id);
+    return ak < bk ? -1 : ak > bk ? 1 : 0;
+  });
   var rank = board.indexOf(me) + 1; if (rank > 0 && rank < peakRank) peakRank = rank;
   var h = "", meShown = false;
   for (var k = 0; k < Math.min(5, board.length); k++) { var s = board[k]; if (s === me) meShown = true; h += '<div class="row' + (s === me ? " me" : "") + '"><span class="r">#' + (k + 1) + '</span><b>' + esc(s.name) + "</b><span>" + (online ? Math.round(s.len) : Math.floor(s.len)) + "</span></div>"; }
@@ -676,6 +734,78 @@ function drawMini() {
   for (var i = 0; i < foods.length && cnt < 60; i++) { var f = foods[i]; if (f.dead || !f.big || f.v < 2) continue; mg.fillRect(c + f.x * k - 1, c + f.y * k - 1, 2, 2); cnt++; }
   for (var j = 0; j < lbArr.length && j < 10; j++) { var s = lbArr[j]; if (s === me) continue; mg.fillStyle = SKINS[s.skin % SKINS.length].c[0]; mg.beginPath(); mg.arc(c + s.x * k, c + s.y * k, 3, 0, TAU); mg.fill(); }
   if (me && !me.dead) { mg.fillStyle = "#fff"; mg.beginPath(); mg.arc(c + me.x * k, c + me.y * k, 4.5, 0, TAU); mg.fill(); mg.strokeStyle = "#4FC3F7"; mg.lineWidth = 2; mg.stroke(); }
+}
+
+// ---------------- shared multiplayer bots ----------------
+// One bot host (lowest uid of players still alive in the arena) simulates the bots and
+// publishes them on its own arena entry. Other players follow that snapshot, so the bots
+// and the leaderboard that includes them are the same for everyone.
+var botHostId = null, lastBotSnap = null, lastBotSnapAt = 0;
+function aliveArenaIds(all) {
+  var now = Date.now(), ids = [];
+  for (var id in all) {
+    var v = all[id]; if (!v || v.d) continue;
+    if (v.t && now - v.t > 15000) continue;
+    ids.push(id);
+  }
+  if (myUid && playing && me && !me.dead && ids.indexOf(myUid) < 0) ids.push(myUid);
+  ids.sort();
+  return ids;
+}
+function encodeBots() {
+  var parts = [];
+  for (var i = 0; i < snakes.length; i++) {
+    var s = snakes[i]; if (!s.bot) continue;
+    var p = [], n = s.drawn || 0;
+    for (var k = 2; k < n; k += 2) p.push(Math.round(s.segs[k * 2]) + "," + Math.round(s.segs[k * 2 + 1]));
+    parts.push([s.id, s.name, s.skin | 0, Math.round(s.len * 10) / 10, s.dead ? 1 : 0, Math.round(s.x), Math.round(s.y), Math.round((s.a || 0) * 100) / 100, s.boost ? 1 : 0, p.join(";")].join("~"));
+  }
+  return parts.join("|");
+}
+function findBot(id) {
+  for (var i = 0; i < snakes.length; i++) if (snakes[i].bot && snakes[i].id === id) return snakes[i];
+  return null;
+}
+function applyBotSnap(str) {
+  if (typeof str !== "string" || !str) return;
+  var rows = str.split("|"), seen = {};
+  for (var i = 0; i < rows.length; i++) {
+    var f = rows[i].split("~"); if (f.length < 10) continue;
+    var id = f[0]; seen[id] = 1;
+    var s = findBot(id);
+    if (!s) { s = new Snake(id, f[1] || "Bot", f[2] | 0, true); snakes.push(s); }
+    s.bot = true; s.shared = true; s.remote = false;
+    s.name = String(f[1] || "Bot").slice(0, 16);
+    s.skin = (f[2] | 0) % SKINS.length;
+    s.len = +f[3] || 10;
+    var dead = f[4] === "1";
+    if (dead) { if (!s.dead) { s.dead = true; s.deathAt = performance.now(); } }
+    else if (s.dead) { s.dead = false; s.deathAt = 0; }
+    s.tx = +f[5] || 0; s.ty = +f[6] || 0; s.tA = +f[7] || 0; s.boost = f[8] === "1";
+    s.netAt = Date.now();
+    if (!dead) s.netPath = f[9] || "";
+    if (s.rx === undefined || Math.hypot(s.tx - s.rx, s.ty - s.ry) > 400) { s.rx = s.tx; s.ry = s.ty; s.x = s.tx; s.y = s.ty; }
+  }
+  for (var j = snakes.length - 1; j >= 0; j--) if (snakes[j].bot && !seen[snakes[j].id]) snakes.splice(j, 1);
+}
+function adoptLocalBots() {
+  for (var i = 0; i < snakes.length; i++) if (snakes[i].bot) { snakes[i].shared = false; }
+}
+function syncSharedBots() {
+  if (!online || !playing) { botHostId = null; return; }
+  var ids = aliveArenaIds(liveArena);
+  var host = ids.length ? ids[0] : myUid;
+  var wasHost = botHostId;
+  botHostId = host;
+  var hostRec = host ? liveArena[host] : null;
+  if (hostRec && typeof hostRec.bots === "string" && hostRec.bots) { lastBotSnap = hostRec.bots; lastBotSnapAt = Date.now(); }
+  if (host === myUid) {
+    if (wasHost && wasHost !== myUid && lastBotSnap) applyBotSnap(lastBotSnap);
+    adoptLocalBots();
+    return;
+  }
+  if (hostRec && typeof hostRec.bots === "string" && hostRec.bots) applyBotSnap(hostRec.bots);
+  else if (lastBotSnap && Date.now() - lastBotSnapAt < 15000) applyBotSnap(lastBotSnap);
 }
 
 // ---------------- online (RTDB) ----------------
@@ -720,8 +850,8 @@ function syncRemotes(all) {
     if (snakes.indexOf(s) < 0) snakes.push(s); // re-attach if the snake list was rebuilt (Play Again)
     s.name = String(v.n || "Player").slice(0, 16); s.skin = (v.k | 0) % SKINS.length;
     s.netDead = !!v.d; s.netAt = v.t || now;
-    if (v.d) { if (!s.dead) { s.dead = true; } continue; }
-    if (s.dead && !v.d) { s.dead = false; s.segs = []; }
+    if (v.d) { if (!s.dead) { s.dead = true; s.deathAt = performance.now(); } continue; }
+    if (s.dead && !v.d) { s.dead = false; s.deathAt = 0; s.segs = []; }
     s.tx = v.x; s.ty = v.y; s.tA = v.a || 0; s.len = v.l || 10; s.boost = !!v.b;
     if (typeof v.p === "string") s.netPath = v.p;
     if (s.rx === undefined || Math.hypot(s.tx - s.rx, s.ty - s.ry) > 400) { s.rx = s.tx; s.ry = s.ty; }
@@ -735,6 +865,7 @@ function joinOnline() {
   netRef.onDisconnect().remove();
   netAcc = 1;
   syncRemotes(liveArena);
+  syncSharedBots();
   renderLivePlayers();
 }
 function leaveOnline() { if (netRef) { netRef.remove().catch(function () {}); netRef = null; } clearRemotes(); renderLivePlayers(); }
@@ -743,10 +874,11 @@ function onArena(snap) {
   liveArena = snap.val() || {};
   renderLivePlayers();
   syncRemotes(liveArena);
+  syncSharedBots();
 }
 function updateRemote(s, dt) {
   if (s.dead || s.tx === undefined) return;
-  if (Date.now() - s.netAt > 12000) { s.dead = true; return; }
+  if (Date.now() - s.netAt > 12000) { if (!s.dead) { s.dead = true; s.deathAt = performance.now(); } return; }
   var kk = Math.min(1, dt * 10);
   s.rx += (s.tx - s.rx) * kk; s.ry += (s.ty - s.ry) * kk;
   s.x = s.rx; s.y = s.ry; s.a += angDiff(s.a, s.tA) * kk;
@@ -770,7 +902,9 @@ function netTick(dt) {
   if (me.dead) return;
   var n = me.drawn, p = [], stepN = 2;
   for (var i = stepN; i < n; i += stepN) p.push(Math.round(me.segs[i * 2]) + "," + Math.round(me.segs[i * 2 + 1]));
-  netRef.set({ n: me.name, k: me.skin, x: Math.round(me.x), y: Math.round(me.y), a: Math.round(me.a * 100) / 100, l: Math.round(me.len), b: me.boost ? 1 : 0, p: p.join(";"), t: firebase.database.ServerValue.TIMESTAMP }).catch(function () {});
+  var payload = { n: me.name, k: me.skin, x: Math.round(me.x), y: Math.round(me.y), a: Math.round(me.a * 100) / 100, l: Math.round(me.len), b: me.boost ? 1 : 0, p: p.join(";"), t: firebase.database.ServerValue.TIMESTAMP };
+  if (botHostId && botHostId === myUid) payload.bots = encodeBots();
+  netRef.set(payload).catch(function () {});
 }
 function sendDeath() { if (online && netRef) netRef.update({ d: 1 }).catch(function () {}); }
 
@@ -791,7 +925,7 @@ requestAnimationFrame(frame);
 var skinSel = 0; try { skinSel = +(localStorage.getItem("ggSlitherSkin") || 0) % SKINS.length; } catch (e) {}
 var skinsEl = $("skins");
 SKINS.forEach(function (s, i) {
-  var b = document.createElement("button"); b.title = ""; b.setAttribute("aria-label", s.name);
+  var b = document.createElement("button"); b.title = s.name; b.setAttribute("aria-label", s.name);
   var c = mkCanvas(42, 42), g = c.getContext("2d");
   for (var k = 0; k < 6; k++) { var spr = bodySprites[i][(s.c.length === 2 ? ((k >> 1) & 1) : k % s.c.length)]; g.drawImage(spr, 3 + k * 5.5, 8 + Math.sin(k) * 4, 26, 26); }
   b.style.backgroundImage = "url(" + c.toDataURL() + ")";
