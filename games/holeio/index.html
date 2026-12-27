@@ -84,6 +84,7 @@
   <div class="row"><button class="btn pri" id="btnAgain">Play Again</button><a class="btn" href="../../index.html">Back to Hub</a></div>
 </div></div>
 
+<script src="../../v2/smooth-leaderboard.js?v=2.4.137"></script>
 <script>
 (function () {
 "use strict";
@@ -251,6 +252,7 @@ var holes = [], me = null;
 var BOTNAMES = ["Chomp", "Void", "Nom", "Gulp", "Munch", "Abyss", "Hoover", "Swirl", "Dot", "Onyx", "Shade", "Crater"];
 function Hole(id, name, skin, bot) { this.id = id; this.name = name; this.skin = skin; this.bot = bot; this.reset(); }
 Hole.prototype.reset = function () {
+  this.lbLife = (this.lbLife || 0) + 1;
   var p = safeSpawn(); this.x = p[0]; this.y = p[1];
   this.score = 0; this.r = 16; this.vx = 0; this.vy = 0; this.dead = false; this.kills = 0; this.shield = 3; this.respawnAt = 0;
   this.ai = { t: 0, tx: this.x, ty: this.y };
@@ -276,6 +278,7 @@ function startMatch() {
   me = new Hole("me", ($("nick").value || myName || "Player").slice(0, 16), skinSel, false);
   holes.push(me);
   for (var i = 0; i < BOTS; i++) { var b = new Hole("bot" + i, BOTNAMES[i % BOTNAMES.length], (Math.random() * SKINS.length) | 0, true); b.score = Math.random() < 0.4 ? Math.random() * 300 : 0; b.r = radiusFor(b.score); holes.push(b); }
+  GrokSmoothLeaderboard.nameBots(holes, me);
   timeLeft = MATCH; kills = 0; xpEarned = 0; milestones = {}; falls = []; pops = []; swallowed = 0;
   cam.x = me.x; cam.y = me.y; cam.z = 1;
   playing = true;
@@ -613,7 +616,7 @@ function drawHole(g, h) {
 }
 
 // ---------------- HUD ----------------
-var hudT = 0, lbArr = [];
+var hudT = 0, lbArr = [], smoothBoard = null;
 function hud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.2;
   var tm = Math.ceil(timeLeft), mm = Math.floor(tm / 60), ss = tm % 60;
@@ -621,10 +624,11 @@ function hud(dt) {
   $("timer").classList.toggle("low", tm <= 10);
   if (!me) return;
   lbArr = holes.filter(function (h) { return !h.gone; }).sort(function (a, b) { return b.score - a.score; });
-  var rank = lbArr.indexOf(me) + 1, out = "", meShown = false;
-  for (var k = 0; k < Math.min(5, lbArr.length); k++) { var s = lbArr[k]; if (s === me) meShown = true; out += '<div class="row' + (s === me ? " me" : "") + '"><span class="r">#' + (k + 1) + '</span><b>' + esc(s.name) + "</b><span>" + Math.floor(s.score) + "</span></div>"; }
-  if (!meShown && rank > 0) out += '<div class="row me sep"><span class="r">#' + rank + '</span><b>' + esc(me.name) + "</b><span>" + Math.floor(me.score) + "</span></div>";
-  $("lbl").innerHTML = out;
+  if (!smoothBoard) smoothBoard = GrokSmoothLeaderboard.create({
+    score: function (h) { return h.score; },
+    showDeadMe: true
+  });
+  smoothBoard.update(lbArr, me, holes);
   $("scoreV").textContent = Math.floor(me.score); $("tierV").textContent = me.sizeTier(); $("killV").textContent = kills;
 }
 

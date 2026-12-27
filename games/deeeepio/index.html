@@ -106,6 +106,7 @@ Crab / Seahorse / Pufferfish → Squid / Octopus / Barracuda → Jellyfish / Sti
   <div class="row"><button class="btn pri" id="btnAgain">Play Again</button><a class="btn" href="../../index.html">Back to Hub</a></div>
 </div></div>
 
+<script src="../../v2/smooth-leaderboard.js?v=2.4.137"></script>
 <script>
 (function () {
 "use strict";
@@ -399,6 +400,7 @@ function resetWorld() {
   makeBots();
   animals.push(me);
   spawnAbyssAnimals();
+  GrokSmoothLeaderboard.nameBots(animals, me);
   cam.z = 0.98 * clamp(H / 800, 0.75, 1.2);
   var hw = W / 2 / cam.z, hh = H / 2 / cam.z;
   cam.x = MW > hw * 2 ? clamp(me.x, hw, MW - hw) : MW / 2;
@@ -596,6 +598,7 @@ function showDead() {
   leaveOnline();
 }
 function respawnBot(b) {
+  b.lbLife = (b.lbLife || 0) + 1;
   if (b.abyss) {
     var asp = ABYSS_SP[(Math.random() * ABYSS_SP.length) | 0];
     var ap = abyssPos();
@@ -1553,7 +1556,7 @@ function render() {
 }
 
 // ---------------- HUD ----------------
-var hudAcc = 0, boostEls = [];
+var hudAcc = 0, boostEls = [], smoothBoard = null;
 function hud(dt) {
   if (toastT > 0) { toastT -= dt; if (toastT <= 0) $("toast").style.opacity = 0; }
   hudAcc += dt; if (hudAcc < 0.12) return; hudAcc = 0;
@@ -1577,14 +1580,13 @@ function hud(dt) {
   $("prsTxt").textContent = me.prs > 0.85 ? "PRESSURE! Go " + (s.deep ? "deeper" : "up") : (s.deep ? "Too shallow" : "Pressure");
   $("biomeV").textContent = biomeAt(me.x, me.y);
   // leaderboard
-  var arr = animals.filter(function (a) { return !a.dead || a.isMe; }).map(function (a) { return { a: a, s: a.xp + a.tier * 50 }; }).sort(function (p, q) { return q.s - p.s; });
-  var html = "", myRank = 0;
-  for (var r = 0; r < arr.length; r++) {
-    var an = arr[r].a; if (an.isMe) myRank = r + 1;
-    if (r < 5) html += '<div class="row' + (an.isMe ? " me" : "") + '"><span class="r">' + (r + 1) + '.</span><b>' + esc(an.name) + '</b><small>' + Math.round(an.xp) + '</small></div>';
-  }
-  if (myRank > 5) html += '<div class="row me sep"><span class="r">' + myRank + '.</span><b>' + esc(me.name) + '</b><small>' + Math.round(me.xp) + '</small></div>';
-  $("lbl").innerHTML = html;
+  var arr = animals.filter(function (a) { return !a.dead || a.isMe; });
+  if (!smoothBoard) smoothBoard = GrokSmoothLeaderboard.create({
+    score: function (a) { return a.xp; },
+    rankScore: function (a) { return a.xp + a.tier * 50; },
+    round: true, dotRanks: true, smallScore: true, showDeadMe: true
+  });
+  smoothBoard.update(arr, me, animals);
 }
 
 // ---------------- online (RTDB) ----------------

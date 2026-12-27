@@ -81,6 +81,7 @@
   <div class="row"><button class="btn pri" id="btnAgain">Play Again</button><a class="btn" href="../../index.html">Back to Hub</a></div>
 </div></div>
 
+<script src="../../v2/smooth-leaderboard.js?v=2.4.137"></script>
 <script>
 (function () {
 "use strict";
@@ -234,6 +235,7 @@ function Snake(id, name, skin, bot) {
 }
 Snake.prototype.push = function (x, y) { this.head = (this.head + 1) % PATH_MAX; this.px[this.head] = x; this.py[this.head] = y; if (this.count < PATH_MAX) this.count++; };
 Snake.prototype.reset = function (x, y, a, len) {
+  this.lbLife = (this.lbLife || 0) + 1;
   this.x = x; this.y = y; this.a = a; this.ta = a; this.len = len; this.score = len; this.dead = false; this.boost = false; this.kills = 0;
   this.head = 0; this.count = 0;
   var n = Math.ceil(len * SEG_STEP / SPACING) + 6;
@@ -351,6 +353,7 @@ function startGame() {
   me.reset(p[0], p[1], Math.random() * TAU, 10); me.buildSegs();
   snakes.push(me);
   makeBots();
+  GrokSmoothLeaderboard.nameBots(snakes, me);
   kills = 0; peakRank = 999; startTime = performance.now(); xpEarned = 0; milestones = {};
   cam.x = me.x; cam.y = me.y; cam.z = 1;
   playing = true;
@@ -735,7 +738,7 @@ function drawSnake(g, s, vx0, vy0, vx1, vy1) {
 }
 
 // ---------------- HUD ----------------
-var hudT = 0, lbArr = [];
+var hudT = 0, lbArr = [], smoothBoard = null;
 function hud(dt) {
   hudT -= dt; if (hudT > 0) return; hudT = 0.2;
   if (!me) return;
@@ -764,10 +767,11 @@ function hud(dt) {
     return ak < bk ? -1 : ak > bk ? 1 : 0;
   });
   var rank = board.indexOf(me) + 1; if (rank > 0 && rank < peakRank) peakRank = rank;
-  var h = "", meShown = false;
-  for (var k = 0; k < Math.min(5, board.length); k++) { var s = board[k]; if (s === me) meShown = true; h += '<div class="row' + (s === me ? " me" : "") + '"><span class="r">#' + (k + 1) + '</span><b>' + esc(s.name) + "</b><span>" + (online ? Math.round(s.len) : Math.floor(s.len)) + "</span></div>"; }
-  if (!meShown && rank > 0 && !me.dead) { h += '<div class="row me sep"><span class="r">#' + rank + '</span><b>' + esc(me.name) + "</b><span>" + (online ? Math.round(me.len) : Math.floor(me.len)) + "</span></div>"; }
-  $("lbl").innerHTML = h;
+  if (!smoothBoard) smoothBoard = GrokSmoothLeaderboard.create({
+    score: function (s) { return s.len; },
+    format: function (n) { return online ? Math.round(n) : Math.floor(n); }
+  });
+  smoothBoard.update(board, me, snakes);
   $("lenV").textContent = Math.floor(me.len); $("killV").textContent = kills;
   drawMini();
 }
