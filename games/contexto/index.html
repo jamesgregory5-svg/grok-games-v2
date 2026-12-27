@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="../../auth.js"></script>
+<script>if (window.GrokAuth && GrokAuth.requireSession) GrokAuth.requireSession();</script>
+<script>if (location.protocol === "file:") location.replace("https://grok-games-v3.web.app/games/contexto/");</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contexto · Grok Games</title>
+<link rel="icon" href="../../favicon.ico">
+<style>
+:root{--bg:#0a0c0e;--panel:rgba(15,18,21,.9);--panel2:#141a20;--cyan:#4FC3F7;--line:rgba(79,195,247,.3);--ink:#f4f6f8;--muted:#929ca6;--green:#4ade80;--disp:"Arial Black","Arial Bold",Impact,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background-color:var(--bg);background-image:linear-gradient(rgba(255,255,255,.03) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.03) 1px,transparent 1px),radial-gradient(1000px 550px at 50% -10%,rgba(74,222,128,.13),transparent 70%);background-size:40px 40px,40px 40px,auto;color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled,input:disabled{cursor:not-allowed;opacity:.5}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.hidden{display:none!important}
+.wrap{max-width:1440px;margin:0 auto;padding:16px 28px 22px;height:100vh;min-height:650px;display:flex;flex-direction:column;gap:16px}
+.top{flex:none;display:flex;align-items:center;gap:18px;padding:12px 18px;border-radius:14px;background:var(--panel);border:1.5px solid var(--cyan);box-shadow:0 0 12px rgba(79,195,247,.3),inset 0 0 14px rgba(79,195,247,.1)}
+.back{color:#B3E5FC;text-decoration:none;font-weight:700;padding:8px 14px;border:1px solid rgba(79,195,247,.55);border-radius:9px;background:rgba(79,195,247,.07);white-space:nowrap}
+.back:hover{background:rgba(79,195,247,.2)}
+h1{margin:0;font-family:var(--disp);font-size:25px;letter-spacing:.1em;text-transform:uppercase;color:#fff}
+h1 span{color:var(--green);text-shadow:0 0 12px rgba(74,222,128,.5)}
+.brand small{display:block;color:var(--muted);font-size:12px;margin-top:3px;letter-spacing:.04em}
+#player{margin-left:auto;color:var(--muted);font-size:14px}
+#player.ok{color:#a7f3d0}
+.timer{text-align:right;border-left:1px solid var(--line);padding-left:18px}
+.timer small{display:block;color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.1em}
+#countdown{font-size:21px;font-weight:800;font-variant-numeric:tabular-nums;color:#B3E5FC}
+.layout{flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1fr) 370px;gap:16px}
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:18px;box-shadow:0 0 18px rgba(79,195,247,.07);min-width:0}
+.left{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:auto}
+.side{padding:20px}
+h2,h3{margin:0}
+.side h3,.panelhead h2{font-family:var(--disp);font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:#d9f3ff}
+.daily .num{color:var(--green);font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase}
+#date{font-size:21px;font-weight:800;margin:8px 0 0;line-height:1.25}
+.daily p{color:var(--muted);font-size:13px;line-height:1.5;margin:10px 0 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.stat{background:var(--panel2);border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:10px 4px;text-align:center}
+.stat b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+.stat span{display:block;font-size:11px;color:var(--muted);margin-top:3px}
+ol.help{margin:14px 0 0;padding-left:20px;color:#cbd2d9;font-size:14px;line-height:1.55}
+ol.help li+li{margin-top:9px}
+.legend{display:flex;flex-direction:column;gap:9px;margin-top:14px;font-size:13px}
+.legend div{display:flex;align-items:center;gap:10px;color:#cbd2d9}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.legend div span:last-child{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.solved{--c:#facc15}.hot{--c:#4ade80}.warm{--c:#a3e635}.mild{--c:#fbbf24}.cool{--c:#fb923c}.cold{--c:#f87171}
+.game{display:flex;flex-direction:column;min-height:0;padding:22px}
+.gamehead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:18px}
+.gamehead h2{font-size:28px;letter-spacing:-.03em}
+.gamehead p{margin:6px 0 0;color:var(--muted);font-size:14px}
+form{display:flex;gap:10px}
+#guess{flex:1;min-width:0;height:56px;border-radius:12px;border:1.5px solid rgba(79,195,247,.45);background:#0c1115;padding:0 18px;font-size:19px;outline:none}
+#guess:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,.13);outline:none}
+#guess::placeholder{color:#66717c}
+.primary{border:0;border-radius:12px;background:linear-gradient(135deg,#4ade80,#22c55e);color:#052e16;font-weight:850;font-weight:800;padding:0 26px;font-size:16px}
+.primary:hover:not(:disabled){filter:brightness(1.1)}
+.secondary{border:1px solid rgba(255,255,255,.16);background:var(--panel2);border-radius:9px;padding:8px 12px;font-size:13px;font-weight:650;font-weight:600}
+.secondary:hover:not(:disabled){border-color:var(--cyan);background:#1b2530}
+.actions{display:flex;align-items:center;gap:8px;margin:12px 0 14px;min-height:36px}
+.message{flex:1;font-size:13px;color:var(--muted);line-height:1.4;min-width:0}
+.message.error{color:#fca5a5}.message.good{color:#86efac}
+.result{border:1px solid rgba(250,204,21,.5);background:linear-gradient(135deg,rgba(250,204,21,.13),rgba(74,222,128,.08));border-radius:14px;padding:16px 18px;margin-bottom:14px}
+.result.lost{border-color:rgba(248,113,113,.4);background:rgba(248,113,113,.07)}
+#resultTitle{font-size:13px;text-transform:uppercase;letter-spacing:.1em;color:#fde68a;font-weight:700}
+#answer{font-size:36px;font-weight:900;text-transform:uppercase;letter-spacing:.04em;margin:3px 0}
+#resultText{font-size:14px;margin:0}
+.save{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px;font-size:12px;color:#cbd2d9}
+#nearest{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+#nearest span{font-size:12px;padding:4px 9px;border-radius:20px;background:rgba(255,255,255,.08);color:#e5e7eb}
+.listhead{display:flex;align-items:center;justify-content:space-between;border-top:1px solid rgba(255,255,255,.08);padding-top:13px;margin-bottom:10px;gap:10px}
+.listhead h3{font-size:14px;color:#dce3e9}
+#listCount{font-weight:500;color:var(--muted);margin-left:8px}
+.seg{display:flex;gap:3px;padding:3px;background:#0c1115;border:1px solid rgba(255,255,255,.09);border-radius:10px}
+.seg button{border:0;background:transparent;color:var(--muted);padding:6px 12px;border-radius:7px;font-size:12px;font-weight:700}
+.seg button.on{background:#24313c;color:#fff}
+#guesses{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px;padding:2px 4px 2px 0;scrollbar-width:thin;scrollbar-color:#334155 transparent}
+.guess{position:relative;flex:none;display:grid;grid-template-columns:82px minmax(100px,1fr) minmax(120px,1.4fr) 82px;align-items:center;gap:14px;min-height:52px;padding:10px 14px;border-radius:11px;background:var(--panel2);border:1px solid rgba(255,255,255,.06);overflow:hidden}
+.guess:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.guess.latest{border-color:color-mix(in srgb,var(--c) 55%,transparent)}
+.guess.solved{background:linear-gradient(90deg,rgba(250,204,21,.2),rgba(250,204,21,.05))}
+.grank{font-weight:850;font-weight:800;font-size:18px;color:var(--c);font-variant-numeric:tabular-nums}
+.gword{font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.gword small{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);border:1px solid rgba(255,255,255,.15);border-radius:5px;padding:2px 5px;margin-left:8px;vertical-align:middle}
+.gbar{height:9px;background:rgba(255,255,255,.07);border-radius:10px;overflow:hidden}
+.gbar i{display:block;height:100%;background:var(--c);border-radius:10px}
+.glabel{font-size:12px;color:var(--c);text-align:right;font-weight:600}
+.flash{animation:flash .8s ease}
+@keyframes flash{0%,50%{background:#334155}100%{background:var(--panel2)}}
+.empty-game{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px 10px}
+.mystery{display:flex;gap:10px;margin-bottom:24px}
+.mystery span{width:62px;height:70px;display:grid;place-items:center;border:1.5px solid rgba(74,222,128,.4);border-radius:12px;background:linear-gradient(160deg,rgba(74,222,128,.14),rgba(79,195,247,.05));font-family:var(--disp);font-size:30px;color:#86efac;box-shadow:0 8px 25px rgba(0,0,0,.25)}
+.mystery span:nth-child(2){transform:translateY(-8px)}
+.mystery span:nth-child(3){transform:translateY(5px)}
+.empty-game h2{font-size:25px;margin-bottom:10px}
+.empty-game p{max-width:390px;color:var(--muted);line-height:1.6;margin:0 0 24px}
+.starters{display:flex;justify-content:center;align-items:center;gap:7px;flex-wrap:wrap;max-width:480px}
+.starters>span{width:100%;font-size:12px;color:var(--muted);margin-bottom:3px}
+.starters button{background:var(--panel2);border:1px solid var(--line);border-radius:20px;padding:7px 14px;color:#B3E5FC;font-size:13px}
+.starters button:hover{background:#1b2b38}
+.leaderboard{display:flex;flex-direction:column;min-height:0;padding:20px}
+.panelhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px}
+.tabs{display:grid;grid-template-columns:1fr 1fr}
+.tabs button{padding:10px;font-size:13px}
+.tabs button.on{background:#164e3a;color:#bbf7d0}
+#boardNote{font-size:12px;line-height:1.5;color:var(--muted);margin:12px 0}
+#boardStatus{font-size:12px;color:#fca5a5;margin:0 0 10px}
+#board{flex:1;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#334155 transparent}
+.lbrow{display:flex;align-items:center;gap:10px;padding:11px 8px;border-bottom:1px solid rgba(255,255,255,.06);border-radius:8px}
+.lbrow.me{background:rgba(74,222,128,.1);border-color:rgba(74,222,128,.2)}
+.pos{width:23px;text-align:center;font-weight:800;color:var(--muted);font-size:13px;flex:none}
+.p1{color:#facc15}.p2{color:#d1d5db}.p3{color:#e5a46d}
+.avatar{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;background:#1d303b;color:#B3E5FC;font-weight:800;flex:none}
+.lbname{flex:1;min-width:0}
+.lbname b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lbname small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+.lbscore{text-align:right;flex:none}
+.lbscore b{display:block;font-size:17px;font-variant-numeric:tabular-nums}
+.lbscore small{display:block;color:var(--muted);font-size:10px;text-transform:uppercase}
+.board-empty{padding:45px 12px;text-align:center;color:var(--muted);font-size:14px;line-height:1.6}
+.scoring{border-top:1px solid rgba(255,255,255,.08);padding-top:13px;margin-top:12px;color:var(--muted);font-size:12px;line-height:1.5}
+dialog{border:1.5px solid var(--line);border-radius:16px;background:#141a20;color:var(--ink);padding:24px;width:min(400px,90vw)}
+dialog::backdrop{background:rgba(0,0,0,.7)}
+dialog p{color:#cbd2d9;line-height:1.5}
+.dialogbtns{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+.danger{background:#dc2626;color:white;border-color:#dc2626}
+.credit{font-size:10px;color:#64707b;text-align:center;margin:0}
+@media(max-width:1100px){
+ .wrap{height:auto;min-height:100vh;padding:12px}
+ .layout{grid-template-columns:minmax(0,1fr) 320px}
+ .left{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;overflow:visible}
+ .left .legendcard{display:none}
+ .game{min-height:650px}
+ #guesses{max-height:650px}
+ .leaderboard{max-height:850px}
+}
+@media(max-width:720px){
+ .top{flex-wrap:wrap;gap:10px;padding:10px}
+ h1{font-size:19px}
+ #player{display:none}
+ .timer{margin-left:auto}
+ .layout{grid-template-columns:1fr}
+ .left{grid-template-columns:1fr;grid-row:3}
+ .game{padding:14px}
+ .gamehead h2{font-size:22px}
+ #guess{height:48px;font-size:16px;padding:0 12px}
+ .primary{padding:0 16px}
+ .actions{flex-wrap:wrap}
+ .message{flex-basis:100%}
+ .guess{grid-template-columns:62px 1fr 65px;gap:6px 8px;padding:10px}
+ .gbar{grid-column:2/4;grid-row:2;height:5px}
+ .glabel{font-size:10px}
+ .grank{font-size:15px}
+}
+@media(min-width:1101px){
+ .left>.card{flex:none}
+ .left .side{padding:15px 18px}
+ .daily p{margin-top:6px}
+ .stats{margin-top:10px}
+ .stat{padding:7px 4px}
+ ol.help{margin-top:10px;font-size:13px;line-height:1.4}
+ ol.help li+li{margin-top:6px}
+ .legend{display:grid;grid-template-columns:1fr 1fr;gap:9px 12px;margin-top:12px}
+ .legend div{gap:6px;font-size:11px}
+ .legend div span:last-child{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <a class="back" href="../../index.html">← Hub</a>
+    <div class="brand"><h1>Daily <span>Contexto</span></h1><small>GROK GAMES · ONE WORD, EVERYONE PLAYS</small></div>
+    <div id="player">Connecting…</div>
+    <div class="timer"><small>New word in</small><div id="countdown">--:--:--</div></div>
+  </header>
+  <main class="layout">
+    <aside class="left">
+      <section class="card side daily">
+        <div class="num" id="puzzle">Daily puzzle</div>
+        <h2 id="date">Today</h2>
+        <p>The same secret word for every player. A new word starts at midnight Eastern Time.</p>
+        <div class="stats">
+          <div class="stat"><b id="count">0</b><span>Guesses</span></div>
+          <div class="stat"><b id="best">—</b><span>Closest</span></div>
+          <div class="stat"><b id="hints">0</b><span>Hints</span></div>
+        </div>
+      </section>
+      <section class="card side">
+        <h3>How to play</h3>
+        <ol class="help">
+          <li>Guess words to find today's secret word.</li>
+          <li>Each guess is ranked by <b>meaning</b>, not spelling. #1 is the secret word.</li>
+          <li>Use your closest guesses to narrow it down. Solve it in as few guesses as you can.</li>
+          <li>Hints count as a guess. Unknown words and duplicates don't count.</li>
+        </ol>
+      </section>
+      <section class="card side legendcard">
+        <h3>Closeness</h3>
+        <div class="legend">
+          <div class="solved"><span class="dot"></span>Secret word<span>#1</span></div>
+          <div class="hot"><span class="dot"></span>Very close<span>2–100</span></div>
+          <div class="warm"><span class="dot"></span>Close<span>101–500</span></div>
+          <div class="mild"><span class="dot"></span>Related<span>501–2,000</span></div>
+          <div class="cool"><span class="dot"></span>Far<span>2,001–7,000</span></div>
+          <div class="cold"><span class="dot"></span>Very far<span>7,001+</span></div>
+        </div>
+      </section>
+    </aside>
+    <section class="card game">
+      <div class="gamehead"><div><h2>Find the secret word</h2><p>Follow the meaning. Every guess tells you how close you are.</p></div></div>
+      <form id="form" autocomplete="off">
+        <input id="guess" aria-label="Your word guess" placeholder="Loading words…" maxlength="30" autocomplete="off" autocapitalize="none" spellcheck="false" disabled>
+        <button class="primary" id="submit" type="submit" disabled>Guess</button>
+      </form>
+      <div class="actions">
+        <div id="message" class="message" role="status" aria-live="polite">Loading today's puzzle…</div>
+        <button type="button" class="secondary hidden" id="retryLoad">Retry loading</button>
+        <button type="button" class="secondary" id="hint" title="Reveal a closer word. Counts as one guess." disabled>💡 Hint</button>
+        <button type="button" class="secondary" id="giveup" disabled>Give up</button>
+      </div>
+      <div id="result" class="result hidden">
+        <div id="resultTitle"></div>
+        <div id="answer"></div>
+        <p id="resultText"></p>
+        <div id="nearest" aria-label="Closest related words"></div>
+        <div class="save"><span id="saveStatus"></span><button type="button" class="secondary hidden" id="retrySave">Retry saving</button><button type="button" class="secondary" id="share">Share result</button></div>
+      </div>
+      <div class="listhead">
+        <h3>Your guesses <span id="listCount">0 guesses</span></h3>
+        <div class="seg"><button type="button" id="sortClose" class="on">Closest</button><button type="button" id="sortRecent">Recent</button></div>
+      </div>
+      <div id="guesses"></div>
+    </section>
+    <aside class="card leaderboard">
+      <div class="panelhead"><h2>Leaderboards</h2></div>
+      <div class="seg tabs" role="tablist" aria-label="Leaderboards">
+        <button type="button" id="tabDaily" role="tab" aria-selected="true" class="on">Daily</button>
+        <button type="button" id="tabAll" role="tab" aria-selected="false">All time</button>
+      </div>
+      <p id="boardNote"></p>
+      <p id="boardStatus" class="hidden" role="status"></p>
+      <div id="board"><div class="board-empty">Loading leaderboard…</div></div>
+      <div class="scoring">Solve today's word to earn points: 1,000 for a first-guess solve, 5 fewer for each extra guess, with a minimum of 100. Your first completed solve each day counts.</div>
+    </aside>
+  </main>
+  <p class="credit">Word similarity based on GloVe word vectors.</p>
+</div>
+<dialog id="giveDialog">
+  <h3>Give up on today's word?</h3>
+  <p>You'll see the answer, but you won't get a place on today's leaderboard or any all-time points.</p>
+  <div class="dialogbtns"><button type="button" class="secondary" id="cancelGive">Keep playing</button><button type="button" class="secondary danger" id="confirmGive">Reveal word</button></div>
+</dialog>
+<script src="game.js"></script>
+</body>
+</html>
