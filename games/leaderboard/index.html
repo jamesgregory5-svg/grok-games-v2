@@ -84,7 +84,8 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     { id: "asylumsurv", name: "Grok Asylum survival", unit: "sec", week: "lb:asylumsurv", all: "lb:asylumsurv", note: "Longest time survived in Grok Asylum Survival." },
     { id: "asylumtimed", name: "Grok Asylum timed escape", unit: "sec", low: true, week: "lb:asylumtimed", all: "lb:asylumtimed", note: "Fastest escape in Grok Asylum Timed mode." },
     { id: "plague", name: "Plague", unit: "days", low: true, week: "lb:plague", all: "lb:plague", note: "Fastest Plague win, in days, on any difficulty." },
-    { id: "mlb", name: "MLB GM Mode", unit: "wins", week: "lb:mlb", all: "lb:mlb", note: "Most wins by your club in one MLB GM season." }
+    { id: "mlb", name: "MLB GM Mode", unit: "wins", week: "lb:mlb", all: "lb:mlb", note: "Most wins by your club in one MLB GM season." },
+    { id: "contexto", name: "Contexto", unit: "guesses", low: true, week: "contexto:daily", all: "contexto:all", note: "" }
   ];
   // Additional games can register their boards here or through window.GG_EXTRA_LEADERBOARDS.
   // Each entry needs: { id, name, unit, week, all, low?, note? }, using the same format as BOARDS.
@@ -116,10 +117,12 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     $("board").innerHTML = rows.length ? rows.map(function (r, i) {
       var sc = Number(r.s);
       if (!isFinite(sc)) sc = 0;
-      var shown = b.low && (b.id === "tour18" || b.id === "tour9") ? par(sc) : (sc.toLocaleString() + (b.unit ? " " + b.unit : ""));
+      var unit = b.id === "contexto" && span === "a" ? "points" : b.unit;
+      var shown = b.low && (b.id === "tour18" || b.id === "tour9") ? par(sc) : (sc.toLocaleString() + (unit ? " " + unit : ""));
       if (b.unit === "sec") shown = Math.floor(sc / 60) + ":" + (sc % 60 < 10 ? "0" : "") + (sc % 60);
       else if (sc === 1 && b.unit === "wins") shown = "1 win";
       else if (sc === 1 && b.unit === "days") shown = "1 day";
+      else if (sc === 1 && unit === "guesses") shown = "1 guess";
       var nm = r.name || "Player";
       return '<a class="row' + (r.uid === me ? " me" : "") + '" href="../friends/index.html?u=' + encodeURIComponent(r.uid) + '&name=' + encodeURIComponent(nm) + '">' +
         '<span class="rank r' + (i + 1) + '">' + (i + 1) + '</span>' + S.avatarHtml(r.uid, nm, 34) +
@@ -137,7 +140,11 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     var r = ++req, b = BOARDS.filter(function (x) { return x.id === cur; })[0];
     var src = span === "w" ? b.week : b.all;
     $("board").innerHTML = '<div class="empty">Loading…</div>';
-    $("reset").textContent = span === "w" ? nextReset() : "Best ever";
+    var isCtx = b.id === "contexto";
+    [].forEach.call($("span").children, function (x) {
+      x.textContent = isCtx ? (x.getAttribute("data-span") === "w" ? "Today" : "All time") : (x.getAttribute("data-span") === "w" ? "This week" : "All time");
+    });
+    $("reset").textContent = isCtx ? (span === "w" ? "Today's word · resets at midnight ET" : "Total points from every daily puzzle solved") : (span === "w" ? nextReset() : "Best ever");
     var notes = {
       duel: "Online City Sim duel wins.",
       ffa: "Online City Sim free-for-all match wins (up to 6 players).",
@@ -147,7 +154,9 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
       tour18: "Best finished 18-hole round, to par.", tour9: "Best finished 9-hole round, to par.",
       snake: "Best score.", g2048: "Best score.", blast: "Best score."
     };
-    $("note").textContent = (notes[b.id] || b.note || "") + " Scores come from the games on this site while you're signed in.";
+    $("note").textContent = (isCtx
+      ? (span === "w" ? "Fewest guesses to solve today's Contexto word. Earlier finishes break ties." : "Total Contexto points from every daily puzzle solved. Fewer guesses earn more points.")
+      : (notes[b.id] || b.note || "")) + " Scores come from the games on this site while you're signed in.";
     var finished = false;
     var done = function (rows, empty) {
       if (r !== req || finished) return;
@@ -184,6 +193,30 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
           });
           done(rows);
         });
+      }).catch(function () { done([], "This leaderboard couldn't load right now. Try again."); });
+    } else if (src.indexOf("contexto:") === 0) {
+      if (!rt) { done([], "Nobody is on this board yet. Be the first!"); return; }
+      var daily = src === "contexto:daily";
+      var cq = daily
+        ? rt.ref("contexto/daily/" + GrokAuth.etDay()).orderByChild("guesses").limitToFirst(50)
+        : rt.ref("contexto/all").orderByChild("points").limitToLast(50);
+      cq.once("value").then(function (snap) {
+        var rows = [];
+        snap.forEach(function (c) {
+          var v = c.val() || {};
+          if (daily) {
+            var g = Number(v.guesses);
+            if (g > 0) rows.push({ uid: c.key, name: v.name || "Player", s: g, at: Number(v.at) || 0, sub: "+" + (Number(v.points) || 0).toLocaleString() + " points" });
+          } else {
+            var pts = Number(v.points);
+            if (pts > 0) {
+              var solved = Number(v.solved) || 0;
+              rows.push({ uid: c.key, name: v.name || "Player", s: pts, sub: solved + (solved === 1 ? " puzzle" : " puzzles") + " solved" + (solved ? " · avg " + (Number(v.guesses || 0) / solved).toFixed(1) : "") });
+            }
+          }
+        });
+        rows.sort(function (x, y) { return daily ? (x.s - y.s || x.at - y.at) : y.s - x.s; });
+        done(rows, daily ? "Nobody has solved today's word yet. Be the first!" : "No solved puzzles yet. Solve today's word to get on the board.");
       }).catch(function () { done([], "This leaderboard couldn't load right now. Try again."); });
     } else if (src.indexOf("lb:") === 0) {
       if (!rt) { done([], "Nobody is on this board yet. Be the first!"); return; }
@@ -254,7 +287,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
         if (b && ["asylumsurv", "asylumtimed", "plague", "mlb"].indexOf(b.id) >= 0) load();
       }).catch(function () {});
     }
-    setInterval(function () { if (span === "w") $("reset").textContent = nextReset(); }, 30000);
+    setInterval(function () { if (span === "w" && cur !== "contexto") $("reset").textContent = nextReset(); }, 30000);
   });
 })();
 </script>
