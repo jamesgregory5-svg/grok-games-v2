@@ -345,6 +345,48 @@ var playing = false, online = false, kills = 0, peakRank = 999, startTime = 0, x
 var cam = { x: 0, y: 0, z: 1, vx: 0, vy: 0 };
 var myName = "Player", myUid = null;
 
+var gpSlitherErrorLogged = false;
+// Choose a starting position with a clear path ahead, including shared online snakes.
+function placePlayerSafely() {
+  var best = null, bestScore = -Infinity;
+  for (var n = 0; n < 48; n++) {
+    var p = n === 0 ? [me.x, me.y] : randInArena(1200);
+    var a = n === 0 ? me.a : Math.random() * TAU;
+    var dx = Math.cos(a), dy = Math.sin(a);
+    if (Math.hypot(p[0] + dx * 850, p[1] + dy * 850) > ARENA - 200) continue;
+    var sx = p[0] - dx * 160, sy = p[1] - dy * 160, length = 1010;
+    var score = Infinity;
+    for (var i = 0; i < snakes.length && score > 0; i++) {
+      var o = snakes[i];
+      if (o === me || o.dead) continue;
+      var clearance = o.radius() + me.radius() + 100;
+      var count = o.drawn || 0;
+      for (var k = -3; k < count; k += (k < 0 ? 1 : 2)) {
+        var x, y;
+        if (k < 0) {
+          var ahead = (k + 3) * 1.2;
+          x = o.x + Math.cos(o.a) * (o.speed || BASE_SPEED) * ahead;
+          y = o.y + Math.sin(o.a) * (o.speed || BASE_SPEED) * ahead;
+        } else {
+          x = o.segs[k * 2]; y = o.segs[k * 2 + 1];
+        }
+        if (x === undefined || y === undefined) continue;
+        var along = (x - sx) * dx + (y - sy) * dy;
+        along = Math.max(0, Math.min(length, along));
+        var gap = Math.hypot(x - (sx + dx * along), y - (sy + dy * along)) - clearance;
+        if (gap < score) score = gap;
+        if (score <= 0) break;
+      }
+    }
+    if (score > bestScore) { bestScore = score; best = [p[0], p[1], a]; }
+    if (score >= 120) break;
+  }
+  if (best) {
+    me.reset(best[0], best[1], best[2], me.len);
+    me.buildSegs();
+    cam.x = me.x; cam.y = me.y;
+  }
+}
 function startGame() {
   online = ONLINE_OK;
   snakes = []; remotes = {}; netSnakes = {}; // drop saved remote snakes so syncRemotes re-adds players already in the arena
@@ -360,6 +402,7 @@ function startGame() {
   playing = true;
   $("startOv").classList.remove("show"); $("deadOv").classList.remove("show");
   if (online) joinOnline(); else leaveOnline();
+  placePlayerSafely();
 }
 
 function award(n) { if (n > 0 && window.GrokAuth && GrokAuth.awardXp) { GrokAuth.awardXp(n); xpEarned += n; } }
@@ -1084,7 +1127,15 @@ function update(dt) {
     }
     if (s.bot && s.dead) { if (s.respawnAt && now > s.respawnAt) { var rr = Math.random(); s.tier = rr < 0.06 ? "elite" : rr < 0.44 ? "weak" : "average"; spawnBot(s); } continue; }
     if (s.remote) { updateRemote(s, dt); continue; }
-    if (s.bot) { botThink(s, dt); if (window.gpSlither) gpSlither(s); }
+    if (s.bot) {
+      botThink(s, dt);
+      if (window.gpSlither) {
+        try { gpSlither(s, snakes, foods, me); }
+        catch (e) {
+          if (!gpSlitherErrorLogged) { gpSlitherErrorLogged = true; console.warn("Slither.io AI advice failed; using regular bots.", e); }
+        }
+      }
+    }
     updateSnake(s, dt);
   }
   rebuildBodyHash();

@@ -686,8 +686,9 @@
   function turnToward(cur, want, k) { var d = want - cur; while (d > Math.PI) d -= 2 * Math.PI; while (d < -Math.PI) d += 2 * Math.PI; return cur + d * k; }
   function nearest(list, b, pred) { var best = null, bd = 1e9; for (var i = 0; i < list.length; i++) { var o = list[i]; if (o === b || o.dead || o.gone) continue; if (pred && !pred(o)) continue; var d = Math.hypot(o.x - b.x, o.y - b.y); if (d < bd) { bd = d; best = o; } } return best; }
   // Slither.io
-  window.gpSlither = function (b) {
-    if (!GP.botsOn() || !b || b.dead) return;
+  // Slither keeps its state inside a closure, so the game passes it in.
+  window.gpSlither = function (b, snakes, foods, me) {
+    if (!GP.botsOn() || !b || b.dead || !snakes) return;
     GP.adviceWords("slither", "hunt, farm, flee");
     var a = GP.advice("slither", function () {
       if (typeof me === "undefined" || !me) return "";
