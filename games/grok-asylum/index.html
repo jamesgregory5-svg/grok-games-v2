@@ -1424,6 +1424,7 @@ function AsylumAudio() {
       }
     }
     var spd = this.state === "chase" ? tune.chaseSpd : this.state === "search" ? tune.searchSpd : this.state === "stagger" ? 0.55 : tune.patrolSpd;
+    if (window.gpAsylum) spd *= gpAsylum();
     if (this.ceiling) spd *= 0.9;
     if (this.crawling) spd = Math.min(spd + 0.25, tune.chaseSpd * 0.96);
     if (this.lungeT > 0) { this.lungeT -= dt; spd = tune.lungeSpd; }

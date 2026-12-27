@@ -267,6 +267,9 @@
     ".gp-ad .gp-ad-ic{font-size:26px;line-height:1}" +
     ".gp-ad .gp-ad-tx{flex:1;min-width:0}.gp-ad .gp-ad-tx b{color:#ffd966}" +
     ".gp-ad .gp-ad-tx small{display:block;opacity:.88;font-size:12px;margin-top:2px}" +
+    ".gp-ad .gp-ad-list{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0 0;padding:0;list-style:none;font-size:12.5px;line-height:1.35}" +
+    ".gp-ad .gp-ad-list li{margin:0}" +
+    ".gp-ad .gp-ad-list li::before{content:'✓ ';color:#ffd966;font-weight:800}" +
     ".gp-ad a.gp-ad-btn{flex:none;padding:8px 14px;border-radius:10px;font-weight:800;text-decoration:none;color:#3b2505;background:linear-gradient(135deg,#fff3b0,#f5c542 50%,#d99a12)}" +
     ".gp-ad .gp-ad-x{flex:none;background:none;border:0;color:#fff7d6;opacity:.6;font-size:16px;cursor:pointer}" +
     ".gp-ad.gp-member{border-color:rgba(103,232,249,.5);background:linear-gradient(135deg,rgba(8,51,68,.9),rgba(10,10,30,.9))}" +
@@ -274,7 +277,9 @@
     ".gp-ban-pm-ban-sunset{background:linear-gradient(120deg,#f97316,#db2777,#7c3aed)}" +
     ".gp-ban-pm-ban-galaxy{background:radial-gradient(circle at 30% 40%,#a855f7,transparent 40%),radial-gradient(circle at 70% 60%,#22e6ff,transparent 40%),#05030f}" +
     ".gp-ban-pm-ban-gold{background:linear-gradient(120deg,#0a0a0a,#7a5a16,#f5c542,#0a0a0a)}" +
-    ".gp-ban-pm-pass-banner{background:linear-gradient(120deg,#4c0519,#fb7185,#fde68a)}";
+    ".gp-ban-pm-pass-banner{background:linear-gradient(120deg,#4c0519,#fb7185,#fde68a)}" +
+    "#gp-live-ai{position:fixed;left:10px;bottom:10px;z-index:30;pointer-events:none;display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:999px;font:700 11px/1.2 system-ui,Segoe UI,Roboto,sans-serif;letter-spacing:.04em;color:#ecfeff;background:rgba(6,24,32,.78);border:1px solid rgba(103,232,249,.7);box-shadow:0 2px 10px rgba(0,0,0,.35)}" +
+    "#gp-live-ai::before{content:'';width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 6px #34d399}";
   function injectCss() {
     if (document.getElementById("gp-css")) return;
     var st = document.createElement("style"); st.id = "gp-css"; st.textContent = CSS;
@@ -282,16 +287,43 @@
   }
 
   function uidFromHref(h) { var m = /[?&]u=([^&#]+)/.exec(h || ""); return m ? decodeURIComponent(m[1]) : null; }
-  function badgeFor(el, u) {
-    var next = el.nextElementSibling;
-    var has = next && next.classList && next.classList.contains("gp-badge") && next.getAttribute("data-gp-for") === u;
-    if (isPremiumUid(u)) {
-      if (!has) {
-        if (next && next.classList && next.classList.contains("gp-badge")) next.remove();
-        var b = document.createElement("span"); b.className = "gp-badge"; b.textContent = "Premium"; b.title = "Grok Games Premium supporter"; b.setAttribute("data-gp-for", u);
-        el.insertAdjacentElement("afterend", b);
+  function decoSibling(n) {
+    if (!n || !n.classList) return false;
+    return n.classList.contains("gp-badge") || n.classList.contains("gs-title") || n.classList.contains("gp-ctitle") || n.classList.contains("ptitle");
+  }
+  function badgesNear(el, u) {
+    var found = [];
+    var n = el.nextElementSibling;
+    while (n && decoSibling(n)) {
+      if (n.classList.contains("gp-badge")) {
+        var forU = n.getAttribute("data-gp-for");
+        if (!forU || forU === u) found.push(n);
       }
-    } else if (next && next.classList && next.classList.contains("gp-badge")) next.remove();
+      n = n.nextElementSibling;
+    }
+    // A shop title can be inserted between the name and an earlier badge, or a badge can land inside the name.
+    if (el.querySelectorAll) el.querySelectorAll(":scope > .gp-badge").forEach(function (b) {
+      var forU = b.getAttribute("data-gp-for");
+      if ((!forU || forU === u) && found.indexOf(b) < 0) found.push(b);
+    });
+    return found;
+  }
+  function badgeFor(el, u) {
+    var badges = badgesNear(el, u);
+    if (isPremiumUid(u)) {
+      var keep = null;
+      for (var i = 0; i < badges.length; i++) {
+        if (badges[i].getAttribute("data-gp-for") === u) { keep = badges[i]; break; }
+      }
+      if (!keep && badges.length) keep = badges[0];
+      badges.forEach(function (b) { if (b !== keep) b.remove(); });
+      if (!keep) {
+        keep = document.createElement("span"); keep.className = "gp-badge"; keep.textContent = "Premium"; keep.title = "Grok Games Premium supporter"; keep.setAttribute("data-gp-for", u);
+        el.insertAdjacentElement("afterend", keep);
+      } else if (keep.getAttribute("data-gp-for") !== u) keep.setAttribute("data-gp-for", u);
+    } else {
+      badges.forEach(function (b) { b.remove(); });
+    }
     // custom title / premium title
     var t = null;
     if (isPremiumUid(u) && shopAll && shopAll[u]) {
@@ -335,6 +367,20 @@
     document.querySelectorAll("[data-uid][data-gp-name], .msg [data-uid], .m-name[data-uid], .chat-name[data-uid]").forEach(function (el) {
       var u = el.getAttribute("data-uid"); if (u) badgeFor(el, u);
     });
+    // Keep a single Premium badge per name, even if a title or other chip sits between duplicates.
+    var seenBadge = {};
+    document.querySelectorAll(".gp-badge").forEach(function (b) {
+      var host = b.parentElement;
+      if (!host) return;
+      var key = (b.getAttribute("data-gp-for") || "") + "@" + (host.getAttribute("data-gp-host") || "");
+      if (!host.__gpBadgeSeen) host.__gpBadgeSeen = {};
+      var id = b.getAttribute("data-gp-for") || "anon";
+      if (host.__gpBadgeSeen[id]) b.remove();
+      else host.__gpBadgeSeen[id] = true;
+    });
+    document.querySelectorAll(".gp-badge").forEach(function (b) {
+      if (b.parentElement) b.parentElement.__gpBadgeSeen = null;
+    });
     ads();
     profileExtras();
   }
@@ -351,21 +397,45 @@
     var cu = state.uid && premEq(state.uid, "cursor");
     if (cu) root.setAttribute("data-gp-cursor", cu.id); else root.removeAttribute("data-gp-cursor");
   }
-  function applyAll() { applyCosmetics(); scheduleDecorate(); gateGrokChat(); gateMessages(); }
+  var API_BOT_GAMES = { impostor:1, chess:1, casino:1, uno:1, "tour-sim":1, "city-sim":1, tankio:1, holeio:1, pong:1, slitherio:1, hillio:1, deeeepio:1, "roast-battles":1, "grok-asylum":1, "mlb-gm":1 };
+  function liveAi() {
+    var g = (PATH.match(/\/games\/([a-z0-9-]+)/) || [])[1] || "";
+    var show = !IS_BOSS && state.known && state.premium && !!API_BOT_GAMES[g];
+    var el = document.getElementById("gp-live-ai");
+    if (!show) { if (el) el.remove(); return; }
+    if (!el) {
+      injectCss();
+      el = document.createElement("div");
+      el.id = "gp-live-ai";
+      el.textContent = "Live AI";
+      el.setAttribute("aria-label", "Live AI bots are on");
+      document.body.appendChild(el);
+    }
+  }
+  function applyAll() { applyCosmetics(); scheduleDecorate(); gateGrokChat(); gateMessages(); liveAi(); }
 
   // ---------- ads ----------
-  var BENEFITS = "Supporter crown badge · exclusive frames, backgrounds, cursors & name colors · premium Season Pass track · custom title, profile banner & avatar outlines · Grok chat · Messages · API-powered bots in every game";
+  var BENEFITS = "Crown supporter badge · Exclusive cosmetics · Premium Season Pass track · Profile extras (custom title, profile banner, avatar outlines) · Grok chat · Messages · API bots in every game · $5 one-time";
+  var BENEFIT_ITEMS = [
+    "Crown supporter badge",
+    "Exclusive cosmetics",
+    "Premium Season Pass track",
+    "Profile extras (custom title, profile banner, avatar outlines)",
+    "Grok chat",
+    "Messages",
+    "API bots in every game",
+    "$5 one-time"
+  ];
+  function benefitListHtml() {
+    return '<ul class="gp-ad-list">' + BENEFIT_ITEMS.map(function (x) { return "<li>" + x + "</li>"; }).join("") + "</ul>";
+  }
   function adDismissed() { try { return sessionStorage.getItem("gp_ad_hide") === "1"; } catch (e) { return false; } }
-  function makeAd(member) {
+  function makeAd() {
     var d = document.createElement("div");
-    d.className = "gp-ad" + (member ? " gp-member" : "");
+    d.className = "gp-ad";
     d.id = "gp-ad";
-    if (member) {
-      d.innerHTML = '<span class="gp-ad-ic">👑</span><div class="gp-ad-tx"><b>You have Grok Games Premium.</b><small>Equip your premium cosmetics, title, banner and outlines.</small></div><a class="gp-ad-btn" href="' + pageUrl("games/premium/index.html") + '">Premium perks</a>';
-    } else {
-      d.innerHTML = '<span class="gp-ad-ic">👑</span><div class="gp-ad-tx"><b>Grok Games Premium — $5 one-time</b><small>' + BENEFITS + '</small></div><a class="gp-ad-btn" href="' + pageUrl("games/premium/index.html") + '">See Premium</a><button type="button" class="gp-ad-x" title="Hide for now" aria-label="Hide Premium ad">✕</button>';
-      d.querySelector(".gp-ad-x").onclick = function () { try { sessionStorage.setItem("gp_ad_hide", "1"); } catch (e) {} d.remove(); };
-    }
+    d.innerHTML = '<span class="gp-ad-ic">👑</span><div class="gp-ad-tx"><b>Grok Games Premium — $5 one-time</b>' + benefitListHtml() + '</div><a class="gp-ad-btn" href="' + pageUrl("games/premium/index.html") + '">See Premium</a><button type="button" class="gp-ad-x" title="Hide for now" aria-label="Hide Premium ad">✕</button>';
+    d.querySelector(".gp-ad-x").onclick = function () { try { sessionStorage.setItem("gp_ad_hide", "1"); } catch (e) {} d.remove(); };
     return d;
   }
   function visible(el) { return el && el.offsetParent !== null && getComputedStyle(el).display !== "none" && getComputedStyle(el).visibility !== "hidden"; }
@@ -401,11 +471,12 @@
   function ads() {
     if (!state.known || IS_BOSS) return;
     var existing = document.getElementById("gp-ad");
-    if (!state.premium && adDismissed()) { if (existing) existing.remove(); return; }
+    // Premium members already have it, so they should not see the Premium ads.
+    if (state.premium || adDismissed()) { if (existing) existing.remove(); return; }
     var spot = adSpot();
     if (!spot) { if (existing) existing.remove(); return; }
-    if (existing && ((existing.className.indexOf("gp-member") >= 0) !== state.premium)) { existing.remove(); existing = null; }
-    if (!existing) existing = makeAd(state.premium);
+    if (existing && existing.className.indexOf("gp-member") >= 0) { existing.remove(); existing = null; }
+    if (!existing) existing = makeAd();
     if (spot.append) { if (existing.parentElement !== spot.parent) spot.parent.appendChild(existing); }
     else if (existing.parentElement !== spot.parent || existing.nextSibling !== spot.before) spot.parent.insertBefore(existing, spot.before);
   }
@@ -690,6 +761,24 @@
     return GP.advice("duel", function () { return "City Sim duel CPU fighting the player. attack = close in and strike, defend = keep distance and block, flee = back off to heal."; }, 12000);
   };
   // Tour Sim CPU golfers
+  // Grok Asylum hunters
+  window.gpAsylum = function () {
+    if (!GP.botsOn()) return 1;
+    GP.adviceWords("asylum", "attack, hunt, defend");
+    var a = GP.advice("asylum", function () { return "Asylum hunters stalking the player. attack = press the chase, hunt = search carefully, defend = hang back on patrol."; }, 14000);
+    if (a === "attack") return 1.08;
+    if (a === "defend") return 0.94;
+    return 1;
+  };
+  // MLB GM opposing clubs
+  window.gpMlb = function () {
+    if (!GP.botsOn()) return 0;
+    GP.adviceWords("mlb", "attack, defend, rebuild");
+    var a = GP.advice("mlb", function () { return "MLB GM rival clubs deciding trades. attack = demand more value, defend = be flexible, rebuild = favor younger players."; }, 20000);
+    if (a === "attack") return 0.04;
+    if (a === "defend") return -0.03;
+    return 0;
+  };
   window.gpTour = function () {
     if (!GP.botsOn()) return null;
     GP.adviceWords("tour", "attack, defend");
