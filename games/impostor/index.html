@@ -418,6 +418,7 @@ function addChat(name, text, sys) {
 let impChain = 0, impChainAt = 0, impFollowAt = 0;
 function impBotFollow(name, text) {
   const L = window.GrokBotLines; if (!L || !S) return;
+  if (aiSuppressFollow) return;
   const speaker = plist().find(p => p.bot && p.name === name);
   if (!speaker) return;
   const t = now();
@@ -459,6 +460,8 @@ function startGame() {
   const nImp = Math.min(st.impostors || 1, ps.length >= 7 ? 2 : 1, ps.length - 2);
   S.imps = shuffle(S.order).slice(0, Math.max(1, nImp));
   S.clueRound = 1; S.turnIdx = 0; S.clues = []; S.votes = {}; S.elim = null; S.eliminated = []; S.result = null; S.guess = null; S.voteRound = 1; S.opinions = {};
+  S.aiHistory = []; S.aiTalk = []; S.aiEvidence = []; S.aiWrong = [];
+  aiMem = null; aiAnalysisCache = null;
   addChat("", "Round " + S.round + " started · Category: " + S.cat, true);
   setPhase("reveal", 12);
   ps.forEach(p => { if (p.bot) botPlan[p.id] = { at: now() + 1500 + Math.random() * 3000, fn: () => { p.ready = true; } }; });
@@ -491,9 +494,8 @@ function beginDiscussion() {
   S.votes = {};
   setPhase("vote", 60);
   addChat("", "Discussion & voting time! Who is the Impostor?", true);
-  alive().forEach(id => { const p = S.players[id]; if (p.bot) botPlan[id] = { at: now() + 9000 + Math.random() * 14000, fn: () => botVote(id) }; });
-  // bots chat sometimes
-  alive().forEach(id => { const p = S.players[id]; if (p.bot && Math.random() < 0.5) botPlan["chat" + id] = { at: now() + 2500 + Math.random() * 6000, fn: () => botChat(id) }; });
+  alive().forEach(id => { const p = S.players[id]; if (p.bot) botPlan[id] = { at: now() + 12000 + Math.random() * 11000, fn: () => botVote(id) }; });
+  aiStartDiscussion();
 }
 function submitClue(id, text) {
   if (S.phase !== "clue" || currentTurnId() !== id) return "Not your turn.";
@@ -522,6 +524,8 @@ function resolveVotes() {
   let best = null, bestN = 0, tie = false;
   Object.keys(tally).forEach(k => { if (tally[k] > bestN) { best = k; bestN = tally[k]; tie = false; } else if (tally[k] === bestN) tie = true; });
   S.lastTally = tally;
+  const aiEliminated = (!best || tie || best === "skip") ? "" : best;
+  S.aiHistory = aiArr(S.aiHistory).concat([{ round: S.voteRound || 1, votes: Object.assign({}, S.votes || {}), eliminated: aiEliminated, wasImp: !!(aiEliminated && isImp(aiEliminated)) }]);
   if (!best || tie || best === "skip") {
     S.elim = { id: null, tie: !!tie && best !== "skip", tally };
     addChat("", tie ? "The vote was tied. Nobody was eliminated." : "Nobody was voted out.", true);
@@ -549,6 +553,7 @@ function submitGuess(id, text) {
   S.guess.text = text; S.guess.correct = fuzzyWord(text, S.word);
   if (S.guess.correct) { endGame("imp", "guess"); return null; }
   addChat("", P(id).name + " guessed \"" + text + "\" — wrong!", true);
+  S.aiWrong = aiArr(S.aiWrong).concat([text]);
   setPhase("guessResult", 5); publish(); return null;
 }
 function checkWinOrContinue() {
@@ -615,35 +620,7 @@ function impEndChat() {
 function wordInfo() { return WORDS.find(w => w.w === S.word) || { clues: [], cat: S.cat }; }
 function usedClues() { return (S.clues || []).map(c => norm(c.text)); }
 function botClue(id) {
-  if (S.phase !== "clue" || currentTurnId() !== id) return;
-  const info = wordInfo(), used = usedClues();
-  const d = impDiff(), pers = impPers(id);
-  const real = info.clues.filter(c => !used.includes(norm(c)) && !mentionsWord(c, S.word));
-  let text;
-  if (isImp(id)) {
-    // impostor doesn't know the word: plausible category-flavored hints, sometimes echoing earlier clues loosely
-    let cands = (CAT_VAGUE[S.cat] || GENERIC).slice();
-    const earlier = (S.clues || []).filter(c => !c.skip && !isImp(c.by)).map(c => norm(c.text));
-    if (d !== "easy" && pers !== "dumbass" && earlier.length) {
-      // blend in: pick a category-level word, or a broad word shared by several words in this category
-      const shared = {};
-      WORDS.filter(w => w.cat === S.cat).forEach(w => w.clues.forEach(c => { const k = norm(c); shared[k] = (shared[k] || 0) + 1; }));
-      cands = cands.concat(Object.keys(shared).filter(k => shared[k] >= 2));
-    }
-    cands = cands.filter(c => !used.includes(norm(c)) && !mentionsWord(c, S.word));
-    text = cands.length ? pick(cands) : "related";
-  } else {
-    // crewmate knows the word: give a real hint from the word's own clue list
-    let pool = real.slice();
-    if (S.clueRound > 1 && pool.length > 3) pool = pool.slice(2); // later rounds: less obvious, still related
-    if (d === "hard" && pers !== "dumbass" && pool.length > 2) pool = pool.slice(1); // harder crew gives less obvious real hints
-    text = pool.length ? pick(pool) : (real.length ? pick(real) : "");
-    if (d === "easy" && pers !== "dumbass" && Math.random() < 0.12 && real.length) {
-      text = pick(real);
-    }
-    if (!text) text = pick(info.clues) || (CAT_VAGUE[S.cat] || GENERIC)[0];
-  }
-  submitClue(id, text);
+  return aiClue(id);
 }
 let clueIndex = null; // norm clue -> Set of word names that list it
 function clueIdx() {
@@ -779,23 +756,7 @@ function judgeClue(c, idx, all, info, viewerKnows) {
 }
 let susCache = { key: "", res: null };
 function clueAnalysis(viewerId) {
-  const all = S.clues || [];
-  const knows = viewerId ? !isImp(viewerId) : true;
-  const key = S.round + "|" + S.word + "|" + all.length + "|" + (S.eliminated || []).length + "|" + (knows ? "k" : "i") + "|" + JSON.stringify(S.opinions || {});
-  if (susCache.key === key && susCache.res) return susCache.res;
-  const info = wordInfo(), scores = {}, worst = {};
-  alive().forEach(id => { scores[id] = 0; });
-  all.forEach((c, i) => {
-    if (!(c.by in scores)) return;
-    const j = judgeClue(c, i, all, info, knows);
-    scores[c.by] += j.bad;
-    if (j.bad >= 1.5 && (!worst[c.by] || j.bad > worst[c.by].bad)) worst[c.by] = Object.assign({ clue: c.skip ? "" : c.text }, j);
-  });
-  if (viewerId && S.opinions && S.opinions[viewerId]) {
-    Object.keys(S.opinions[viewerId]).forEach(t => { if (t in scores) scores[t] += S.opinions[viewerId][t]; });
-  }
-  susCache = { key, res: { scores, worst } };
-  return susCache.res;
+  return aiAnalyze(viewerId);
 }
 function suspicion(voter) {
   // score each alive player by how "off" their clues look, from this voter's point of view, plus opinion changes from explanations
@@ -813,32 +774,7 @@ function badClueCallout(targetId, viewerId) {
   return null;
 }
 function botVote(id) {
-  if (S.phase !== "vote" || (S.votes && S.votes[id]) || !alive().includes(id)) return;
-  const others = alive().filter(a => a !== id);
-  let target;
-  const sc = suspicion(id);
-  // v2.4.95: weighted by clue-quality suspicion, with human-ish noise
-  const dVote = impDiff(), persVote = impPers(id);
-  let noiseAmt = dVote === "easy" ? 2.6 : dVote === "hard" ? 0.35 : 1.1;
-  if (persVote === "dumbass") noiseAmt += 1.6;
-  const noisy = others.map(o => ({ o, v: (sc[o] || 0) + (Math.random() - 0.5) * noiseAmt }));
-  noisy.sort((a, b) => b.v - a.v);
-  const top = noisy[0];
-  if (isImp(id)) {
-    // impostor bluffs: pile onto whoever looks most suspicious by their clues; otherwise follow the crowd / random
-    const counts = {}; others.forEach(o => { const v = S.votes[o]; if (v && v !== id) counts[v] = (counts[v] || 0) + 1; });
-    const lead = Object.keys(counts).sort((a, b) => counts[b] - counts[a])[0];
-    if (top && top.v >= 1.3 && Math.random() < 0.75) target = top.o;
-    else if (lead && Math.random() < 0.5) target = lead;
-    else target = pick(others);
-  } else {
-    target = top ? top.o : "skip";
-    // occasionally pick the runner-up when it's close, so bots don't lock in identically
-    if (noisy[1] && top.v - noisy[1].v < 0.6 && Math.random() < 0.35) target = noisy[1].o;
-    const clearlyBad = top && (sc[top.o] || 0) >= 1.5;
-    if (!clearlyBad && Math.random() < 0.08) target = "skip";
-  }
-  castVote(id, target || "skip");
+  return aiVote(id);
 }
 
 let lastBotReplyAt = 0;
@@ -902,65 +838,10 @@ function explainReply(pers, good, clue, reason) {
   return pick(["idk, that doesn't really explain " + c, "that doesn't connect " + c + " for me", "still seems off, " + c + " doesn't fit"]);
 }
 function botOwnExplain(botId, clueText) {
-  const pers = impPers(botId);
-  const c = "'" + String(clueText || "that").slice(0, 30) + "'";
-  if (!isImp(botId)) {
-    const info = wordInfo();
-    const other = (info.clues || []).find(h => norm(h) !== norm(clueText) && !mentionsWord(h, S.word));
-    const link = other || "the other hints";
-    if (pers === "dumbass") return "i said " + c + " cuz it goes with " + link + " lol";
-    if (pers === "asshole") return "i said " + c + " because it points to " + link + ", obviously";
-    if (pers === "goodboy") return "i said " + c + " because it relates to " + link + "!";
-    return "i said " + c + " because it connects to " + link;
-  }
-  const board = (S.clues || []).filter(e => !e.skip && e.by !== botId && e.text).map(e => e.text);
-  const link = board.length ? "'" + board[0] + "'" : "the category";
-  return "i said " + c + " because it goes with " + link;
+  return aiExplain(botId, clueText);
 }
 function applyExplanation(senderId, rawText) {
-  const clue = explainedClue(senderId, rawText);
-  const clueText = clue ? clue.text : playerLastClue(senderId);
-  if (!clueText) return false;
-  const target = clue ? clue.by : senderId;
-  const reason = explainReason(rawText);
-  const all = S.clues || [];
-  const idx = clue ? all.indexOf(clue) : -1;
-  const info = wordInfo();
-  const living = S.status === "playing" ? alive() : plist().map(p => p.id);
-  const bots = living.filter(id => P(id).bot && id !== senderId);
-  if (!bots.length) return false;
-  S.opinions = S.opinions || {};
-  const replies = [];
-  bots.forEach(b => {
-    const j = judgeClue({ text: clueText, by: target }, idx, all, info, !isImp(b));
-    const fits = j.kind === "good";
-    const connects = reasonConnects(reason, clueText, b);
-    const good = fits || connects;
-    const pers = impPers(b);
-    let delta = 0;
-    if (good) delta = pers === "asshole" ? -1.5 : -2.4;
-    else delta = pers === "asshole" ? 0.9 : 0.6;
-    S.opinions[b] = S.opinions[b] || {};
-    S.opinions[b][target] = (S.opinions[b][target] || 0) + delta;
-    replies.push({ b, msg: explainReply(pers, good, clueText, reason) });
-  });
-  susCache = { key: "", res: null };
-  const first = replies[Math.floor(Math.random() * replies.length)];
-  const tNow = now();
-  botPlan["chat_ex" + Math.random().toString(36).slice(2, 6)] = { at: tNow + 900 + Math.random() * 600, fn: () => {
-    if (!S || !S.players[first.b]) return;
-    addChat(P(first.b).name, first.msg); publish();
-  } };
-  const rest = replies.filter(x => x !== first);
-  if (rest.length && Math.random() < 0.55) {
-    const second = rest[Math.floor(Math.random() * rest.length)];
-    botPlan["chat_ex2" + Math.random().toString(36).slice(2, 6)] = { at: tNow + 2200 + Math.random() * 700, fn: () => {
-      if (!S || !S.players[second.b]) return;
-      addChat(P(second.b).name, second.msg); publish();
-    } };
-  }
-  impLastBotChat = tNow;
-  return true;
+  return aiApplyExplanation(senderId, rawText);
 }
 
 function scheduleBotReplies(senderId, rawText) {
@@ -980,6 +861,11 @@ function scheduleBotReplies(senderId, rawText) {
     const key = "chat_" + cb + "_cb" + Math.random().toString(36).slice(2, 6);
     const msg = GrokBotChat.clapback("impostor", { me: sName });
     botPlan[key] = { at: tNow + 800 + Math.random() * 600, fn: () => { if (!S || !S.players[cb]) return; addChat(P(cb).name, msg); publish(); } };
+    return;
+  }
+
+  if (aiHumanChat(senderId, rawText)) {
+    impLastBotChat = tNow;
     return;
   }
 
@@ -1217,34 +1103,10 @@ function scheduleBotReplies(senderId, rawText) {
 }
 
 function botChat(id) {
-  if (S.phase !== "vote" || !alive().includes(id)) return;
-  const p = P(id);
-  let msg;
-  const sc = suspicion(id); const others = alive().filter(a => a !== id).sort((a, b) => (sc[b] || 0) - (sc[a] || 0));
-  const top = others[0];
-  const callout = top && (sc[top] || 0) >= 1.3 ? badClueCallout(top, id) : null;
-  if (isImp(id)) {
-    // impostor blends in: sometimes piles onto whoever gave a bad clue
-    msg = callout && Math.random() < 0.6 ? callout : pick(["hmm hard to tell", "those clues seemed normal to me", "not me lol", "who sounded vague?", "i think it's someone else", "tough one"]);
-  } else {
-    msg = callout ? callout : (top && sc[top] > 0.5 ? pick([P(top).name + "'s clue was pretty vague 🤨", "sus clue from " + P(top).name, "idk about " + P(top).name]) : pick(["everyone's clues fit", "tricky round", "who gave it away?", "let's think about the vague ones"]));
-  }
-  const L = window.GrokBotLines;
-  if (L && !callout && Math.random() < 0.5) msg = L.say("impostor", "badclue", impPers(id), {});
-  impLastBotChat = now();
-  addChat(p.name, msg); publish();
+  return aiDiscussionStep(id, 0);
 }
 function botGuess(id) {
-  if (S.phase !== "guess" || !S.guess || S.guess.by !== id) return;
-  // guess by matching heard clues to words in the category
-  const heard = (S.clues || []).filter(c => !isImp(c.by) && !c.skip).map(c => norm(c.text));
-  const pool = WORDS.filter(w => w.cat === S.cat);
-  let best = null, bs = -1;
-  const dG = impDiff(), pG = impPers(id);
-  let rnd = dG === "easy" ? 2.2 : dG === "hard" ? 0.25 : 0.9;
-  if (pG === "dumbass") rnd += 1.2;
-  pool.forEach(w => { const s = w.clues.map(norm).filter(c => heard.includes(c)).length + Math.random() * rnd; if (s > bs) { bs = s; best = w; } });
-  submitGuess(id, best ? best.w : pick(pool).w);
+  return aiGuess(id);
 }
 
 /* ---- host tick ---- */
@@ -1252,7 +1114,7 @@ function hostTick() {
   if (!isHost || !S) return;
   const t = now();
   let changed = false;
-  Object.keys(botPlan).forEach(k => { const b = botPlan[k]; if (t >= b.at) { delete botPlan[k]; try { b.fn(); } catch (e) { console.warn(e); } } });
+  const scheduled = botPlan; Object.keys(scheduled).forEach(k => { const b = scheduled[k]; if (botPlan === scheduled && b && t >= b.at) { delete botPlan[k]; try { b.fn(); } catch (e) { console.warn(e); } } });
   if (S.status !== "playing" && S.status !== "over") return;
   if (S.phase === "reveal") {
     if (plist().every(p => p.ready) || (S.endsAt && t >= S.endsAt)) { S.turnIdx = 0; beginClueTurn(); changed = true; }
@@ -1345,6 +1207,1215 @@ function addBot() {
   S.players[id] = { id, name, bot: true, seat, joinedAt: now() };
 }
 
+/* ---- smarter Impostor bots: evidence, inference, discussion and bluffing ---- */
+const AI_STOP = new Set("a an the of to in on at for with and or is are was it its this that my i me you your we they be as by from like just very really some".split(" "));
+const AI_SYNONYMS = [
+  "ocean sea marine", "big large huge giant enormous", "small tiny little", "cold chilly freezing",
+  "hot warm heated", "fast quick speedy", "smart clever intelligent", "sweet sugary",
+  "jump leap hop", "movie film cinema", "car automobile vehicle", "kid child children",
+  "money cash", "happy joyful", "night nighttime nocturnal", "scary frightening",
+  "magic magical", "gray grey", "house home", "water wet", "fire flame",
+  "friend buddy", "fight battle combat", "win victory", "run sprint", "throw toss",
+  "clothes clothing outfit", "talk speak", "write writing", "draw drawing",
+  "paint painting", "teacher professor", "forest woods", "snow snowy", "rain rainy",
+  "sun sunny sunlight", "ship boat", "plane airplane aircraft", "phone telephone",
+  "tv television", "computer pc", "round circular", "color colour", "flavor flavour",
+  "cook cooking chef", "swim swimming", "fly flying flight", "ride riding",
+  "drive driving", "shoot shooting", "kick kicking", "catch catching",
+  "winter wintertime", "summer summertime", "gift present", "party celebration",
+  "travel traveling journey", "city town", "street road", "shop store",
+  "book novel", "read reading", "test exam", "math mathematics",
+  "eye eyes", "tooth teeth", "foot feet", "mouse mice", "people person",
+  "man men", "woman women", "fur furry", "leaf leaves", "ice icy",
+  "rock stone", "sand sandy", "loud noisy", "quiet silent", "old ancient",
+  "rich wealthy", "funny comedy hilarious", "strong powerful", "sword blade",
+  "race racing", "dance dancing", "sing singing", "doctor physician",
+"animal creature", "eat eating", "food cuisine",
+  "cheese mozzarella cheddar parmesan", "italy italian", "japan japanese",
+  "mexico mexican", "france french", "china chinese", "india indian",
+  "america american usa", "germany german", "spain spanish",
+  "doctor doctors physician nurse", "sick ill illness", "teacher teachers",
+  "kid kids", "big bigger", "small smaller", "happy happy",
+  "ocean oceans", "sea seaside", "beach beaches", "island islands",
+  "movie movies", "cartoon cartoons", "video videos",
+  "goal goals", "score scoring", "point points",
+  "ball balls", "basket hoop hoops", "net nets",
+  "shoe shoes sneakers", "bike bicycle", "train trains",
+  "bus buses", "road roads", "city cities",
+  "king kings", "prince prince", "queen queens",
+  "red crimson", "blue", "green", "yellow",
+  "sweet sweets", "cold coldness", "hot hotness",
+  "sleep asleep", "dream dreams", "fear scared afraid",
+  "laugh laughing laughter", "smile smiling",
+  "cry crying tears", "love loving romance",
+  "friend friends friendship", "family families",
+  "parent parents", "mother mom", "father dad",
+  "baby babies infant", "dog dogs puppy", "cat cats kitten",
+  "bird birds", "fish fishes", "horse horses",
+  "tree trees", "plant plants", "flower flowers",
+  "fruit fruits", "vegetable vegetables veggies",
+  "bread breads", "meat meats", "milk milky",
+  "drink drinking beverage", "cup cups mug",
+  "plate plates dish", "knife knives",
+  "door doors", "window windows", "wall walls",
+  "roof roofs", "room rooms", "bed beds",
+  "chair chairs seat", "table tables",
+  "light lights bright", "dark darkness",
+  "night nights", "day days", "year years",
+  "money money", "buy buying purchase",
+  "sell selling", "gift gifts",
+  "music musical", "song songs",
+  "dance dances", "sing sings",
+  "play playing", "toy toys",
+  "game games", "win wins winner",
+  "lose losing loss", "team teams",
+  "run runs", "walk walking",
+  "jump jumps", "climb climbing",
+  "swim swims", "fly flies",
+  "car cars", "drive drives",
+  "ship ships", "sail sailing",
+  "space spaces", "planet planets",
+  "moon lunar", "star stars",
+  "earth world", "sky skies",
+  "cloud clouds", "wind windy",
+  "storm storms", "thunder lightning",
+  "fire fires", "burn burning",
+  "water waters", "river rivers",
+  "lake lakes", "pond ponds",
+  "mountain mountains", "hill hills",
+  "forest forests", "jungle jungles",
+  "desert deserts", "sand sands",
+  "rock rocks", "ice ices",
+  "snow snowing", "rain raining",
+  "winter winters", "summer summers",
+  "spring springs", "fall autumn",
+  "school schools", "class classes",
+  "student students", "learn learning",
+  "study studying", "homework assignment",
+  "book books", "paper papers",
+  "pen pens pencil", "write writes",
+  "read reads", "draw draws",
+  "art arts", "paint paints",
+  "picture pictures image photo",
+  "camera cameras", "phone phones",
+  "computer computers", "screen screens",
+  "internet web", "online",
+  "robot robots", "machine machines",
+  "tool tools", "build builds",
+  "house houses", "building buildings",
+  "castle castles", "palace palaces",
+  "king", "soldier soldiers",
+  "war wars", "army armies",
+  "fight fights", "battle battles",
+  "weapon", "gun guns",
+  "sword swords", "shield shields",
+  "magic", "wizard wizards",
+  "witch witches", "spell spells",
+  "ghost ghosts", "monster monsters",
+  "dragon dragons", "dinosaur dinosaurs",
+  "hero heroes", "villain villains",
+  "superhero superheroes", "power powers",
+  "strong strength", "weak weakness",
+  "fast faster", "slow slower",
+  "high higher", "low lower",
+  "long longer", "short shorter",
+  "tall taller", "wide wider",
+  "heavy weight", "light lightweight",
+  "soft softness", "hard hardness",
+  "hot hotter", "cold colder",
+  "warm warmth", "cool coolness",
+  "clean cleaning", "dirty dirt",
+  "new newer", "old older",
+  "young younger", "happy happiness",
+  "sad sadness", "angry anger",
+  "funny fun", "boring bored",
+  "good goodness", "bad badness",
+  "beautiful pretty", "ugly",
+  "rich richness", "poor poverty",
+  "famous fame", "popular popularity"
+];
+const aiSyn = {};
+function aiStem(w) {
+  w = String(w || "");
+  if (w.length > 4 && w.endsWith("ies")) return w.slice(0, -3) + "y";
+  if (w.length > 4 && /(ches|shes|sses|xes|zes)$/.test(w)) return w.slice(0, -2);
+  if (w.length > 3 && w.endsWith("s") && !/(ss|us|is)$/.test(w)) return w.slice(0, -1);
+  return w;
+}
+AI_SYNONYMS.forEach(g => {
+  const a = g.split(" ").map(aiStem);
+  a.forEach(w => { if (!aiSyn[w]) aiSyn[w] = a[0]; });
+});
+function aiTok(w) {
+  let s = aiStem(w);
+  if (aiSyn[s]) return aiSyn[s];
+  if (s.length > 5 && s.endsWith("ing")) s = s.slice(0, -3);
+  else if (s.length > 4 && s.endsWith("ed")) s = s.slice(0, -2);
+  return aiSyn[s] || s;
+}
+function aiTokens(text) { return norm(text).split(" ").filter(w => w && !AI_STOP.has(w)).map(aiTok); }
+function aiPhrase(text) { return aiTokens(text).join(" "); }
+let aiData = null;
+function aiBuild() {
+  if (aiData) return aiData;
+  const byName = Object.create(null), phrases = Object.create(null), tokens = Object.create(null);
+  WORDS.forEach((w, i) => { byName[norm(w.w)] = i; });
+  function add(map, key, i, weight) {
+    if (!key) return;
+    (map[key] = map[key] || []).push({ i, weight });
+  }
+  function index(text, i, weight) {
+    const ph = aiPhrase(text);
+    if (!ph) return;
+    add(phrases, ph, i, weight);
+    const ts = ph.split(" ");
+    ts.forEach(t => add(tokens, t, i, ts.length > 1 ? weight * 0.72 : weight));
+  }
+  WORDS.forEach((w, i) => {
+    index(w.w, i, 1);
+    w.clues.forEach(c => index(c, i, 1));
+  });
+  WORDS.forEach((w, i) => {
+    const related = [];
+    w.clues.forEach(c => {
+      const j = byName[norm(c)];
+      if (j !== undefined && j !== i && !related.includes(j)) related.push(j);
+    });
+    related.slice(0, 5).forEach(j => {
+      WORDS[j].clues.forEach(c => index(c, i, 0.48));
+      index(WORDS[j].w, i, 0.65);
+    });
+  });
+  aiData = { byName, phrases, tokens, dict: Object.keys(tokens), cache: new Map() };
+  return aiData;
+}
+function aiVague(text) {
+  const t = norm(text);
+  if (!t) return false;
+  const vague = new Set(GENERIC.concat(FILLER).concat(...Object.values(CAT_VAGUE)).concat([
+    "object", "item", "idea", "vibe", "vibes", "known", "exists", "real", "world",
+    "life", "anything", "everything", "something"
+  ]).map(norm));
+  if (vague.has(t)) return true;
+  const ts = t.split(" ").filter(w => !AI_STOP.has(w));
+  return !ts.length || ts.every(w => vague.has(w));
+}
+function aiMatches(text) {
+  const d = aiBuild(), key = norm(text);
+  if (d.cache.has(key)) return d.cache.get(key);
+  const out = new Map();
+  function put(list, mult) {
+    if (!list) return;
+    list.forEach(e => {
+      const v = e.weight * mult, prev = out.get(e.i) || 0;
+      if (v > prev) out.set(e.i, v);
+    });
+  }
+  const ts = aiTokens(key), ph = ts.join(" ");
+  put(d.phrases[ph], 1);
+  for (let len = ts.length - 1; len >= 2; len--) {
+    for (let a = 0; a + len <= ts.length; a++) put(d.phrases[ts.slice(a, a + len).join(" ")], 0.95);
+  }
+  ts.forEach(t => {
+    if (d.tokens[t]) put(d.tokens[t], ts.length === 1 ? 1 : 0.9);
+    else if (t.length >= 4) {
+      const tol = t.length >= 8 ? 2 : 1;
+      const originals = key.split(" ").filter(w => w.length >= 5 && aiTok(w) === t);
+      d.dict.forEach(k => {
+        if (k.length < 5) return;
+        if ((t.length >= 5 && Math.abs(k.length - t.length) <= tol && lev(t, k) <= tol) ||
+            originals.some(o => Math.abs(o.length - k.length) <= 1 && lev(o, k) <= 1)) put(d.tokens[k], 0.86);
+      });
+    }
+  });
+  if (ts.length === 1 && ts[0].length >= 6 && !d.tokens[ts[0]]) {
+    const compact = key.replace(/ /g, "");
+    WORDS.forEach((w, i) => w.clues.forEach(c => {
+      if (norm(c).includes(" ") && norm(c).replace(/ /g, "") === compact) put([{ i, weight: 1 }], 1);
+    }));
+  }
+  if (d.cache.size > 1500) d.cache.clear();
+  d.cache.set(key, out);
+  return out;
+}
+function aiFit(text, w) {
+  if (!w) return 0;
+  const d = aiBuild();
+  const i = typeof w === "number" ? w : d.byName[norm(typeof w === "string" ? w : w.w)];
+  if (i === undefined) return 0;
+  return aiMatches(text).get(i) || 0;
+}
+function aiActual() {
+  const i = aiBuild().byName[norm(S.word)];
+  return i === undefined ? null : WORDS[i];
+}
+let aiMem = null;
+function aiMemory() {
+  const key = String(S.createdAt || "") + ":" + String(S.round || 0);
+  if (!aiMem || aiMem.key !== key || aiMem.word !== S.word) {
+    aiMem = { key, word: S.word, explanations: {}, asked: {}, bluff: {}, spoken: {}, inferKey: "", infer: null };
+  }
+  return aiMem;
+}
+function aiArr(x) { return !x ? [] : Array.isArray(x) ? x : Object.values(x); }
+function aiHistory() { return aiArr(S.aiHistory); }
+function aiTalk() { return aiArr(S.aiTalk); }
+function aiClamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+function aiQ(s) { return "'" + String(s == null ? "" : s).slice(0, 30) + "'"; }
+function aiName(id) { return P(id).name || "someone"; }
+function aiCapital(s) { s = String(s || ""); return s.charAt(0).toUpperCase() + s.slice(1); }
+function aiRegex(s) {
+  return Array.from(String(s)).map(ch => /[a-z0-9 ]/i.test(ch) ? ch : String.fromCharCode(92) + ch).join("");
+}
+function aiSafe(text) {
+  let s = String(text || "");
+  if (S && S.status === "playing" && S.word && mentionsWord(s, S.word)) {
+    s = s.replace(new RegExp(aiRegex(S.word), "ig"), "that");
+    if (mentionsWord(s, S.word)) s = "Let's compare the clues before we vote.";
+  }
+  return s.slice(0, 160);
+}
+let aiSuppressFollow = false;
+function aiSay(id, text, event) {
+  if (!S || !S.players[id] || !alive().includes(id)) return;
+  let safe = aiSafe(text);
+  const recent = (S.chat || []).slice(-8).filter(c => !c.sys);
+  if (recent.some(c => c.text === safe)) {
+    if (event && event.type === "accuse" && event.target) {
+      safe = aiSafe("I'll keep an eye on " + aiName(event.target) + " too.");
+    } else if (event && event.type === "defend" && event.target) {
+      safe = aiSafe("I agree, " + aiName(event.target) + "'s clues seem fine to me.");
+    } else {
+      safe = aiSafe(pick([
+        "Let's compare all the clues before voting.",
+        "I'm listening. Does anyone have another suspect?",
+        "We should focus on who gave the least specific clues."
+      ]));
+    }
+  }
+  impLastBotChat = now();
+  aiSuppressFollow = true;
+  try { addChat(P(id).name, safe); } finally { aiSuppressFollow = false; }
+  if (event) aiRecord(id, event.type, event.target);
+}
+function aiRecord(by, type, target) {
+  if (!S || !by || !type) return;
+  const list = aiTalk().slice(), r = S.voteRound || 1;
+  const last = list.filter(e => e.by === by).slice(-1)[0];
+  if (last && last.type === type && last.target === (target || "") && last.r === r) return;
+  list.push({ by, type, target: target || "", r });
+  S.aiTalk = list.slice(-60);
+}
+function aiCopy(a, b) {
+  a = norm(a); b = norm(b);
+  if (!a || !b) return false;
+  if (a === b) return true;
+  const x = aiPhrase(a), y = aiPhrase(b);
+  if (x && x === y) return true;
+  if (x.length >= 5 && y.length >= 5 && !x.includes(" ") && !y.includes(" ") && lev(x, y) <= 1) {
+    const d = aiBuild();
+    if (d.tokens[x] && d.tokens[y]) return false;
+    return true;
+  }
+  return false;
+}
+function aiPool() {
+  const st = S.settings || {};
+  if (st.hint !== "none") return WORDS.filter(w => w.cat === S.cat);
+  if (st.category && st.category !== "Random Mix") return WORDS.filter(w => w.cat === st.category);
+  return WORDS;
+}
+function aiInfer() {
+  const mem = aiMemory(), all = S.clues || [];
+  const chatEvidence = aiArr(S.aiEvidence), wrong = aiArr(S.aiWrong);
+  const key = JSON.stringify([S.cat, S.settings && S.settings.hint, S.settings && S.settings.category,
+    all.map(c => [c.by, c.text, !!c.skip]), chatEvidence, wrong, S.imps || []]);
+  if (mem.inferKey === key && mem.infer) return mem.infer;
+  const pool = aiPool(), d = aiBuild(), evidence = [];
+  all.forEach((c, idx) => {
+    if (c.skip || !c.text || isImp(c.by)) return;
+    const t = norm(c.text);
+    if (!t) return;
+    let weight = aiVague(t) ? 0.18 : 1;
+    if (all.slice(0, idx).some(e => !e.skip && aiCopy(e.text, c.text))) weight *= 0.35;
+    if (!aiMatches(t).size && isMash(t)) weight = 0;
+    if (weight) evidence.push({ text: c.text, weight });
+  });
+  chatEvidence.forEach(e => {
+    if (!isImp(e.by) && e.text) evidence.push({ text: e.text, weight: 0.45 });
+  });
+  function calculate(weights) {
+    const vals = pool.map(w => {
+      const i = d.byName[norm(w.w)];
+      let score = 0;
+      evidence.forEach((e, k) => {
+        const f = aiMatches(e.text).get(i) || 0, wt = weights[k];
+        if (f >= 0.8) score += 2.4 * f * wt;
+        else if (f >= 0.4) score += 1.5 * f * wt;
+        else if (f > 0) score += 0.5 * f * wt;
+        else score -= 0.32 * wt;
+      });
+      if (wrong.some(g => fuzzyWord(g, w.w))) score -= 12;
+      return { w, score, p: 0 };
+    });
+    if (!vals.length) return [];
+    const max = Math.max(...vals.map(v => v.score));
+    let sum = 0;
+    vals.forEach(v => { v.p = Math.exp(Math.max(-40, v.score - max)); sum += v.p; });
+    vals.forEach(v => { v.p /= sum || 1; });
+    return vals.sort((a, b) => b.p - a.p);
+  }
+  let weights = evidence.map(e => e.weight);
+  let ranked = calculate(weights);
+  if (evidence.length >= 3 && ranked.length) {
+    const top = ranked.slice(0, 5);
+    weights = evidence.map(e => {
+      const support = top.reduce((s, v) => s + v.p * aiFit(e.text, v.w), 0);
+      return support < 0.15 ? e.weight * 0.4 : e.weight;
+    });
+    ranked = calculate(weights);
+  }
+  mem.inferKey = key; mem.infer = ranked;
+  return ranked;
+}
+function aiImpFit(text) {
+  const ranked = aiInfer();
+  let sum = 0, mass = 0;
+  ranked.slice(0, 12).forEach(v => { sum += v.p * aiFit(text, v.w); mass += v.p; });
+  return mass ? sum / mass : 0;
+}
+function aiJudge(c, idx, all, viewerId) {
+  const raw = String(c.text || ""), t = norm(raw);
+  if (c.skip || t === "no clue") return { bad: 3.4, kind: "skip", clue: "" };
+  if (!t) return { bad: 3.1, kind: "gibberish", clue: raw };
+  const knows = !isImp(viewerId);
+  const fit = knows ? aiFit(raw, aiActual()) : aiImpFit(raw);
+  const earlier = all.slice(0, idx < 0 ? all.length : idx).filter(e => !e.skip);
+  const copy = earlier.find(e => aiCopy(e.text, raw));
+  const vague = aiVague(raw);
+  if (copy) return { bad: copy.by === c.by ? 2.1 : 2.6, kind: "copy", clue: raw, copyOf: copy.by, fit };
+  if (fit >= 0.78) {
+    if (vague) return { bad: 0.15, kind: "broad", clue: raw, fit };
+    const ref = knows ? aiActual() : ((aiInfer()[0] || {}).w || null);
+    if (ref && aiRevealRisk(raw, ref) <= 0.25) return { bad: 0.35, kind: "broad", clue: raw, fit };
+    return { bad: -1.25, kind: "good", clue: raw, fit };
+  }
+  if (fit >= 0.4) return { bad: vague ? 0.65 : 0.5, kind: "broad", clue: raw, fit };
+  if (vague) return { bad: idx === 0 ? 1.45 : 2.05, kind: "vague", clue: raw, fit };
+  const matches = aiMatches(raw), letters = raw.replace(/[^a-z]/gi, "");
+  if (!matches.size && (!letters || t.replace(/ /g, "").length <= 2 || isMash(t))) return { bad: 3.1, kind: "gibberish", clue: raw, fit };
+  if (matches.size) {
+    if (!knows) {
+      const ranked = aiInfer();
+      if (!ranked.length || ranked[0].p < 0.35) return { bad: 0.25, kind: "unknown", clue: raw, fit };
+    }
+    let strongest = 0;
+    matches.forEach(m => { if (m > strongest) strongest = m; });
+    return { bad: strongest >= 0.78 ? 2.45 : 1.65, kind: "offtopic", clue: raw, fit };
+  }
+  return { bad: 0.7, kind: "unknown", clue: raw, fit };
+}
+
+let aiAnalysisCache = null;
+function aiAnalyze(viewerId) {
+  const mem = aiMemory(), side = isImp(viewerId) ? "imp" : "crew";
+  const key = JSON.stringify([mem.key, side, S.word, S.clues || [], S.eliminated || [], S.aiHistory || [],
+    S.aiTalk || [], mem.explanations, S.opinions && S.opinions[viewerId] || {}, S.aiEvidence || [], S.aiWrong || []]);
+  if (aiAnalysisCache && aiAnalysisCache.key === key) return aiAnalysisCache.value;
+  const all = S.clues || [], base = {};
+  (S.order || []).forEach(id => { base[id] = { score: 0, good: 0, bad: 0, badCount: 0, items: [], worst: null }; });
+  all.forEach((c, i) => {
+    const r = base[c.by]; if (!r) return;
+    const j = aiJudge(c, i, all, viewerId);
+    const weight = (S.voteRound || 1) - (c.c || 1) >= 2 ? 0.85 : 1;
+    r.items.push({ c, i, j });
+    if (j.bad < 0) r.good += j.bad * weight;
+    else {
+      r.bad += j.bad * weight;
+      if (j.bad >= 1.3) r.badCount++;
+    }
+    if (j.bad >= 0.65 && (!r.worst || j.bad >= r.worst.bad)) r.worst = j;
+  });
+  Object.keys(base).forEach(id => {
+    const r = base[id];
+    r.score = r.bad + Math.max(-1.8, r.good) + (r.badCount > 1 ? 0.65 * (r.badCount - 1) : 0);
+    Object.values(mem.explanations).forEach(e => { if (e.target === id) r.score += e[side] || 0; });
+  });
+  const scores = {}, worst = {}, reasons = {}, social = {};
+  alive().forEach(id => {
+    scores[id] = base[id] ? base[id].score : 0;
+    social[id] = 0;
+    if (base[id] && base[id].worst) worst[id] = base[id].worst;
+  });
+  function change(id, amount, reason, priority) {
+    if (!(id in social)) return;
+    social[id] += amount;
+    if (reason && amount > 0 && (!reasons[id] || priority >= reasons[id].priority)) reasons[id] = { text: reason, priority };
+  }
+  const history = aiHistory();
+  history.forEach(h => {
+    const votes = h.votes || {};
+    if (h.eliminated && h.wasImp) {
+      Object.keys(votes).forEach(v => {
+        if (v === h.eliminated) return;
+        if (votes[v] === h.eliminated) change(v, -0.65);
+        else if (votes[v] === "skip") change(v, 0.35);
+        else if (base[votes[v]] && base[votes[v]].score < -0.4) {
+          change(v, 0.65, aiName(v) + " voted for " + aiName(votes[v]) + " when " + aiName(h.eliminated) + " turned out to be an impostor", 2);
+        }
+      });
+    } else if (h.eliminated && !h.wasImp) {
+      const victim = base[h.eliminated];
+      Object.keys(votes).forEach(v => {
+        if (votes[v] === h.eliminated && victim && victim.score < 0.2) {
+          change(v, 0.7, aiName(v) + " voted out " + aiName(h.eliminated) + ", who was actually crew", 2);
+        }
+      });
+    }
+  });
+  const talk = aiTalk();
+  talk.forEach((e, idx) => {
+    if (!(e.by in social) || !e.target || e.by === e.target) return;
+    const revealed = history.find(h => h.eliminated === e.target);
+    if (revealed && revealed.wasImp) {
+      if (e.type === "defend") change(e.by, 1.15, aiName(e.by) + " defended " + aiName(e.target) + ", who was an impostor", 4);
+      if (e.type === "accuse") change(e.by, -0.4);
+      return;
+    }
+    if (revealed && !revealed.wasImp) {
+      if (e.type === "accuse" && base[e.target] && base[e.target].score < 0) change(e.by, 0.35, aiName(e.by) + " accused " + aiName(e.target) + " without much evidence", 1);
+      return;
+    }
+    const target = base[e.target];
+    if (!target) return;
+    if (e.type === "accuse") {
+      if (target.score <= -1 && target.badCount === 0) change(e.by, 0.55, aiName(e.by) + " accused " + aiName(e.target) + ", whose clues actually fit", 1.5);
+      const previous = talk.slice(0, idx).filter(x => x.by === e.by && x.type === "accuse" && x.r === e.r);
+      if (previous.length && previous[previous.length - 1].target !== e.target && target.score < 1) {
+        change(e.by, 0.3, aiName(e.by) + " keeps changing who they're accusing", 1);
+      }
+    }
+    if (e.type === "defend" && target.badCount > 0 && target.score >= 1.5) {
+      change(e.by, 0.45, aiName(e.by) + " defended " + aiName(e.target) + "'s weak clues", 1.5);
+    }
+  });
+  alive().forEach(id => {
+    scores[id] += aiClamp(social[id], -1.2, 2.2);
+    if (S.opinions && S.opinions[viewerId] && S.opinions[viewerId][id]) scores[id] += S.opinions[viewerId][id];
+  });
+  const value = { scores, worst, reasons, base };
+  aiAnalysisCache = { key, value };
+  return value;
+}
+function aiRank(viewerId) {
+  const a = aiAnalyze(viewerId);
+  return alive().filter(id => id !== viewerId).sort((x, y) => (a.scores[y] || 0) - (a.scores[x] || 0));
+}
+function aiCounts(id) {
+  const counts = {};
+  if (S.phase !== "vote") return counts;
+  alive().forEach(v => {
+    if (v === id) return;
+    const t = (S.votes || {})[v];
+    if (t) counts[t] = (counts[t] || 0) + 1;
+  });
+  return counts;
+}
+function aiAvailable(text) {
+  const t = norm(text);
+  if (!t || String(text).length > 30 || usedClues().includes(t)) return false;
+  return !(S.clues || []).some(c => !c.skip && aiCopy(c.text, text));
+}
+function aiChoose(options, spread) {
+  if (!options.length) return null;
+  options.sort((a, b) => b.score - a.score);
+  return pick(options.filter(o => o.score >= options[0].score - (spread == null ? 0.25 : spread)).slice(0, 4));
+}
+function aiPressure(id) {
+  let p = 0;
+  const r = S.voteRound || 1;
+  aiTalk().forEach(e => { if (e.type === "accuse" && e.target === id && e.r >= r - 1) p += 1; });
+  if (S.phase === "vote") p += 1.5 * (aiCounts(id)[id] || 0);
+  aiHistory().forEach(h => { Object.values(h.votes || {}).forEach(v => { if (v === id) p += 0.5; }); });
+  return p;
+}
+function aiRevealRisk(clue, actual) {
+  if (!actual) return 0;
+  let n = 0;
+  WORDS.forEach(w => { if (w.cat === actual.cat && aiFit(clue, w) >= 0.78) n++; });
+  return 1 / Math.max(1, n);
+}
+function aiFallbackClue(id, info) {
+  const seeds = ((info && info.clues) || []).filter(c => !mentionsWord(c, S.word));
+  if (info && info.w) {
+    const extra = [];
+    AI_SYNONYMS.forEach(g => {
+      const words = g.split(" ");
+      if (seeds.some(c => words.includes(norm(c)))) words.forEach(w => extra.push(w));
+    });
+    const valid = extra.filter(c => aiAvailable(c) && !aiVague(c) && !mentionsWord(c, S.word) && !mentionsWord(c, info.w) && aiFit(c, info) >= 0.78);
+    if (valid.length) return pick(valid);
+  }
+  const options = [];
+  if (info && info.w) {
+    // Related words that are still recognized as associations of this word.
+    WORDS.forEach(w => {
+      if (w === info || w.cat !== info.cat) return;
+      const shared = w.clues.filter(c => seeds.some(x => aiPhrase(x) === aiPhrase(c))).length;
+      if (shared < 2) return;
+      w.clues.forEach(c => {
+        if (aiAvailable(c) && !aiVague(c) && !mentionsWord(c, S.word) && !mentionsWord(c, info.w) && aiFit(c, info) >= 0.4) options.push(c);
+      });
+    });
+  }
+  if (options.length) return pick(options);
+  seeds.forEach((a, i) => seeds.forEach((b, j) => {
+    if (i === j || aiCopy(a, b)) return;
+    const text = a + " and " + b;
+    if (text.length <= 30 && aiAvailable(text) && !mentionsWord(text, S.word)) options.push(text);
+  }));
+  if (options.length) return pick(options);
+  for (let n = 1; n < 100; n++) {
+    const text = "another hint " + n;
+    if (!usedClues().includes(norm(text))) return text;
+  }
+  return "no more hints";
+}
+function aiCrewClue(id) {
+  const actual = aiActual() || wordInfo(), d = impDiff(), pressure = aiPressure(id);
+  const candidates = [], seen = new Set();
+  function add(c, direct) {
+    const k = norm(c);
+    if (seen.has(k)) return;
+    seen.add(k);
+    if (!aiAvailable(c) || mentionsWord(c, S.word)) return;
+    const fit = aiFit(c, actual);
+    if (fit < 0.4) return;
+    const risk = aiRevealRisk(c, actual);
+    let score = (direct ? 2 : 0.6) + fit;
+    if (aiVague(c)) score -= 1.5;
+    const previousStrong = (S.clues || []).filter(e => !e.skip && aiFit(e.text, actual) >= 0.78).length;
+    if (pressure >= 1) score += risk * 0.5;
+    else if (risk > 0.8) score -= previousStrong >= 2 ? 0.65 : 0.15;
+    else if (risk >= 0.2) score += 0.35;
+    if (risk <= 0.25) score -= 1.0;
+    if ((S.clues || []).some(e => !e.skip && aiTokens(e.text).some(t => aiTokens(c).includes(t)))) score -= 0.45;
+    score += Math.random() * (d === "easy" ? 0.8 : 0.35);
+    candidates.push({ text: c, score });
+  }
+  (actual.clues || []).forEach(c => add(c, true));
+  const chosen = aiChoose(candidates, 0.3);
+  return chosen ? chosen.text : aiFallbackClue(id, actual);
+}
+function aiImpClue(id) {
+  const ranked = aiInfer(), d = impDiff(), pressure = aiPressure(id);
+  const own = (S.clues || []).filter(c => c.by === id && !c.skip);
+  const candidates = new Map();
+  const top = ranked.slice(0, ranked.length && ranked[0].p > 0.65 ? 5 : 12);
+  top.forEach(v => v.w.clues.forEach(c => { if (!candidates.has(norm(c))) candidates.set(norm(c), c); }));
+  const hasEvidence = (S.clues || []).some(c => !c.skip && !isImp(c.by) && aiMatches(c.text).size);
+  const options = [];
+  candidates.forEach(c => {
+    if (!aiAvailable(c)) return;
+    if (top.slice(0, 3).some(v => mentionsWord(c, v.w.w))) return;
+    let expected = 0;
+    ranked.slice(0, 20).forEach(v => { expected += v.p * aiFit(c, v.w); });
+    let score = expected * 3 - (aiVague(c) ? 1.2 : 0);
+    if (!hasEvidence) {
+      let coverage = 0;
+      ranked.forEach(v => { if (aiFit(c, v.w) >= 0.78) coverage++; });
+      score = Math.min(coverage, 6) * 0.35 + (aiVague(c) ? -1.5 : 0.5) - (coverage === 1 ? 0.3 : 0);
+    } else if (pressure >= 1 && ranked[0]) {
+      score += aiFit(c, ranked[0].w) * 0.65;
+    }
+    own.forEach(o => {
+      if (ranked[0] && aiFit(o.text, ranked[0].w) >= 0.7 && aiFit(c, ranked[0].w) >= 0.7) score += 0.15;
+    });
+    score += Math.random() * (d === "easy" ? 1.3 : d === "hard" ? 0.12 : 0.35);
+    options.push({ text: c, score });
+  });
+  options.sort((a, b) => b.score - a.score);
+  // Sometimes play it safe with a broader clue that is still connected to the inferred word.
+  // This is a natural impostor tell, and the impostor becomes more specific when challenged.
+  let safeChance = d === "easy" ? 0.55 : d === "hard" ? 0.28 : 0.42;
+  if (pressure >= 1) safeChance *= 0.5;
+  if (hasEvidence && ranked.length && Math.random() < safeChance) {
+    const lead = ranked[0].w;
+    const safe = [];
+    const pool = new Set();
+    lead.clues.forEach(c => pool.add(c));
+    ranked.slice(0, 6).forEach(v => v.w.clues.forEach(c => pool.add(c)));
+    WORDS.forEach(w => {
+      if (w !== lead && w.cat === lead.cat && w.clues.filter(c => lead.clues.some(x => aiPhrase(x) === aiPhrase(c))).length >= 2) {
+        w.clues.forEach(c => { if (aiFit(c, lead) >= 0.4) pool.add(c); });
+      }
+    });
+    pool.forEach(c => {
+      if (!aiAvailable(c) || aiVague(c) || mentionsWord(c, S.word) || mentionsWord(c, lead.w)) return;
+      const f = aiFit(c, lead);
+      if (f < 0.4) return;
+      const risk = aiRevealRisk(c, lead);
+      if (f < 0.78 || risk <= 0.34) {
+        safe.push({ text: c, score: (f < 0.78 ? 0.7 : 0.5) + Math.random() * 0.4 });
+      }
+    });
+    const chosen = aiChoose(safe, 0.2);
+    if (chosen) return chosen.text;
+  }
+  for (const o of options.slice(0, 12)) if (!mentionsWord(o.text, S.word)) return o.text;
+  const fallback = ((S.settings && S.settings.hint === "none") ? GENERIC : (CAT_VAGUE[S.cat] || GENERIC)).concat(GENERIC);
+  return fallback.find(c => aiAvailable(c) && !mentionsWord(c, S.word)) || aiFallbackClue(id, ranked[0] ? ranked[0].w : null);
+}
+function aiClue(id) {
+  if (S.phase !== "clue" || currentTurnId() !== id) return;
+  const text = isImp(id) ? aiImpClue(id) : aiCrewClue(id);
+  const err = submitClue(id, text);
+  if (err && S.phase === "clue" && currentTurnId() === id) {
+    const info = isImp(id) ? ((aiInfer()[0] || {}).w || null) : wordInfo();
+    if (submitClue(id, aiFallbackClue(id, info))) skipTurn();
+  }
+}
+function aiImpTarget(id) {
+  const mem = aiMemory(), r = S.voteRound || 1;
+  const crew = alive().filter(x => x !== id && !isImp(x));
+  if (!crew.length) return alive().find(x => x !== id) || "skip";
+  const a = aiAnalyze(id), counts = aiCounts(id), saved = mem.bluff[id];
+  const pressure = counts[id] || 0;
+  let best = null, bestScore = -Infinity;
+  crew.forEach(x => {
+    let score = (a.scores[x] || 0) * 1.1;
+    score += Math.min(counts[x] || 0, 3) * (pressure ? 1.5 : 0.85);
+    if (saved && saved.r === r && saved.target === x) score += 1.25;
+    if (aiTalk().some(e => e.by === x && e.type === "accuse" && e.target === id && e.r === r)) score += 0.45;
+    let h = 0;
+    const str = id + ":" + x + ":" + S.round + ":" + r;
+    for (let k = 0; k < str.length; k++) h = (h * 31 + str.charCodeAt(k)) >>> 0;
+    score += (h % 100) / 250;
+    if (score > bestScore) { bestScore = score; best = x; }
+  });
+  mem.bluff[id] = { r, target: best };
+  return best;
+}
+function aiReasonText(target, viewer) {
+  const a = aiAnalyze(viewer), n = aiName(target);
+  const w = a.worst[target], social = a.reasons[target];
+  if (social && (!w || social.priority >= 4 || w.bad < 1.3)) return social.text;
+  if (w) {
+    const q = aiQ(w.clue);
+    if (w.kind === "skip") return n + " skipped their clue";
+    if (w.kind === "gibberish") return n + "'s clue " + q + " doesn't make any sense";
+    if (w.kind === "copy") return n + "'s clue " + q + " is basically a copy of " + aiName(w.copyOf) + "'s";
+    if (w.kind === "vague") return n + "'s clue " + q + " is too vague";
+    if (w.kind === "offtopic") return n + "'s clue " + q + " doesn't fit the other clues";
+    if (w.kind === "unknown") return "I don't see how " + n + "'s clue " + q + " connects";
+    if (w.kind === "broad") return n + "'s clue " + q + " could fit a lot of things";
+  }
+  const c = playerLastClue(target);
+  return c ? n + "'s clue " + aiQ(c) + " is the one I'm least sure about" : n + " hasn't given us much to go on";
+}
+function aiCrewChoice(id) {
+  const a = aiAnalyze(id), counts = aiCounts(id);
+  const others = alive().filter(x => x !== id);
+  if (!others.length) return "skip";
+  const d = impDiff(), noise = d === "easy" ? 1.0 : d === "hard" ? 0.08 : 0.25;
+  const ranked = others.map(x => ({ id: x, base: a.scores[x] || 0, score: (a.scores[x] || 0) + (Math.random() - 0.5) * noise }));
+  ranked.sort((x, y) => y.score - x.score);
+  const top = ranked[0], finalVote = (S.voteRound || 1) >= 4;
+  ranked.forEach(o => {
+    const cv = counts[o.id] || 0;
+    if (!cv) return;
+    if (o.base >= 0.8 && top.base - o.base <= 1.25) o.score += Math.min(cv, 3) * 0.38;
+    else if (o.base >= 0.3 && top.base < 1.2) o.score += Math.min(cv, 2) * 0.25;
+  });
+  ranked.sort((x, y) => y.score - x.score);
+  let choice = ranked[0];
+  if (top.base < 0.25 && !finalVote) {
+    const values = others.map(x => a.scores[x] || 0).sort((x, y) => x - y);
+    const median = values[Math.floor(values.length / 2)] || 0;
+    const separation = top.base - median;
+    // If nobody stands out, get more clues early; later rounds still require a decision.
+    if (separation < 0.55) {
+      if ((S.voteRound || 1) <= 2) return "skip";
+    }
+  }
+  if (choice.base < -0.8 && top.base > choice.base + 0.8) choice = top;
+  const entries = Object.keys(counts).filter(k => k !== "skip" && others.includes(k));
+  if (entries.length >= 2) {
+    entries.sort((x, y) => counts[y] - counts[x]);
+    if (counts[entries[0]] === counts[entries[1]]) {
+      const tied = entries.filter(k => counts[k] === counts[entries[0]]).sort((x, y) => (a.scores[y] || 0) - (a.scores[x] || 0));
+      const t = tied[0];
+      if ((a.scores[t] || 0) >= 0.7 && (a.scores[choice.id] || 0) - (a.scores[t] || 0) < 1.0) return t;
+    }
+  }
+  return choice.id;
+}
+function aiVote(id) {
+  if (S.phase !== "vote" || (S.votes && S.votes[id]) || !alive().includes(id)) return;
+  let target;
+  if (!isImp(id)) target = aiCrewChoice(id);
+  else {
+    const counts = aiCounts(id);
+    target = aiImpTarget(id);
+    const pressure = counts[id] || 0;
+    const mates = alive().filter(x => x !== id && isImp(x));
+    const doomed = mates.find(m => {
+      const n = counts[m] || 0;
+      return n >= 3 && n > Math.max(0, ...alive().filter(x => x !== m).map(x => counts[x] || 0));
+    });
+    if (doomed && pressure >= 1 && impDiff() !== "easy") target = doomed;
+    else if (pressure >= 1) {
+      const alternatives = alive().filter(x => !isImp(x)).sort((x, y) => (counts[y] || 0) - (counts[x] || 0));
+      if (alternatives.length && (counts[alternatives[0]] || 0) >= pressure - 1 && (counts[alternatives[0]] || 0) > 0) target = alternatives[0];
+    } else {
+      const a = aiAnalyze(id);
+      const anyEvidence = alive().some(x => !isImp(x) && (a.scores[x] || 0) >= 0.25);
+      if (!anyEvidence && (counts.skip || 0) >= 2 && (counts.skip || 0) > (counts[target] || 0)) target = "skip";
+      else if ((counts.skip || 0) >= 2 && (counts.skip || 0) > (counts[target] || 0) && aiPressure(id) > 0) target = "skip";
+    }
+  }
+  if (target !== "skip" && (!target || target === id || !alive().includes(target))) target = "skip";
+  castVote(id, target);
+}
+function aiGuess(id) {
+  if (S.phase !== "guess" || !S.guess || S.guess.by !== id) return;
+  const ranked = aiInfer();
+  if (!ranked.length) {
+    const pool = aiPool();
+    submitGuess(id, pool.length ? pick(pool).w : "unknown");
+    return;
+  }
+  let choice = ranked[0];
+  const d = impDiff();
+  // Keep the last-chance guess challenging but winnable for the crew.
+  const confidence = d === "easy" ? 0.4 : d === "hard" ? 0.75 : 0.6;
+  if (ranked.length > 1 && Math.random() > confidence) {
+    const lead = ranked[0].w;
+    const alternatives = ranked.slice(1, 15).filter(v => !aiArr(S.aiWrong).some(g => fuzzyWord(g, v.w.w)));
+    const overlap = w => w.clues.filter(c => aiFit(c, lead) >= 0.78).length;
+    alternatives.sort((x, y) => (y.score + overlap(y.w) * 0.4) - (x.score + overlap(x.w) * 0.4));
+    if (alternatives.length) choice = pick(alternatives.slice(0, 3));
+  }
+  submitGuess(id, choice.w.w);
+}
+function aiExplain(id, clueText) {
+  const clue = clueText || playerLastClue(id);
+  if (!clue) return "I haven't given a clue yet. I'll give a clear one on my turn.";
+  let info;
+  if (isImp(id)) {
+    const ranked = aiInfer();
+    const matching = ranked.slice(0, 8).find(v => aiFit(clue, v.w) >= 0.7);
+    info = (matching || ranked[0] || {}).w;
+  } else info = wordInfo();
+  let link = "";
+  if (info) {
+    const board = (S.clues || []).filter(c => !c.skip && c.by !== id && norm(c.text) !== norm(clue));
+    const shared = board.find(c => aiFit(c.text, info) >= 0.78 && !mentionsWord(c.text, S.word));
+    if (shared) link = shared.text;
+    else {
+      const options = (info.clues || []).filter(c => norm(c) !== norm(clue) && !aiCopy(c, clue) && !mentionsWord(c, S.word) && !aiVague(c));
+      options.sort((a, b) => aiRevealRisk(a, info) - aiRevealRisk(b, info));
+      link = options.find(c => aiRevealRisk(c, info) >= 0.2) || options[0] || "";
+    }
+  }
+  if (!link) return "I chose " + aiQ(clue) + " because it fits without giving too much away.";
+  const pers = impPers(id);
+  if (pers === "asshole") return "I said " + aiQ(clue) + " because it goes with " + aiQ(link) + ". Pretty obvious.";
+  if (pers === "goodboy") return "I said " + aiQ(clue) + " because it connects to " + aiQ(link) + ". I didn't want to give too much away.";
+  if (pers === "dumbass") return "I said " + aiQ(clue) + " cuz it goes with " + aiQ(link) + " lol.";
+  return "I said " + aiQ(clue) + " because it connects to " + aiQ(link) + ".";
+}
+function aiPublicTarget(id) { return isImp(id) ? aiImpTarget(id) : (aiRank(id)[0] || null); }
+function aiDefense(id, accuser) {
+  const own = (S.clues || []).filter(c => c.by === id);
+  const target = aiPublicTarget(id);
+  if (!own.length) return "I haven't had a turn yet" + (accuser ? ", " + aiName(accuser) : "") + "." +
+    (target && target !== "skip" && target !== id ? " Look at " + aiName(target) + " first." : "");
+  const mine = aiAnalyze(id).base[id];
+  const clue = mine && mine.worst && mine.worst.clue ? mine.worst.clue : playerLastClue(id);
+  let explanation = aiExplain(id, clue);
+  if (target && target !== "skip" && target !== id) {
+    const strength = aiAnalyze(id).scores[target] || 0;
+    if (strength >= 0.65 || (isImp(id) && target === accuser && strength >= 0.2)) {
+      const redirect = " Check " + aiName(target) + " instead.";
+      if ((explanation + redirect).length <= 160) explanation += redirect;
+    }
+  }
+  return explanation;
+}
+function aiQueue(id, delay, fn) {
+  const round = S.round, phase = S.phase, voteRound = S.voteRound;
+  const key = "ai_" + Math.random().toString(36).slice(2, 10);
+  botPlan[key] = {
+    at: now() + delay,
+    fn: () => {
+      if (!S || S.round !== round || S.phase !== phase || S.voteRound !== voteRound || !S.players[id] || !alive().includes(id)) return;
+      fn();
+      publish();
+    }
+  };
+}
+function aiDiscussionStep(id, step) {
+  if (S.phase !== "vote" || !alive().includes(id)) return;
+  const mem = aiMemory(), r = S.voteRound || 1;
+  const talk = aiTalk().filter(e => e.r === r), a = aiAnalyze(id);
+  const accusations = talk.filter(e => e.type === "accuse" && alive().includes(e.target));
+  const againstMe = accusations.filter(e => e.target === id && e.by !== id);
+  if (againstMe.length && !mem.spoken[r + ":def:" + id]) {
+    mem.spoken[r + ":def:" + id] = true;
+    aiSay(id, aiDefense(id, againstMe[againstMe.length - 1].by));
+    return;
+  }
+  const target = aiPublicTarget(id);
+  if (!target || target === "skip") {
+    aiSay(id, "I need another clue before I can pick someone.");
+    return;
+  }
+  const prior = accusations.filter(e => e.by !== id && e.target !== id).slice(-1)[0];
+  if (prior && step > 0) {
+    const t = prior.target;
+    if (isImp(id)) {
+      if (isImp(t)) {
+        const alt = aiImpTarget(id);
+        if (alt && alt !== "skip") aiSay(id, "I'm not convinced it's " + aiName(t) + ". " + aiCapital(aiReasonText(alt, id)) + ".", { type: "accuse", target: alt });
+        return;
+      }
+      if ((a.scores[t] || 0) >= 0.3 || t === target) {
+        aiSay(id, "I agree with " + aiName(prior.by) + ". " + aiCapital(aiReasonText(t, id)) + ".", { type: "accuse", target: t });
+        return;
+      }
+    } else {
+      const ts = a.scores[t] || 0, speakerScore = a.scores[prior.by] || 0;
+      if (ts >= 0.85) {
+        const b = a.base[t], badItems = b ? b.items.filter(x => x.j.bad >= 1.3) : [];
+        const msg = badItems.length >= 2
+          ? "Agreed. " + aiName(t) + " has given " + badItems.length + " weak clues, including " + aiQ(badItems[badItems.length - 1].c.text) + "."
+          : ((S.chat || []).slice(-8).some(c => !c.sys && c.text.includes(aiReasonText(t, id)))
+            ? pick(["I'm leaning toward " + aiName(t) + " as well.", "Same here. " + aiName(t) + " is my main suspect.", "I agree with " + aiName(prior.by) + "; let's watch " + aiName(t) + "."])
+            : "I agree with " + aiName(prior.by) + ". " + aiCapital(aiReasonText(t, id)) + ".");
+        aiSay(id, msg, { type: "accuse", target: t });
+        return;
+      }
+      if (ts < 0.1) {
+        const c = playerLastClue(t);
+        let msg = "I don't think " + aiName(t) + " is it" + (c ? "; " + aiQ(c) + " fits" : "") + ".";
+        if (speakerScore >= 1.2) msg += " " + aiCapital(aiReasonText(prior.by, id)) + ".";
+        else if (target !== t && (a.scores[target] || 0) >= 0.8) msg += " " + aiCapital(aiReasonText(target, id)) + ".";
+        aiSay(id, msg, { type: "defend", target: t });
+        return;
+      }
+    }
+  }
+  const strength = a.scores[target] || 0;
+  if (strength >= 0.65 || (isImp(id) && strength >= 0.2)) {
+    const reason = aiCapital(aiReasonText(target, id));
+    const msg = pick([
+      reason + ". @" + aiName(target) + ", can you explain that?",
+      reason + ". That's who I'm leaning toward.",
+      reason + ". I think we should look at them."
+    ]);
+    mem.asked[target] = r;
+    aiSay(id, msg, { type: "accuse", target });
+    return;
+  }
+  const last = aiHistory().slice(-1)[0];
+  if (last && last.eliminated && !last.wasImp && step === 0) {
+    aiSay(id, aiName(last.eliminated) + " was crew, so we need to rethink this. Let's compare everyone's clues again.");
+    return;
+  }
+  if (step === 0) {
+    const c = playerLastClue(target);
+    mem.asked[target] = r;
+    aiSay(id, "Most clues seem consistent. @" + aiName(target) + ", how does " + (c ? aiQ(c) : "your clue") + " connect for you?");
+    return;
+  }
+  const trusted = alive().filter(x => x !== id && !isImp(id) && (a.scores[x] || 0) < -0.8)
+    .sort((x, y) => (a.scores[x] || 0) - (a.scores[y] || 0))[0];
+  if (trusted) {
+    aiSay(id, aiName(trusted) + " has given solid clues, like " + aiQ(playerLastClue(trusted)) + ". I don't want to vote without evidence.");
+    return;
+  }
+  aiSay(id, pick([
+    "I'm not seeing a clear impostor yet. Another round of clues could tell us more.",
+    "These clues are pretty close. I'd rather get more information than vote randomly.",
+    "I don't have a strong suspect. Let's not split the vote on a guess."
+  ]));
+}
+function aiStartDiscussion() {
+  const bots = alive().filter(id => P(id).bot);
+  if (!bots.length) return;
+  const crew = bots.filter(id => !isImp(id)), imps = bots.filter(id => isImp(id));
+  let opener;
+  if (imps.length && Math.random() < 0.28) opener = pick(imps);
+  else if (crew.length) {
+    const sorted = crew.slice().sort((x, y) => {
+      const tx = aiRank(x)[0], ty = aiRank(y)[0];
+      return (aiAnalyze(y).scores[ty] || 0) - (aiAnalyze(x).scores[tx] || 0);
+    });
+    opener = Math.random() < 0.75 ? sorted[0] : pick(sorted);
+  } else opener = pick(bots);
+  const firstTarget = aiPublicTarget(opener), order = [opener];
+  if (firstTarget && bots.includes(firstTarget) && firstTarget !== opener) order.push(firstTarget);
+  const remaining = shuffle(bots.filter(id => !order.includes(id)));
+  const impRest = remaining.find(id => isImp(id));
+  if (impRest && !order.some(isImp) && Math.random() < 0.7) {
+    order.push(impRest);
+    remaining.splice(remaining.indexOf(impRest), 1);
+  }
+  while (order.length < Math.min(4, bots.length) && remaining.length) order.push(remaining.shift());
+  order.slice(0, 4).forEach((id, step) => {
+    aiQueue(id, 1800 + step * 2600 + Math.random() * 500, () => aiDiscussionStep(id, step));
+  });
+}
+
+function aiMentioned(text) {
+  const low = " " + norm(text) + " ";
+  return (S.order || []).filter(id => S.players[id]).filter(id => {
+    const n = norm(P(id).name);
+    return n && low.includes(" " + n + " ");
+  }).sort((a, b) => low.indexOf(" " + norm(P(a).name) + " ") - low.indexOf(" " + norm(P(b).name) + " "));
+}
+function aiReasonFrom(text) {
+  const m = String(text || "").match(/\b(?:because|bc|cuz|cus|cause|since|meant|means|meaning|related to|relates to|goes with|connects to|connected to|reminds me of|refers to|referring to|thinking of|thinking about)\b[:\s,]+(.+)$/i);
+  return m ? m[1].replace(/[.!?]+$/, "").trim().slice(0, 80) : "";
+}
+function aiConnection(a, b) {
+  if (!a || !b || (aiPhrase(a) && aiPhrase(a) === aiPhrase(b))) return false;
+  const ma = aiMatches(a), mb = aiMatches(b);
+  for (const [i, x] of ma) {
+    const y = mb.get(i) || 0;
+    if (y >= 0.4 && x >= 0.4) return true;
+  }
+  return false;
+}
+function aiRecordPublicEvidence(senderId, text) {
+  const reason = aiReasonFrom(text) || String(text || "");
+  if (!reason || aiVague(reason) || !aiMatches(reason).size) return;
+  const ev = aiArr(S.aiEvidence).slice(), short = reason.slice(0, 80);
+  if (!ev.some(e => e.by === senderId && e.text === short)) ev.push({ by: senderId, text: short });
+  S.aiEvidence = ev.slice(-20);
+}
+function aiApplyExplanation(senderId, text) {
+  const own = (S.clues || []).map((c, i) => ({ c, i })).filter(x => x.c.by === senderId);
+  if (!own.length) return false;
+  const low = " " + norm(text) + " ";
+  let selected = own.slice().reverse().find(x => !x.c.skip && low.includes(" " + norm(x.c.text) + " "));
+  const bots = alive().filter(id => P(id).bot && id !== senderId);
+  if (!bots.length) return false;
+  const crewViewer = bots.find(id => !isImp(id)), viewer = crewViewer || bots[0];
+  if (!selected) {
+    const base = aiAnalyze(viewer).base[senderId];
+    if (base && base.worst) selected = own.find(x => x.c.text === base.worst.clue || (x.c.skip && base.worst.kind === "skip"));
+  }
+  if (!selected) selected = own[own.length - 1];
+  const c = selected.c;
+  let reason = aiReasonFrom(text);
+  if (!reason) reason = String(text).replace(new RegExp(aiRegex(c.text || ""), "ig"), "").trim();
+  const mem = aiMemory(), key = senderId + ":" + selected.i, previous = mem.explanations[key];
+  const result = { target: senderId, crew: 0, imp: 0 };
+  let responseGood = false;
+  ["crew", "imp"].forEach(side => {
+    const v = bots.find(b => (side === "imp") === isImp(b));
+    if (!v) return;
+    const j = aiJudge(c, selected.i, S.clues || [], v);
+    const fit = side === "crew" ? aiFit(reason, aiActual()) : aiImpFit(reason);
+    const repeated = aiCopy(reason, c.text) || !norm(reason);
+    const connected = aiConnection(reason, c.text);
+    let good = false;
+    if (!c.skip && j.kind !== "gibberish" && !repeated && !aiVague(reason)) {
+      if (fit >= 0.7 && (connected || j.kind === "unknown" || j.kind === "good")) good = true;
+      else if (j.kind === "good" && fit >= 0.4) good = true;
+    }
+    result[side] = good ? (j.bad > 0 ? -Math.min(j.bad * 0.8, 2.2) : -0.15) : (j.kind === "good" ? 0 : 0.65);
+    if (v === viewer) responseGood = good;
+  });
+  if (previous && previous.good) {
+    result.crew = previous.crew; result.imp = previous.imp; responseGood = true;
+  }
+  result.good = responseGood;
+  mem.explanations[key] = result;
+  delete mem.asked[senderId];
+  aiAnalysisCache = null;
+  const responder = crewViewer || bots[0];
+  let msg;
+  if (responseGood) {
+    msg = pick([
+      "Okay, " + aiQ(reason) + " makes your clue " + aiQ(c.text) + " more understandable.",
+      "Fair explanation. " + aiQ(c.text) + " and " + aiQ(reason) + " can connect.",
+      "That helps. I'll put less weight on " + aiQ(c.text) + "."
+    ]);
+  } else if (c.skip) {
+    msg = aiName(senderId) + ", that doesn't replace the clue you skipped. I'll still take that into account.";
+  } else {
+    msg = pick([
+      "I still don't see how " + aiQ(reason || text) + " explains " + aiQ(c.text) + ".",
+      "That explanation doesn't clear up " + aiQ(c.text) + " for me.",
+      "I'm not convinced. " + aiQ(c.text) + " still seems off to me."
+    ]);
+  }
+  aiQueue(responder, 900 + Math.random() * 500, () => aiSay(responder, msg));
+  return true;
+}
+function aiHumanChat(senderId, rawText) {
+  if (!S || S.status !== "playing" || !["clue", "vote", "elim", "guess", "guessResult", "reveal"].includes(S.phase)) return false;
+  const text = String(rawText || "").trim(), low = text.toLowerCase().replace(/[’]/g, "'");
+  const bots = alive().filter(id => P(id).bot && id !== senderId);
+  if (!bots.length) return false;
+  const mentioned = aiMentioned(text);
+  const namedBots = mentioned.filter(id => bots.includes(id));
+  const others = mentioned.filter(id => id !== senderId);
+  const crew = bots.filter(id => !isImp(id));
+  const responder = namedBots[0] || (crew.length ? pick(crew) : pick(bots));
+  const mem = aiMemory();
+  function reply(id, msg, delay, event) { aiQueue(id, delay || 900, () => aiSay(id, msg, event)); }
+
+  const explanation = isExplainMsg(text) ||
+    (/\b(i chose|i picked|i used|i wrote|my clue|my hint)\b/.test(low) && /\b(because|bc|cuz|cus|since|for|as)\b/.test(low));
+  if (explanation && alive().includes(senderId)) {
+    aiRecordPublicEvidence(senderId, text);
+    return aiApplyExplanation(senderId, text);
+  }
+  const asksExplain = asksBotExplain(text) || /\b(explain|what does .+ mean|how does .+ (fit|connect|relate)|why (say|said|choose|chose|pick|picked))\b/.test(low);
+  if (asksExplain && namedBots.length) {
+    const b = namedBots[0];
+    const own = (S.clues || []).filter(c => c.by === b && !c.skip);
+    const hit = own.find(c => (" " + norm(text) + " ").includes(" " + norm(c.text) + " "));
+    reply(b, aiExplain(b, hit ? hit.text : playerLastClue(b)));
+    return true;
+  }
+
+  const asksWho = (/\b(who|who's|whos|which player)\b/.test(low) &&
+    /\b(sus|suspect|suspicious|imp|impostor|imposter|vote|voting|think|faker|lying)\b/.test(low)) ||
+    (/\b(what do you think|any thoughts|your thoughts)\b/.test(low) && !others.some(id => !namedBots.includes(id)));
+  const selfDefense = /\b(not me|i'?m not (the )?(imp|impostor|imposter)|i am not (the )?(imp|impostor|imposter)|i'?m (a )?crew(mate)?|i am (a )?crew(mate)?|i'?m innocent|i am innocent|trust me|why me|i know the word|wasn'?t me)\b/.test(low);
+  const skip = /\b(skip|no vote|don'?t vote|vote nobody|vote no one|another round)\b/.test(low);
+  const t = norm(text.replace(/'/g, ""));
+
+  let subject = null;
+  if (others.length === 1) subject = others[0];
+  else if (others.length > 1) {
+    subject = others.find(id => {
+      const n = aiRegex(norm(P(id).name));
+      return new RegExp("(?:vote|voting|suspect|sus|accuse|trust)\\s+(?:for\\s+)?" + n + "\\b").test(t) ||
+        new RegExp("\\b" + n + "\\s+(?:is|was|seems|looks|sounds|might|could|has|gave|said|voted|defended)\\b").test(t);
+    }) || others[others.length - 1];
+  }
+  if (!subject && /\b(you|u|ur|youre|you're|your)\b/.test(low) && namedBots.length) subject = namedBots[0];
+
+  let defending = false, accusing = false;
+  if (subject) {
+    const n = aiRegex(norm(P(subject).name));
+    defending =
+      new RegExp("\\b" + n + "\\s+(?:is|was|seems|looks|sounds)?\\s*(?:not|never|isnt|aint)\\s+(?:the\\s+)?(?:sus|suspicious|imp|impostor|imposter|lying|fake)\\b").test(t) ||
+      new RegExp("\\b(?:dont|do not|not|never)\\s+(?:vote|voting|suspect|accuse)\\s+(?:for\\s+)?" + n + "\\b").test(t) ||
+      new RegExp("\\b(?:trust|believe|defend)\\s+" + n + "\\b").test(t) ||
+      new RegExp("\\b" + n + "\\s+(?:is|seems|looks)\\s+(?:crew|crewmate|innocent|clean|safe|trustworthy|good)\\b").test(t) ||
+      new RegExp("\\b" + n + "\\s+s?\\s*(?:clue|hint)\\s+(?:is good|was good|fits|fit|makes sense)\\b").test(t);
+    accusing = !defending && (
+      /\b(sus|suspicious|imp|impostor|imposter|vote|voting|fake|faker|lying|liar|guilty|accuse|suspect|kick|eliminate|bluffing|bluff)\b/.test(t) ||
+      new RegExp("\\b(?:its|it is|think its|think it is)\\s+" + n + "\\b").test(t)
+    );
+  }
+  const asksOpinion = !!subject && (/\?/.test(text) || /^(what|who|do|does|is|are|why)\b/.test(low)) &&
+    /\b(what do you think|what about|thoughts on|do you think|is|are|why)\b/.test(low) &&
+    !/\b(i think|im voting|i'm voting|lets vote|let's vote|vote for|i suspect|i accuse)\b/.test(low);
+
+  if (asksWho && !(subject && (accusing || defending) && !/\bwho\b/.test(low))) {
+    const b = responder, target = aiPublicTarget(b);
+    if (!target || target === "skip") { reply(b, "I don't have enough to suspect anyone yet."); return true; }
+    const score = aiAnalyze(b).scores[target] || 0;
+    if (score < 0.5) reply(b, "I'm not very sure yet. " + aiCapital(aiReasonText(target, b)) + ", but I'd like more clues.");
+    else reply(b, aiCapital(aiReasonText(target, b)) + ". I'm leaning toward voting for " + aiName(target) + ".", 900, { type: "accuse", target });
+    return true;
+  }
+  if (selfDefense && !subject) {
+    const b = responder, score = aiAnalyze(b).scores[senderId] || 0;
+    if (score >= 0.7) {
+      mem.asked[senderId] = S.voteRound || 1;
+      reply(b, "You could be crew, but " + aiReasonText(senderId, b) + ". Can you explain that clue?");
+    } else {
+      const c = playerLastClue(senderId);
+      reply(b, c ? "Your clue " + aiQ(c) + " seems reasonable, so I'm not focusing on you right now." : "Okay, I'll judge by the clues you give.");
+    }
+    return true;
+  }
+  if (subject && (accusing || defending || asksOpinion)) {
+    if (!alive().includes(subject)) {
+      const h = aiHistory().find(x => x.eliminated === subject);
+      reply(responder, h ? aiName(subject) + " is already out. They were " + (h.wasImp ? "an impostor." : "a crewmate.") : aiName(subject) + " is already out.");
+      return true;
+    }
+    if (alive().includes(senderId) && !asksOpinion) {
+      if (accusing) aiRecord(senderId, "accuse", subject);
+      if (defending) aiRecord(senderId, "defend", subject);
+    }
+    let delay = 900;
+    if (P(subject).bot && bots.includes(subject) && accusing && !asksOpinion) {
+      reply(subject, aiDefense(subject, senderId), delay);
+      delay = 2300;
+    }
+    const pool = bots.filter(id => id !== subject);
+    let b = namedBots.find(id => id !== subject) || null;
+    if (!b) {
+      const cp = pool.filter(id => !isImp(id));
+      b = cp.length ? pick(cp) : pool.length ? pick(pool) : null;
+    }
+    if (!b) return true;
+    const a = aiAnalyze(b), score = a.scores[subject] || 0, c = playerLastClue(subject);
+    let msg, event = null;
+    if (isImp(b)) {
+      if (isImp(subject)) {
+        const alt = aiImpTarget(b);
+        msg = "I'm not sure about " + aiName(subject) + "." + (alt && alt !== "skip" ? " " + aiCapital(aiReasonText(alt, b)) + "." : "");
+        if (alt && alt !== "skip") event = { type: "accuse", target: alt };
+      } else if (score >= 0.3) {
+        msg = aiCapital(aiReasonText(subject, b)) + ". I think " + aiName(subject) + " deserves a closer look.";
+        event = { type: "accuse", target: subject };
+      } else msg = aiName(subject) + "'s clues seem okay to me, but I'm still listening.";
+    } else if (score >= 0.85) {
+      msg = (defending ? "I get why you'd defend them, but " + aiReasonText(subject, b) : (accusing ? "I agree. " : "") + aiCapital(aiReasonText(subject, b))) + ".";
+      event = { type: "accuse", target: subject };
+    } else if (score <= 0.15) {
+      msg = aiName(subject) + (c ? " gave " + aiQ(c) + ", and their clues look pretty consistent." : " hasn't given me a reason to suspect them.");
+      const top = aiRank(b)[0];
+      if (top && top !== subject && (a.scores[top] || 0) >= 0.85) msg += " " + aiCapital(aiReasonText(top, b)) + ".";
+      if (accusing || defending) event = { type: "defend", target: subject };
+    } else {
+      msg = "I'm unsure about " + aiName(subject) + ". " + aiCapital(aiReasonText(subject, b)) + ", but I wouldn't call it definite.";
+    }
+    reply(b, msg, delay, event);
+    return true;
+  }
+  if (skip) {
+    const b = responder, target = aiPublicTarget(b);
+    const score = target && target !== "skip" ? (aiAnalyze(b).scores[target] || 0) : 0;
+    if ((S.voteRound || 1) >= 4) {
+      reply(b, "This is our last vote, so skipping won't help. " + (target && target !== "skip" ? aiCapital(aiReasonText(target, b)) + "." : "We need to choose someone."));
+    } else if (score >= 0.85) reply(b, "I don't want to skip. " + aiCapital(aiReasonText(target, b)) + ".");
+    else reply(b, "Skipping makes sense to me if nobody has stronger evidence. Another clue round could clear it up.");
+    return true;
+  }
+  if (mem.asked[senderId] && alive().includes(senderId) && !/^(hi|hey|hello|yo|lol|gg|thanks)\b/.test(low)) {
+    const intent = window.GrokBotLines ? GrokBotLines.intentOf(text) : null;
+    if (!intent) {
+      aiRecordPublicEvidence(senderId, text);
+      return aiApplyExplanation(senderId, text);
+    }
+  }
+  if (/\b(last vote|previous vote|last round|who voted)\b/.test(low)) {
+    const h = aiHistory().slice(-1)[0];
+    if (h) {
+      if (h.eliminated) {
+        const voters = Object.keys(h.votes || {}).filter(v => h.votes[v] === h.eliminated).map(aiName);
+        reply(responder, "Last vote, " + (voters.length ? voters.join(", ") + " voted out " : "we voted out ") + aiName(h.eliminated) + ". They were " + (h.wasImp ? "an impostor." : "a crewmate."));
+      } else reply(responder, "Nobody was eliminated in the last vote. I'm comparing the new clues with the earlier ones.");
+      return true;
+    }
+  }
+  return false;
+}
+
+
 /* ======================= PUBLISH / SYNC ======================= */
 function publish() {
   S.updatedAt = now();
@@ -1425,7 +2496,7 @@ async function joinRoom(code, quiet) {
   } catch (e) { if (!quiet) note("Couldn't join: " + (e && e.message)); return false; }
 }
 let HS = null, priv = null;
-function fixArrays(o) { ["order", "clues", "chat", "eliminated", "imps", "usedWords"].forEach(k => { if (o[k] && !Array.isArray(o[k])) o[k] = Object.keys(o[k]).sort((a, b) => a - b).map(i => o[k][i]); if (!o[k]) o[k] = []; }); }
+function fixArrays(o) { ["order", "clues", "chat", "eliminated", "imps", "usedWords", "aiHistory", "aiTalk", "aiEvidence", "aiWrong"].forEach(k => { if (o[k] && !Array.isArray(o[k])) o[k] = Object.keys(o[k]).sort((a, b) => a - b).map(i => o[k][i]); if (!o[k]) o[k] = []; }); }
 function applyPrivate() {
   if (!S || MODE !== "online" || isHost) return;
   if (S.status === "over" || S.phase === "over") return;
