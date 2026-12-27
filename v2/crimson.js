@@ -304,14 +304,41 @@
   }
   function schedule(n) {
     if(n) pending.add(n);
-    if(!timer) timer=setTimeout(flush,80);
+    if(!timer) {
+      // Apply theme classifications before the browser paints newly added or changed elements.
+      if(window.requestAnimationFrame && !document.hidden) timer=window.requestAnimationFrame(flush);
+      else timer=setTimeout(flush,0);
+    }
   }
+  var adopted=false;
+  function adoptThemeSheet() {
+    if(adopted)return true;
+    try {
+      var own=document.getElementById("gg-crimson-css");
+      if(!own || !own.sheet || !("adoptedStyleSheets" in document) || !window.CSSStyleSheet)return false;
+      var rules=own.sheet.cssRules;
+      if(!rules || !rules.length)return false;
+      var sheet=new CSSStyleSheet();
+      sheet.replaceSync(Array.prototype.map.call(rules,function(r){return r.cssText;}).join("\n"));
+      document.adoptedStyleSheets=document.adoptedStyleSheets.concat([sheet]);
+      adopted=true;
+      return true;
+    } catch(e) { return false; }
+  }
+  (function(){
+    var own=document.getElementById("gg-crimson-css");
+    if(own){
+      if(!adoptThemeSheet())own.addEventListener("load",adoptThemeSheet,{once:true});
+    }
+  })();
+
   var started=false;
   function start() {
     if(started || !document.body) return;
     started=true;
     scan(document.body);
     separateBackControls();
+    if(window.GGTheme) window.GGTheme.reveal();
     var observer=new MutationObserver(function(records) {
       for(var i=0;i<records.length;i++) {
         var r=records[i];
@@ -322,7 +349,9 @@
               if(n.tagName==="STYLE" || n.tagName==="LINK") {
                 // Keep the shared stylesheet after styles injected by existing pages.
                 var own=document.getElementById("gg-crimson-css");
-                if(own && n!==own && n.parentNode===document.head) document.head.appendChild(own);
+                if(own && n!==own && n.parentNode===document.head && !adopted && document.head.lastElementChild!==own) {
+                  if(!adoptThemeSheet()) document.head.appendChild(own);
+                }
               } else schedule(n);
             }
           }

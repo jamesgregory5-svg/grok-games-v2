@@ -2010,6 +2010,7 @@
             var savedTheme = JSON.parse(localStorage.getItem("gg.shopTheme.v1") || "null");
             if (savedTheme && (!fbUser || savedTheme.uid !== fbUser.uid)) localStorage.removeItem("gg.shopTheme.v1");
             if (global.GrokSettings) global.GrokSettings.refreshTheme();
+            if (global.GGTheme) global.GGTheme.setUser(fbUser ? fbUser.uid : null);
           } catch (e) {}
           if (!fbUser) {
             profileNeeded = false;
@@ -2148,7 +2149,8 @@
           var u = getUnlock();
           current = u && u.uid;
         }
-        return current && current === t.uid ? t.color.toLowerCase() : DEFAULT_COLOR;
+        if (current && current === t.uid) return global.GGTheme ? global.GGTheme.colorFor(t.id, t.color.toLowerCase()) : t.color.toLowerCase();
+        return DEFAULT_COLOR;
       } catch (e) { return DEFAULT_COLOR; }
     }
     state.themeColor = purchasedTheme();
@@ -2200,6 +2202,7 @@
     ];
 
     function applyTheme(hex) {
+      if (global.GGTheme) { global.GGTheme.apply(hex); return; }
       var root = document.documentElement;
       if (!root) return;
       hex = validHex(hex);

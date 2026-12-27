@@ -1,8 +1,8 @@
 /* Grok Games V2 · Tactical Stealth theme for hub-level pages (Messages, Friends/Profiles, Leaderboard, Season Pass, Spectate) */
 :root { --pink:#4FC3F7; --pink2:#4FC3F7; --cyan:#4FC3F7; --cyan2:#4FC3F7; --ink:#f4f6f8; --mute:#8b939c; --panel:rgba(15,18,21,.86); }
-html, body { background:#0a0c0e !important; color:var(--ink) !important;
+html, body { background:var(--ggt-bg,#100608) !important; color:var(--ink) !important;
   font-family:"Avenir Next","Century Gothic","Segoe UI",Montserrat,system-ui,-apple-system,sans-serif !important; }
-body { background-color:#0a0c0e !important; background-image:linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(rgba(79,195,247,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(79,195,247,.05) 1px, transparent 1px) !important; background-size:40px 40px, 40px 40px, 200px 200px, 200px 200px !important; background-attachment:fixed !important; position:relative; }
+body { background-color:var(--ggt-bg,#100608) !important; background-image:linear-gradient(rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.035) 1px, transparent 1px), linear-gradient(rgba(79,195,247,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(79,195,247,.05) 1px, transparent 1px) !important; background-size:40px 40px, 40px 40px, 200px 200px, 200px 200px !important; background-attachment:fixed !important; position:relative; }
 body::before { content:""; position:fixed; inset:0; z-index:0; pointer-events:none; background:linear-gradient(180deg, rgba(6,7,9,.35) 0%, rgba(6,7,9,.72) 55%, rgba(6,7,9,.92) 100%); }
 body > * { position:relative; z-index:1; }
 body > #gg-announce, body > #gg-owner-alert { position:fixed; }

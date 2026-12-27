@@ -18,12 +18,12 @@
     { id: "tt-vip", cat: "account", slot: "title", name: "VIP", price: 2000, label: "VIP" },
     { id: "tt-og", cat: "account", slot: "title", name: "OG", price: 3000, label: "OG" },
     // Account: site-wide theme colors
-    { id: "ac-default", cat: "account", slot: "accent", name: "Light Blue", price: 800, c: "#4FC3F7" },
-    { id: "ac-cyan", cat: "account", slot: "accent", name: "Cyber Cyan", price: 800, c: "#00E5FF" },
-    { id: "ac-crimson", cat: "account", slot: "accent", name: "Crimson Stealth", price: 800, c: "#FF3B5C" },
-    { id: "ac-emerald", cat: "account", slot: "accent", name: "Emerald Arcade", price: 800, c: "#2FE08A" },
-    { id: "ac-gold", cat: "account", slot: "accent", name: "Royal Gold", price: 1200, c: "#F5C542" },
-    { id: "ac-violet", cat: "account", slot: "accent", name: "Synthwave Violet", price: 1200, c: "#B26BFF" },
+    {"id":"ac-default","cat":"account","slot":"accent","name":"Light Blue","price":800,"c":"#4fc3f7","desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"id":"ac-cyan","cat":"account","slot":"accent","name":"Cyber Cyan","price":800,"c":"#00e5ff","desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"id":"ac-crimson","cat":"account","slot":"accent","name":"Coral","price":800,"c":"#ff8066","desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"id":"ac-emerald","cat":"account","slot":"accent","name":"Emerald","price":800,"c":"#2fe08a","desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"id":"ac-gold","cat":"account","slot":"accent","name":"Royal Gold","price":1200,"c":"#f5c542","desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"id":"ac-violet","cat":"account","slot":"accent","name":"Synthwave Violet","price":1200,"c":"#b26bff","desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
     // Casino
     { id: "cf-emerald", cat: "casino", slot: "felt", name: "Classic Emerald Felt", price: 0, c: "#0f6b4a", free: true },
     { id: "cf-navy", cat: "casino", slot: "felt", name: "Midnight Navy Felt", price: 600, c: "#142a55" },
@@ -100,9 +100,9 @@
     {"cat":"account","slot":"avatar","id":"av-alien","name":"Alien Avatar","price":500,"icon":"👽","desc":"Replaces your avatar initial with an alien.","c":"#6d4aa8","extra":true},
     {"cat":"account","slot":"avcolor","id":"avc-ocean","name":"Ocean Avatar Background","price":250,"icon":"🌊","desc":"Changes the background of your avatar to an ocean gradient.","c":"linear-gradient(135deg,#0369a1,#0d9488)","extra":true},
     {"cat":"account","slot":"avcolor","id":"avc-sunset","name":"Sunset Avatar Background","price":250,"icon":"🌅","desc":"Changes the background of your avatar to a sunset gradient.","c":"linear-gradient(135deg,#c2410c,#be185d)","extra":true},
-    {"cat":"account","slot":"hubbg","id":"hb-stars","name":"Starry Night Hub","price":700,"icon":"🌌","desc":"Covers the hub background with stars and a deep blue sky.","c":"#6d4aa8","extra":true,"rules":"body.cd #app{background:radial-gradient(1.5px 1.5px at 12% 18%,#fff 98%,transparent),radial-gradient(1px 1px at 32% 65%,#fff 98%,transparent),radial-gradient(2px 2px at 72% 28%,#dbeafe 98%,transparent),radial-gradient(1px 1px at 88% 78%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 52% 42%,#fff 98%,transparent),linear-gradient(160deg,#080d24,#172554 55%,#090714)!important;background-size:180px 180px,230px 230px,290px 290px,210px 210px,260px 260px,100% 100%!important;}","page":"hub"},
-    {"cat":"account","slot":"hubbg","id":"hb-ocean","name":"Underwater Hub","price":700,"icon":"🐠","desc":"Changes the hub background to a deep ocean scene.","c":"#6d4aa8","extra":true,"rules":"body.cd #app{background:radial-gradient(circle at 15% 20%,rgba(125,211,252,.16) 0 3%,transparent 3.2%),radial-gradient(circle at 80% 35%,rgba(125,211,252,.13) 0 5%,transparent 5.2%),radial-gradient(circle at 65% 80%,rgba(125,211,252,.12) 0 2%,transparent 2.2%),linear-gradient(180deg,#075985 0%,#0c4a6e 35%,#082f49 70%,#041c2c 100%)!important;}","page":"hub"},
-    {"cat":"account","slot":"hubbg","id":"hb-sunset","name":"Retro Sunset Hub","price":800,"icon":"🌇","desc":"Changes the hub background to a retro sunset with a perspective grid.","c":"#6d4aa8","extra":true,"rules":"body.cd #app{background:linear-gradient(rgba(251,146,60,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(251,146,60,.12) 1px,transparent 1px),radial-gradient(circle at 50% 0%,#9a3412 0%,transparent 45%),linear-gradient(180deg,#431407,#3b0764 55%,#1e1035)!important;background-size:48px 48px,48px 48px,100% 100%,100% 100%!important;}","page":"hub"},
+    {"cat":"account","slot":"hubbg","id":"hb-stars","name":"Starry Night","price":700,"icon":"🌌","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"radial-gradient(1.5px 1.5px at 12% 18%,#fff 98%,transparent),radial-gradient(1px 1px at 32% 65%,#fff 98%,transparent),radial-gradient(2px 2px at 72% 28%,#dbeafe 98%,transparent),radial-gradient(1px 1px at 88% 78%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 52% 42%,#fff 98%,transparent),linear-gradient(160deg,#080d24,#172554 55%,#090714)","extra":true},
+    {"cat":"account","slot":"hubbg","id":"hb-ocean","name":"Underwater","price":700,"icon":"🐠","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"radial-gradient(circle at 15% 20%,rgba(125,211,252,.16) 0 3%,transparent 3.2%),radial-gradient(circle at 80% 35%,rgba(125,211,252,.13) 0 5%,transparent 5.2%),radial-gradient(circle at 65% 80%,rgba(125,211,252,.12) 0 2%,transparent 2.2%),linear-gradient(180deg,#075985 0%,#0c4a6e 35%,#082f49 70%,#041c2c 100%)","extra":true},
+    {"cat":"account","slot":"hubbg","id":"hb-sunset","name":"Retro Sunset","price":800,"icon":"🌇","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"linear-gradient(rgba(251,146,60,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(251,146,60,.12) 1px,transparent 1px),radial-gradient(circle at 50% 0%,#9a3412 0%,transparent 45%),linear-gradient(180deg,#431407,#3b0764 55%,#1e1035)","extra":true},
     {"cat":"account","slot":"hubcards","id":"hc-pixel","name":"Pixel Game Cards","price":500,"icon":"🕹️","desc":"Turns hub game cards into chunky, square arcade cards.","c":"#6d4aa8","extra":true,"rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini{border-radius:0!important;border:3px solid #e2e8f0!important;background:#172554!important;box-shadow:4px 4px 0 #000!important;}body.cd .cd-row .cd-grid .tile .art,body.cd .cd-row .cd-grid .mini .ic{border-radius:0!important;}body.cd .cd-row .cd-grid .tile::after,body.cd .cd-row .cd-grid .mini b{font-family:monospace;}","page":"hub"},
     {"cat":"account","slot":"hubcards","id":"hc-glass","name":"Frosted Glass Cards","price":500,"icon":"🫧","desc":"Makes hub game cards look like translucent frosted glass.","c":"#6d4aa8","extra":true,"rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini{border-radius:22px!important;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.06))!important;border:1px solid rgba(255,255,255,.4)!important;backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)!important;}","page":"hub"},
     {"cat":"account","slot":"cursor","id":"cu-star","name":"Magic Star Cursor","price":300,"icon":"⭐","desc":"Changes your mouse pointer on the hub to a golden star.","c":"#6d4aa8","extra":true,"rules":"body.cd,body.cd *{cursor:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cpath%20d%3D%22M14%203%20L17.06%2010.79%20L25.41%2011.29%20L18.95%2016.61%20L21.05%2024.71%20L14%2020.2%20L6.95%2024.71%20L9.05%2016.61%20L2.59%2011.29%20L10.94%2010.79%20Z%22%20fill%3D%22%23fde047%22%20stroke%3D%22%23422006%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E\") 14 3, auto!important;}","page":"hub"},
@@ -211,18 +211,18 @@
     {"cat":"account","slot":"name","id":"nc-silver","name":"Silver Name","price":800,"c":"#e2e8f0","latest":true},
     {"cat":"account","slot":"name","id":"nc-hotpink","name":"Hot Pink Name","price":750,"c":"#f472b6","latest":true},
     {"cat":"account","slot":"name","id":"nc-peach","name":"Peach Name","price":500,"c":"#fdba74","latest":true},
-    {"cat":"account","slot":"accent","id":"ac-ruby","name":"Ruby Red","price":800,"c":"#f43f5e","latest":true},
-    {"cat":"account","slot":"accent","id":"ac-rose","name":"Rose Quartz","price":800,"c":"#f9a8d4","latest":true},
-    {"cat":"account","slot":"accent","id":"ac-amber","name":"Amber Glow","price":1000,"c":"#fbbf24","latest":true},
-    {"cat":"account","slot":"accent","id":"ac-teal","name":"Deep Teal","price":800,"c":"#2dd4bf","latest":true},
-    {"cat":"account","slot":"accent","id":"ac-indigo","name":"Indigo Night","price":1000,"c":"#818cf8","latest":true},
-    {"cat":"account","slot":"accent","id":"ac-lime","name":"Lime Arcade","price":800,"c":"#a3e635","latest":true},
-    {"cat":"account","slot":"hubbg","id":"hb-crimson","name":"Crimson Velvet Hub","price":750,"icon":"🌹","desc":"Changes the hub background to Crimson Velvet.","c":"radial-gradient(ellipse at 50% 0%,#7f1230 0%,transparent 60%),linear-gradient(160deg,#2b0711,#120408 70%)","extra":true,"latest":true,"page":"hub","rules":"body.cd.cd #app#app{background:radial-gradient(ellipse at 50% 0%,#7f1230 0%,transparent 60%),linear-gradient(160deg,#2b0711,#120408 70%)!important;}"},
-    {"cat":"account","slot":"hubbg","id":"hb-lava","name":"Molten Lava Hub","price":900,"icon":"🌋","desc":"Changes the hub background to Molten Lava.","c":"radial-gradient(circle at 10% 90%,rgba(234,88,12,.35),transparent 40%),radial-gradient(circle at 90% 10%,rgba(220,38,38,.35),transparent 45%),linear-gradient(180deg,#1c0805,#0d0505)","extra":true,"latest":true,"page":"hub","rules":"body.cd.cd #app#app{background:radial-gradient(circle at 10% 90%,rgba(234,88,12,.35),transparent 40%),radial-gradient(circle at 90% 10%,rgba(220,38,38,.35),transparent 45%),linear-gradient(180deg,#1c0805,#0d0505)!important;}"},
-    {"cat":"account","slot":"hubbg","id":"hb-forest","name":"Enchanted Forest Hub","price":700,"icon":"🌲","desc":"Changes the hub background to Enchanted Forest.","c":"radial-gradient(circle at 20% 20%,rgba(74,222,128,.16),transparent 35%),radial-gradient(circle at 80% 70%,rgba(16,185,129,.18),transparent 40%),linear-gradient(180deg,#06281f,#03130f)","extra":true,"latest":true,"page":"hub","rules":"body.cd.cd #app#app{background:radial-gradient(circle at 20% 20%,rgba(74,222,128,.16),transparent 35%),radial-gradient(circle at 80% 70%,rgba(16,185,129,.18),transparent 40%),linear-gradient(180deg,#06281f,#03130f)!important;}"},
-    {"cat":"account","slot":"hubbg","id":"hb-aurora","name":"Northern Lights Hub","price":1000,"icon":"🌌","desc":"Changes the hub background to Northern Lights.","c":"radial-gradient(ellipse at 20% 10%,rgba(45,212,191,.35),transparent 45%),radial-gradient(ellipse at 75% 25%,rgba(139,92,246,.35),transparent 50%),linear-gradient(180deg,#071426,#090817)","extra":true,"latest":true,"page":"hub","rules":"body.cd.cd #app#app{background:radial-gradient(ellipse at 20% 10%,rgba(45,212,191,.35),transparent 45%),radial-gradient(ellipse at 75% 25%,rgba(139,92,246,.35),transparent 50%),linear-gradient(180deg,#071426,#090817)!important;}"},
-    {"cat":"account","slot":"hubbg","id":"hb-carbon","name":"Carbon Fiber Hub","price":600,"icon":"⬛","desc":"Changes the hub background to Carbon Fiber.","c":"repeating-linear-gradient(45deg,#1c1c20 0 8px,#111114 8px 16px)","extra":true,"latest":true,"page":"hub","rules":"body.cd.cd #app#app{background:repeating-linear-gradient(45deg,#1c1c20 0 8px,#111114 8px 16px)!important;}"},
-    {"cat":"account","slot":"hubbg","id":"hb-arcade","name":"Crimson Arcade Grid Hub","price":850,"icon":"🕹️","desc":"Changes the hub background to Crimson Arcade Grid.","c":"linear-gradient(rgba(244,63,94,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(244,63,94,.16) 1px,transparent 1px),linear-gradient(180deg,#240611,#100308)","extra":true,"latest":true,"page":"hub","rules":"body.cd.cd #app#app{background:linear-gradient(rgba(244,63,94,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(244,63,94,.16) 1px,transparent 1px),linear-gradient(180deg,#240611,#100308)!important;background-size:40px 40px,40px 40px,100% 100%!important;}"},
+    {"cat":"account","slot":"accent","id":"ac-ruby","name":"Magenta","price":800,"c":"#e94bd3","latest":true,"desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"cat":"account","slot":"accent","id":"ac-rose","name":"Rose Quartz","price":800,"c":"#f9a8d4","latest":true,"desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"cat":"account","slot":"accent","id":"ac-amber","name":"Sunset Orange","price":1000,"c":"#fb923c","latest":true,"desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"cat":"account","slot":"accent","id":"ac-teal","name":"Deep Teal","price":800,"c":"#2dd4bf","latest":true,"desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"cat":"account","slot":"accent","id":"ac-indigo","name":"Indigo Night","price":1000,"c":"#818cf8","latest":true,"desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"cat":"account","slot":"accent","id":"ac-lime","name":"Lime","price":800,"c":"#a3e635","latest":true,"desc":"Changes backgrounds, panels, buttons, and highlights across the hub and every game."},
+    {"cat":"account","slot":"hubbg","id":"hb-crimson","name":"Crimson Velvet","price":750,"icon":"🌹","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"radial-gradient(ellipse at 50% 0%,#7f1230 0%,transparent 60%),linear-gradient(160deg,#2b0711,#120408 70%)","extra":true,"latest":true},
+    {"cat":"account","slot":"hubbg","id":"hb-lava","name":"Molten Lava","price":900,"icon":"🌋","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"radial-gradient(circle at 10% 90%,rgba(234,88,12,.35),transparent 40%),radial-gradient(circle at 90% 10%,rgba(220,38,38,.35),transparent 45%),linear-gradient(180deg,#1c0805,#0d0505)","extra":true,"latest":true},
+    {"cat":"account","slot":"hubbg","id":"hb-forest","name":"Enchanted Forest","price":700,"icon":"🌲","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"radial-gradient(circle at 20% 20%,rgba(74,222,128,.16),transparent 35%),radial-gradient(circle at 80% 70%,rgba(16,185,129,.18),transparent 40%),linear-gradient(180deg,#06281f,#03130f)","extra":true,"latest":true},
+    {"cat":"account","slot":"hubbg","id":"hb-aurora","name":"Northern Lights","price":1000,"icon":"🌌","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"radial-gradient(ellipse at 20% 10%,rgba(45,212,191,.35),transparent 45%),radial-gradient(ellipse at 75% 25%,rgba(139,92,246,.35),transparent 50%),linear-gradient(180deg,#071426,#090817)","extra":true,"latest":true},
+    {"cat":"account","slot":"hubbg","id":"hb-carbon","name":"Carbon Fiber","price":600,"icon":"⬛","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"repeating-linear-gradient(45deg,#1c1c20 0 8px,#111114 8px 16px)","extra":true,"latest":true},
+    {"cat":"account","slot":"hubbg","id":"hb-arcade","name":"Crimson Arcade Grid","price":850,"icon":"🕹️","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"linear-gradient(rgba(244,63,94,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(244,63,94,.16) 1px,transparent 1px),linear-gradient(180deg,#240611,#100308)","extra":true,"latest":true},
     {"cat":"account","slot":"hubcards","id":"hc-crimson","name":"Crimson Velvet Cards","price":550,"icon":"🌹","desc":"Gives your hub game cards the Crimson Velvet Cards style.","c":"linear-gradient(145deg,#5b1025,#2a0812)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd #hs-home #hs-grok,body.cd #hs-home #hs-casino{border-radius:16px!important;background:linear-gradient(145deg,#5b1025,#2a0812)!important;border:2px solid #e11d48!important;box-shadow:0 0 16px rgba(225,29,72,.3)!important;}body.cd #hs-home .hs-pic{border:2px solid #e11d48!important;border-radius:16px!important;box-shadow:0 0 16px rgba(225,29,72,.3)!important;}"},
     {"cat":"account","slot":"hubcards","id":"hc-gold","name":"Gilded Cards","price":800,"icon":"✨","desc":"Gives your hub game cards the Gilded Cards style.","c":"linear-gradient(145deg,#3f2d0b,#1c1306)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd #hs-home #hs-grok,body.cd #hs-home #hs-casino{border-radius:12px!important;background:linear-gradient(145deg,#3f2d0b,#1c1306)!important;border:2px solid #d4a72c!important;box-shadow:0 0 12px rgba(212,167,44,.3)!important;}body.cd #hs-home .hs-pic{border:2px solid #d4a72c!important;border-radius:12px!important;box-shadow:0 0 12px rgba(212,167,44,.3)!important;}"},
     {"cat":"account","slot":"hubcards","id":"hc-neon","name":"Neon Violet Cards","price":650,"icon":"💜","desc":"Gives your hub game cards the Neon Violet Cards style.","c":"linear-gradient(145deg,#2e1065,#150a2e)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd #hs-home #hs-grok,body.cd #hs-home #hs-casino{border-radius:18px!important;background:linear-gradient(145deg,#2e1065,#150a2e)!important;border:2px solid #a855f7!important;box-shadow:0 0 16px rgba(168,85,247,.45)!important;}body.cd #hs-home .hs-pic{border:2px solid #a855f7!important;border-radius:18px!important;box-shadow:0 0 16px rgba(168,85,247,.45)!important;}"},
@@ -341,7 +341,7 @@
     {"id":"sl-prism","cat":"slitherio","slot":"slitherskin","name":"Prismatic Dragon Serpent","price":45000,"icon":"💎","c":"#67e8f9","eliteColor":"#67e8f9","extra":true,"desc":"Faceted rainbow crystal scales that shimmer with traveling sparkles.","elite":true,"latest":true},
     {"id":"fr-sovereign","cat":"account","slot":"frame","name":"Sovereign Sun Frame","price":40000,"icon":"👑","c":"#facc15","eliteColor":"#facc15","extra":true,"desc":"A rotating double halo of golden light crowned with a royal crest around your avatar.","elite":true,"latest":true},
     {"id":"dp-leviathan","cat":"deeeepio","slot":"deepskin","name":"Abyssal Leviathan","price":35000,"icon":"🔱","c":"#06b6d4","eliteColor":"#22d3ee","extra":true,"desc":"Bioluminescent ocean armor with glowing markings and orbiting pearls for your Deeeep.io animal.","elite":true,"latest":true},
-    {"id":"hb-celestial","cat":"account","slot":"hubbg","name":"Celestial Aurora Hub","price":30000,"icon":"🌠","c":"#6366f1","eliteColor":"#818cf8","extra":true,"page":"hub","desc":"Fills the hub with flowing aurora light, distant nebulae, and fields of stars.","rules":"body.cd #app{background:radial-gradient(1.5px 1.5px at 12% 18%,#fff 98%,transparent),radial-gradient(1px 1px at 32% 65%,#e0f2fe 98%,transparent),radial-gradient(2px 2px at 72% 28%,#fef3c7 98%,transparent),radial-gradient(1px 1px at 88% 78%,#fff 98%,transparent),radial-gradient(ellipse at 18% 12%,rgba(16,185,129,.38),transparent 48%),radial-gradient(ellipse at 78% 20%,rgba(168,85,247,.48),transparent 52%),radial-gradient(ellipse at 55% 85%,rgba(14,165,233,.35),transparent 55%),linear-gradient(135deg,#030712,#11103a,#042f3c,#160b32)!important;background-size:170px 170px,230px 230px,290px 290px,210px 210px,150% 150%,150% 150%,150% 150%,300% 300%!important;animation:gsEliteAurora 18s ease-in-out infinite alternate!important;}","elite":true,"latest":true},
+    {"id":"hb-celestial","cat":"account","slot":"hubbg","name":"Celestial Aurora","price":30000,"icon":"🌠","c":"radial-gradient(1.5px 1.5px at 12% 18%,#fff 98%,transparent),radial-gradient(1px 1px at 32% 65%,#e0f2fe 98%,transparent),radial-gradient(2px 2px at 72% 28%,#fef3c7 98%,transparent),radial-gradient(1px 1px at 88% 78%,#fff 98%,transparent),radial-gradient(ellipse at 18% 12%,rgba(16,185,129,.38),transparent 48%),radial-gradient(ellipse at 78% 20%,rgba(168,85,247,.48),transparent 52%),radial-gradient(ellipse at 55% 85%,rgba(14,165,233,.35),transparent 55%),linear-gradient(135deg,#030712,#11103a,#042f3c,#160b32)","eliteColor":"#818cf8","extra":true,"desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","elite":true,"latest":true},
     {"id":"tb-supernova","cat":"tankio","slot":"tanktrail","name":"Supernova Comet Shells","price":25000,"icon":"☄️","c":"#f472b6","eliteColor":"#f472b6","desc":"Every shot becomes a brilliant star with a long, multicolored comet trail. Visual effect only.","elite":true,"latest":true},
     {"id":"fr-eclipse","cat":"account","slot":"frame","name":"Eclipse Throne Frame","price":22500,"icon":"🌑","c":"#8b5cf6","eliteColor":"#e879f9","extra":true,"desc":"A dark eclipse surrounded by counter-rotating violet and pink energy rings.","elite":true,"latest":true},
     {"id":"tt-cosmos","cat":"account","slot":"title","name":"Emperor of the Cosmos","label":"👑 Emperor of the Cosmos","price":20000,"icon":"👑","c":"#f59e0b","eliteColor":"#fbbf24","desc":"An animated royal title displayed beside your name.","elite":true,"latest":true},
@@ -384,6 +384,10 @@
             if (current !== next) return;
             var v = snap.val() || {}, it = byId[(v.eq || {}).accent];
             setTheme(next, it && it.slot === "accent" && (v.owned || {})[it.id] ? it : null);
+            if (window.GGTheme) {
+              var bg = byId[(v.eq || {}).hubbg];
+              window.GGTheme.syncBackground(next, bg && bg.slot === "hubbg" && (v.owned || {})[bg.id] ? bg.id : null);
+            }
           };
           themeOtherRef.on("value", themeOtherCb);
         } else if (themeLoaded) syncTheme();
@@ -412,8 +416,8 @@
     });
     await db.ref("shop/" + uid + "/owned/" + id).set(true);
     if (!it.unlock) await db.ref("shop/" + uid + "/eq/" + it.slot).set(id);
-    if (it.slot === "accent") {
-      state.owned[id] = true; state.eq.accent = id; themeLoaded = true; emit();
+    if (it.slot === "accent" || it.slot === "hubbg") {
+      state.owned[id] = true; state.eq[it.slot] = id; themeLoaded = true; emit();
     }
     return true;
   }
@@ -423,8 +427,8 @@
     if (id && byId[id].slot !== slot) return false;
     if (id) await db.ref("shop/" + uid + "/eq/" + slot).set(id);
     else await db.ref("shop/" + uid + "/eq/" + slot).remove();
-    if (slot === "accent") {
-      if (id) state.eq.accent = id; else delete state.eq.accent;
+    if (slot === "accent" || slot === "hubbg") {
+      if (id) state.eq[slot] = id; else delete state.eq[slot];
       themeLoaded = true; emit();
     }
     return true;
@@ -585,6 +589,10 @@
     if (!uid || current !== uid) return;
     var it = equipped("accent");
     setTheme(uid, it && it.slot === "accent" && state.owned[it.id] ? it : null);
+    if (window.GGTheme) {
+      var bg = equipped("hubbg");
+      window.GGTheme.syncBackground(uid, bg && bg.slot === "hubbg" && state.owned[bg.id] ? bg.id : null);
+    }
   }
 
   function applyLocal() {
@@ -593,7 +601,7 @@
     if (themeLoaded) syncTheme();
     var acc = equipped("accent"), root = document.documentElement;
     var col = acc ? acc.c : null;
-    ["--pink", "--pink2", "--cyan", "--cyan2", "--accent"].forEach(function (v) { if (col) root.style.setProperty(v, col); else root.style.removeProperty(v); });
+    if (!window.GGTheme) ["--pink", "--pink2", "--cyan", "--cyan2", "--accent"].forEach(function (v) { if (col) root.style.setProperty(v, col); else root.style.removeProperty(v); });
     decorate();
   }
   function styleOf(u) {

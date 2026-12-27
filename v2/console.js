@@ -435,6 +435,7 @@
 
   /* v2.4.29 XP Shop overlay */
   var shopCat = "new";
+  var shopInitialType = "";
   function renderShop(body) {
     var S = window.GrokShop;
     body.innerHTML = '<div class="gs-shop gs-expanded"><div class="gs-top"><div><h2>XP Shop</h2><p>Spend your season XP on items for your profile, the hub, and your games. Buying an item subtracts its price from your XP.</p></div><span class="gs-bal"></span></div>' +
@@ -479,18 +480,19 @@
         (a.price || 0) - (b.price || 0) ||
         String(a.name).localeCompare(String(b.name));
     }
-    var shopType = "";
+    var shopType = shopInitialType || "";
+    shopInitialType = "";
     var slotNames = {
       name:"Name colors", title:"Titles", accent:"Theme colors", frame:"Profile frames", avatar:"Avatar pictures", avcolor:"Avatar backgrounds",
-      hubbg:"Hub backgrounds", hubcards:"Hub game cards", cursor:"Hub cursors", chatbubble:"Message bubbles",
+      hubbg:"Backgrounds", hubcards:"Hub game cards", cursor:"Hub cursors", chatbubble:"Message bubbles",
       felt:"Table felt", back:"Card backs", tankskin:"Tank skins", tanktrail:"Bullet colors",
       hillaura:"Auras", hillko:"KO bursts", hillfighter:"Fighters", cityweapon:"Weapons", carpaint:"Car paints", tourtrail:"Trails",
       slitherskin:"Snake skins", slitherhat:"Snake hats", deepskin:"Animal skins", deephat:"Animal hats", holeskin:"Hole skins",
       pongball:"Balls", pongcourt:"Courts", snakeskin:"Snake skins", snakefood:"Food", snakeboard:"Boards",
       chesspieces:"Chess pieces", chessboard:"Chessboards", unoback:"Card backs", unoface:"Card faces", unotable:"Tables",
-      tilepuzzle:"Tiles", boardpuzzle:"Boards", blastgems:"Blocks", blastboard:"Boards", contextotheme:"Themes"
+      tilepuzzle:"Tiles", boardpuzzle:"Boards", blastgems:"Blocks", blastboard:"Boards", contextotheme:"Contexto colors"
     };
-    slotNames.accent = "Theme colors";
+    slotNames.accent = "Site themes";
     slotNames.cursor = "Cursors";
     slotNames.tourtrail = "Golf ball trails";
     var catsEl = body.querySelector(".gs-cats"), grid = body.querySelector(".gs-grid"), msg = body.querySelector(".gs-msg");
@@ -512,6 +514,22 @@
       var label = it.icon || it.label || (it.slot === "name" ? "Aa" : "");
       var btn = eq ? '<button type="button" disabled>Equipped</button>' : owned && it.unlock ? '<button type="button" disabled>Unlocked</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
       if (eq && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
+      if (it.slot === "accent") {
+        var previewColor = it.c;
+        var rgbPreview = [1,3,5].map(function (i) { return parseInt(previewColor.slice(i,i+2),16)/255; }).map(function (v) { return v <= .04045 ? v/12.92 : Math.pow((v+.055)/1.055,2.4); });
+        var lumPreview = .2126*rgbPreview[0]+.7152*rgbPreview[1]+.0722*rgbPreview[2];
+        var previewInk = (lumPreview+.05)/.05 >= 1.05/(lumPreview+.05) ? "#100d12" : "#ffffff";
+        return '<div class="gs-item gs-theme-item' + (eq ? " eq" : "") + '"><div class="gs-sw gs-theme-preview" aria-hidden="true" style="' +
+          esc("--preview-color:"+previewColor+";--preview-ink:"+previewInk+";--preview-bg:linear-gradient(135deg,color-mix(in srgb,"+previewColor+" 22%,#0c0b0e),#0c0b0e)") +
+          '"><div class="tp-top"><i class="tp-dot"></i><i class="tp-line"></i></div><div class="tp-panel"><span class="tp-button">Play</span></div></div><b>' + esc(it.name) + '</b>' +
+          '<p class="gs-desc">' + esc(it.desc || "") + '</p><span class="gs-price">' + it.price.toLocaleString() + ' XP</span>' + btn + '</div>';
+      }
+      if (it.slot === "hubbg" && !it.elite) {
+        var bgPreview = window.GGTheme && window.GGTheme.backgrounds[it.id];
+        return '<div class="gs-item' + (eq ? " eq" : "") + '"><div class="gs-sw gs-background-preview" aria-hidden="true" style="' +
+          esc("--preview-image:"+(bgPreview ? bgPreview.image : it.c)+";--preview-size:"+(bgPreview ? bgPreview.size : "auto")) +
+          '"></div><b>' + esc(it.name) + '</b><p class="gs-desc">' + esc(it.desc || "") + '</p><span class="gs-price">' + it.price.toLocaleString() + ' XP</span>' + btn + '</div>';
+      }
       if (it.elite) {
         return '<div class="gs-item gs-elite' + (eq ? " eq" : "") + '" data-ggt-preserve data-elite="' + esc(it.id) + '" style="--elite:' + esc(it.eliteColor) + '">' +
           '<div class="gs-sw gs-elite-sw"><span class="gs-elite-badge">' + (it.price >= 50000 ? "◆ MYTHIC" : "◆ LEGENDARY") + '</span><canvas data-elite-preview="' + esc(it.id) + '" width="440" height="240" aria-hidden="true"></canvas></div>' +
@@ -618,14 +636,15 @@
           var typeLabel = slotNames[it.slot] || it.slot;
           var specific = !q && ["all", "new", "owned", "elite"].indexOf(shopCat) < 0;
           var groupCount = list.filter(function (x) { return !x.elite && x.cat === it.cat && x.slot === it.slot; }).length;
-          lookup[key] = { title: (specific ? typeLabel : (names[displayCat(it)] || it.cat) + " · " + typeLabel) + " (" + groupCount + ")", items: [] };
+          lookup[key] = { slot: it.slot, title: (specific ? typeLabel : (names[displayCat(it)] || it.cat) + " · " + typeLabel) + " (" + groupCount + ")", items: [] };
           groups.push(lookup[key]);
         }
         lookup[key].items.push(it);
       });
       body.querySelector(".gs-count").textContent = list.length + (list.length === 1 ? " item" : " items");
       grid.innerHTML = groups.length ? groups.map(function (g) {
-        return '<section class="gs-section' + (g.elite ? ' gs-elite-section' : '') + '"' + (g.elite ? ' data-ggt-preserve' : '') + '><h3>' + esc(g.title) + '</h3>' + (g.elite ? '<p class="gs-elite-intro">The rarest cosmetics in Grok Games. Purely visual rewards, bought with XP.</p>' : '') + '<div class="gs-section-grid">' + g.items.map(function (it) { return card(it, st); }).join("") + "</div></section>";
+        return '<section class="gs-section' + (g.elite ? ' gs-elite-section' : '') + '"' + (g.elite ? ' data-ggt-preserve' : '') + '><h3>' + esc(g.title) + '</h3>' + (g.elite ? '<p class="gs-elite-intro">The rarest cosmetics in Grok Games. Purely visual rewards, bought with XP.</p>' : '') +
+          (g.slot === "accent" ? '<p class="gs-theme-intro">One theme colors the hub, shop, settings, messages, and every game. Unequip a theme to return to Crimson Night.</p>' : g.slot === "hubbg" ? '<p class="gs-theme-intro">Optional scenery that works with any site theme. Game boards and maps keep their own appearance.</p>' : '') + '<div class="gs-section-grid">' + g.items.map(function (it) { return card(it, st); }).join("") + "</div></section>";
       }).join("") : '<p class="gs-none">No items found. Try another search or category.</p>';
       if (S.elite) S.elite.mount(grid);
     }
@@ -649,6 +668,17 @@
 
 
   /* v2.4.124 Settings overlay */
+  function currentThemeName() {
+    var S = window.GrokShop;
+    var it = S && S.equipped && S.equipped("accent");
+    if (it) return it.name;
+    try {
+      var saved = JSON.parse(localStorage.getItem("gg.shopTheme.v1") || "null");
+      var color = window.GrokSettings && GrokSettings.get().themeColor;
+      if (saved && window.GGTheme && GGTheme.themes[saved.id] && GGTheme.themes[saved.id].color === color) return GGTheme.themes[saved.id].name;
+    } catch (e) {}
+    return "Crimson Night (default)";
+  }
   function renderSettings(body) {
     var GS = window.GrokSettings;
     var GA = window.GrokAuth;
@@ -687,9 +717,10 @@
           '</section>' +
 
           '<section class="gg-set-card">' +
-            '<h3>Theme Color</h3>' +
-            '<p class="gg-set-sub">Buy and equip theme colors in the XP Shop. Your theme color applies across the hub and all games.</p>' +
-            '<button type="button" class="gg-set-btn" id="gg-set-theme-shop">Open XP Shop</button>' +
+            '<h3>Site Theme</h3>' +
+            '<div class="gg-current-theme"><i aria-hidden="true"></i><strong id="gg-set-current-theme">' + esc(currentThemeName()) + '</strong></div>' +
+            '<p class="gg-set-sub">Buy and equip themes and optional backgrounds in the XP Shop. Your theme applies across the hub and all games.</p>' +
+            '<div class="gg-theme-actions"><button type="button" class="gg-set-btn" id="gg-set-theme-shop">Browse site themes</button><button type="button" class="gg-set-btn" id="gg-set-background-shop">Browse backgrounds</button></div>' +
           '</section>' +
 
           '<section class="gg-set-card">' +
@@ -755,7 +786,14 @@
     sfxTest.addEventListener("click", function () { GS.testSound(); });
     musTest.addEventListener("click", function () { GS.testMusic(); });
 
-    body.querySelector("#gg-set-theme-shop").addEventListener("click", function () { openOv("Shop", "shop"); });
+    function openThemeShop(slot) {
+      document.querySelectorAll("#navlinks [data-tab]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === "shop"); });
+      shopCat = "shop-hub";
+      shopInitialType = "account:" + slot;
+      openOv("Shop", "shop");
+    }
+    body.querySelector("#gg-set-theme-shop").addEventListener("click", function () { openThemeShop("accent"); });
+    body.querySelector("#gg-set-background-shop").addEventListener("click", function () { openThemeShop("hubbg"); });
 
     var muteMsgIn = body.querySelector("#gg-set-mute-msg");
     muteMsgIn.addEventListener("change", function () { GS.set({ muteMessages: muteMsgIn.checked }); });
