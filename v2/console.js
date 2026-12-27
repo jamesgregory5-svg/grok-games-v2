@@ -119,7 +119,7 @@
     if (!els.length) return;
     built = true;
     document.body.classList.add("cd");
-    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.121"; var crimsonLink = document.getElementById("gg-crimson-css"); if (crimsonLink && crimsonLink.parentNode === document.head) document.head.insertBefore(link, crimsonLink); else document.head.appendChild(link); var hubReady=function(){ document.documentElement.classList.add("gg-hub-ready"); }; link.addEventListener("load", hubReady); link.addEventListener("error", hubReady); setTimeout(hubReady, 4000);
+    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.135"; var crimsonLink = document.getElementById("gg-crimson-css"); if (crimsonLink && crimsonLink.parentNode === document.head) document.head.insertBefore(link, crimsonLink); else document.head.appendChild(link); var hubReady=function(){ document.documentElement.classList.add("gg-hub-ready"); }; link.addEventListener("load", hubReady); link.addEventListener("error", hubReady); setTimeout(hubReady, 4000);
     var main = tiles.parentElement;
     var h = hero(); games.parentElement.insertBefore(h, games);
     var dailyPanel = document.createElement("div"); dailyPanel.id = "cd-daily";
@@ -442,13 +442,44 @@
     if (!S) { body.querySelector(".gs-msg").textContent = "Shop is loading, try again in a moment."; return; }
     var sections = [
       ["Browse", [["elite", "👑 Elite Vault"], ["new", "New items"], ["all", "All items"], ["owned", "My items"]]],
-      ["Profile & hub", [["account", "Account & hub"]]],
-      ["Arcade & .io", [["slitherio", "Slither.io"], ["deeeepio", "Deeeep.io"], ["holeio", "Hole.io"], ["tankio", "Tank.io"], ["hillio", "Hill.io"], ["pong", "Pong"], ["groksnake", "Grok Snake"]]],
-      ["Cards, board & puzzles", [["casino", "Casino"], ["chess", "Chess"], ["uno", "Live Uno"], ["puzzles", "2048"], ["blast", "Grok Blast"], ["contexto", "Contexto"]]],
+      ["Profile & hub", [["shop-profile", "Profile"], ["shop-hub", "Themes & hub"]]],
+      [".io games & arcade", [["slitherio", "Slither.io"], ["tankio", "Tank.io"], ["deeeepio", "Deeeep.io"], ["holeio", "Hole.io"], ["hillio", "Hill.io"], ["pong", "Pong"], ["groksnake", "Grok Snake"], ["blast", "Grok Blast"]]],
+      ["Cards, board & puzzles", [["casino", "Casino"], ["uno", "Live Uno"], ["chess", "Chess"], ["puzzles", "2048"], ["contexto", "Contexto"]]],
       ["Worlds & sports", [["citysim", "City Sim"], ["toursim", "Tour Sim"]]]
     ];
     var names = {};
     sections.forEach(function (sec) { sec[1].forEach(function (c) { names[c[0]] = c[1]; }); });
+    var hubSlots = ["accent", "hubbg", "hubcards", "cursor"];
+    function displayCat(it) {
+      if (it.cat === "account") return hubSlots.indexOf(it.slot) >= 0 ? "shop-hub" : "shop-profile";
+      return it.cat;
+    }
+    var otherCats = [];
+    S.ITEMS.forEach(function (it) {
+      var c = displayCat(it);
+      if (!names[c] && otherCats.indexOf(c) < 0) otherCats.push(c);
+    });
+    if (otherCats.length) {
+      sections.push(["Other", otherCats.map(function (c) { return [c, c]; })]);
+      otherCats.forEach(function (c) { names[c] = c; });
+    }
+    var slotOrder = ["avatar", "avcolor", "frame", "name", "title", "chatbubble", "accent", "hubbg", "hubcards", "cursor",
+      "slitherskin", "slitherhat", "tankskin", "tanktrail", "deepskin", "deephat", "holeskin",
+      "hillfighter", "hillaura", "hillko", "pongball", "pongcourt", "snakeskin", "snakefood", "snakeboard",
+      "blastgems", "blastboard", "felt", "back", "unoface", "unoback", "unotable",
+      "chesspieces", "chessboard", "tilepuzzle", "boardpuzzle", "contextotheme", "cityweapon", "carpaint", "tourtrail"];
+    var catOrder = [];
+    sections.forEach(function (sec) {
+      if (sec[0] !== "Browse") sec[1].forEach(function (c) { catOrder.push(c[0]); });
+    });
+    function rank(order, value) { var n = order.indexOf(value); return n < 0 ? order.length : n; }
+    function compareShopItems(a, b) {
+      return rank(catOrder, displayCat(a)) - rank(catOrder, displayCat(b)) ||
+        rank(slotOrder, a.slot) - rank(slotOrder, b.slot) ||
+        (a.price || 0) - (b.price || 0) ||
+        String(a.name).localeCompare(String(b.name));
+    }
+    var shopType = "";
     var slotNames = {
       name:"Name colors", title:"Titles", accent:"Theme colors", frame:"Profile frames", avatar:"Avatar pictures", avcolor:"Avatar backgrounds",
       hubbg:"Hub backgrounds", hubcards:"Hub game cards", cursor:"Hub cursors", chatbubble:"Message bubbles",
@@ -459,7 +490,15 @@
       chesspieces:"Chess pieces", chessboard:"Chessboards", unoback:"Card backs", unoface:"Card faces", unotable:"Tables",
       tilepuzzle:"Tiles", boardpuzzle:"Boards", blastgems:"Blocks", blastboard:"Boards", contextotheme:"Themes"
     };
+    slotNames.accent = "Theme colors";
+    slotNames.cursor = "Cursors";
+    slotNames.tourtrail = "Golf ball trails";
     var catsEl = body.querySelector(".gs-cats"), grid = body.querySelector(".gs-grid"), msg = body.querySelector(".gs-msg");
+    var typeBar = document.createElement("div");
+    typeBar.className = "gs-typebar";
+    typeBar.innerHTML = '<label>Item type <select class="gs-type" aria-label="Filter by item type"></select></label><span class="gs-order">Regular items: lowest price first</span>';
+    grid.parentNode.insertBefore(typeBar, grid);
+    var typeSelect = typeBar.querySelector("select");
     var search = body.querySelector(".gs-search"), ownedOnly = body.querySelector(".gs-owned");
     var xpNow = function () {
       var badge = document.querySelector(".cd-xp");
@@ -476,7 +515,7 @@
       if (it.elite) {
         return '<div class="gs-item gs-elite' + (eq ? " eq" : "") + '" data-ggt-preserve data-elite="' + esc(it.id) + '" style="--elite:' + esc(it.eliteColor) + '">' +
           '<div class="gs-sw gs-elite-sw"><span class="gs-elite-badge">' + (it.price >= 50000 ? "◆ MYTHIC" : "◆ LEGENDARY") + '</span><canvas data-elite-preview="' + esc(it.id) + '" width="440" height="240" aria-hidden="true"></canvas></div>' +
-          '<span class="gs-elite-type">' + esc((names[it.cat] || it.cat) + " · " + (slotNames[it.slot] || it.slot)) + '</span><b>' + esc(it.name) + '</b>' +
+          '<span class="gs-elite-type">' + esc((names[displayCat(it)] || it.cat) + " · " + (slotNames[it.slot] || it.slot)) + '</span><b>' + esc(it.name) + '</b>' +
           '<p class="gs-desc">' + esc(it.desc || "") + '</p><span class="gs-price">' + it.price.toLocaleString() + ' XP</span>' + btn + '</div>';
       }
       return '<div class="gs-item' + (eq ? " eq" : "") + '"><div class="gs-sw" style="' + esc(sw) + '">' + esc(label) + '</div><b>' + esc(it.name) + '</b>' +
@@ -503,7 +542,7 @@
           var color = next.c && next.c !== "rainbow" ? next.c : "linear-gradient(135deg,#6d28d9,#0369a1)";
           html = '<div class="gs-next-icon" style="' + esc("background:" + color) + '">' + esc(icon) + '</div>' +
             '<div class="gs-next-info"><div class="gs-next-kicker">Next shop reward</div><b>' + esc(next.name) + '</b>' +
-            '<p>' + esc(next.desc || ((names[next.cat] || next.cat) + " · " + (slotNames[next.slot] || next.slot))) + '</p></div>' +
+            '<p>' + esc(next.desc || ((names[displayCat(next)] || next.cat) + " · " + (slotNames[next.slot] || next.slot))) + '</p></div>' +
             '<div class="gs-next-progress"><b>' + (affordable ? "You can buy this now" : (next.price - balance).toLocaleString() + " XP to go") + '</b>' +
             '<div class="gs-next-bar" role="progressbar" aria-label="Progress to next shop reward" aria-valuemin="0" aria-valuemax="' + next.price + '" aria-valuenow="' + Math.min(balance, next.price) + '"><i style="width:' + Math.min(100, balance / next.price * 100) + '%"></i></div>' +
             '<p>' + balance.toLocaleString() + ' / ' + next.price.toLocaleString() + ' XP' + (available && !affordable ? ' · ' + available + ' other unowned item' + (available === 1 ? '' : 's') + ' you can buy now' : '') + '</p></div>' +
@@ -515,7 +554,7 @@
     nextBox.addEventListener("click", function (e) {
       var b = e.target.closest("[data-next-item]"); if (!b) return;
       var it = S.item(b.getAttribute("data-next-item")); if (!it) return;
-      ownedOnly.checked = false; search.value = it.name; draw(); grid.scrollTop = 0;
+      ownedOnly.checked = false; shopType = ""; search.value = it.name; draw(); grid.scrollTop = 0;
     });
     var nextTimer = setInterval(function () {
       if (!body.contains(nextBox)) { clearInterval(nextTimer); return; }
@@ -531,7 +570,7 @@
             if (c[0] === "elite") return !!it.elite;
             if (c[0] === "new") return !!it.latest;
             if (c[0] === "owned") return S.owns(it.id);
-            return it.cat === c[0];
+            return displayCat(it) === c[0];
           }).length;
           return '<button type="button" data-cat="' + c[0] + '"' + (c[0] === shopCat && !q ? ' class="on"' : "") + '><span>' + esc(c[1]) + '</span><small>' + count + '</small></button>';
         }).join("") + "</div>";
@@ -541,13 +580,31 @@
       var st = S.get();
       var list = S.ITEMS.filter(function (it) {
         if (ownedOnly.checked && !S.owns(it.id)) return false;
-        if (q) return (it.name + " " + (it.desc || "") + " " + (names[it.cat] || "") + " " + (slotNames[it.slot] || it.slot) + (it.elite ? " elite vault " + (it.price >= 50000 ? "mythic" : "legendary") : "")).toLowerCase().indexOf(q) >= 0;
+        if (q) return (it.name + " " + (it.desc || "") + " " + (names[displayCat(it)] || "") + " " + (it.cat === "account" ? "Account & hub" : "") + " " + (it.slot === "accent" ? "Hub accent colors" : "") + " " + (slotNames[it.slot] || it.slot) + (it.elite ? " elite vault " + (it.price >= 50000 ? "mythic" : "legendary") : "")).toLowerCase().indexOf(q) >= 0;
         if (shopCat === "all") return true;
         if (shopCat === "elite") return !!it.elite;
         if (shopCat === "new") return !!it.latest;
         if (shopCat === "owned") return S.owns(it.id);
-        return it.cat === shopCat;
+        return displayCat(it) === shopCat;
       });
+      list.sort(compareShopItems);
+      var typeCounts = {}, typeLabels = {}, typeKeys = [];
+      list.forEach(function (it) {
+        var key = it.cat + ":" + it.slot;
+        if (!typeCounts[key]) {
+          typeCounts[key] = 0; typeKeys.push(key);
+          typeLabels[key] = (names[displayCat(it)] || it.cat) + " · " + (slotNames[it.slot] || it.slot);
+        }
+        typeCounts[key]++;
+      });
+      if (shopType && !typeCounts[shopType]) shopType = "";
+      var typeHtml = '<option value="">All types (' + list.length + ')</option>' + typeKeys.map(function (key) {
+        return '<option value="' + esc(key) + '">' + esc(typeLabels[key]) + ' (' + typeCounts[key] + ')</option>';
+      }).join("");
+      if (typeSelect.__html !== typeHtml) { typeSelect.innerHTML = typeHtml; typeSelect.__html = typeHtml; }
+      typeSelect.value = shopType;
+      typeBar.hidden = !list.length;
+      if (shopType) list = list.filter(function (it) { return it.cat + ":" + it.slot === shopType; });
       var groups = [], lookup = {};
       var eliteList = list.filter(function (it) { return it.elite; }).sort(function (a, b) { return b.price - a.price; });
       if (eliteList.length) {
@@ -557,7 +614,13 @@
       list.forEach(function (it) {
         if (it.elite) return;
         var key = it.cat + ":" + it.slot;
-        if (!lookup[key]) { lookup[key] = { title: (names[it.cat] || it.cat) + " · " + (slotNames[it.slot] || it.slot), items: [] }; groups.push(lookup[key]); }
+        if (!lookup[key]) {
+          var typeLabel = slotNames[it.slot] || it.slot;
+          var specific = !q && ["all", "new", "owned", "elite"].indexOf(shopCat) < 0;
+          var groupCount = list.filter(function (x) { return !x.elite && x.cat === it.cat && x.slot === it.slot; }).length;
+          lookup[key] = { title: (specific ? typeLabel : (names[displayCat(it)] || it.cat) + " · " + typeLabel) + " (" + groupCount + ")", items: [] };
+          groups.push(lookup[key]);
+        }
         lookup[key].items.push(it);
       });
       body.querySelector(".gs-count").textContent = list.length + (list.length === 1 ? " item" : " items");
@@ -566,8 +629,9 @@
       }).join("") : '<p class="gs-none">No items found. Try another search or category.</p>';
       if (S.elite) S.elite.mount(grid);
     }
-    catsEl.addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { shopCat = b.getAttribute("data-cat"); search.value = ""; msg.textContent = ""; draw(); grid.scrollTop = 0; } });
-    search.addEventListener("input", draw);
+    catsEl.addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { shopType = ""; shopCat = b.getAttribute("data-cat"); search.value = ""; msg.textContent = ""; draw(); grid.scrollTop = 0; } });
+    search.addEventListener("input", function () { shopType = ""; draw(); });
+    typeSelect.addEventListener("change", function () { shopType = typeSelect.value; draw(); grid.scrollTop = 0; });
     ownedOnly.addEventListener("change", draw);
     grid.addEventListener("click", async function (e) {
       var b = e.target.closest("button"); if (!b || b.disabled) return;
