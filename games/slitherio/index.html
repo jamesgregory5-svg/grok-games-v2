@@ -316,7 +316,7 @@ function spawnBot(b) {
   b.skin = (Math.random() * SKINS.length) | 0;
   b.reset(p[0], p[1], a, len);
   b.buildSegs();
-  b.ai = b.ai || {}; b.ai.t = 0; b.ai.boostT = 0; b.ai.wander = Math.random() * TAU;
+  b.ai = {}; b.ai.t = 0; b.ai.boostT = 0; b.ai.wander = Math.random() * TAU;
   b.ai.huntT = 0; b.ai.prey = null;
 }
 function makeBots() {
@@ -420,123 +420,592 @@ window.addEventListener("keydown", function (e) { keys[e.code] = true; if (e.cod
 window.addEventListener("keyup", function (e) { keys[e.code] = false; });
 
 // ---------------- AI ----------------
-var eliteBuf = [];
-function eliteDanger(b, offset) {
-  var turn = 4.6 - Math.min(2.2, b.len / 900);
-  var a = b.a, x = b.x, y = b.y, target = b.a + offset, danger = 0;
-  var speed = Math.max(BASE_SPEED, b.speed || BASE_SPEED), step = .1;
-  var safe = b.radius() * .75 + 16;
-  for (var k = 1; k <= 9; k++) {
-    a += clamp(angDiff(a, target), -turn * step, turn * step);
-    x += Math.cos(a) * speed * step; y += Math.sin(a) * speed * step;
-    var weight = 1 / (1 + (k - 1) * .35);
-    if (Math.hypot(x, y) > ARENA - 120) danger += 30 * weight;
-    bodyHash.query(x, y, safe + MAX_SNAKE_RADIUS * 0.85, eliteBuf);
-    for (var i = 0; i < eliteBuf.length; i++) {
-      var sg = eliteBuf[i]; if (sg.s === b) continue;
-      if (Math.hypot(sg.x - x, sg.y - y) < safe + sg.r) { danger += 20 * weight; break; }
+var aiFoodBuf = [], aiRivals = [];
+var AI_C = 160;
+var aiWorld = new Map(), aiWorldDirty = true, aiSelf = null, aiHR = 0;
+var AI_OFFSETS = [0, -.32, .32, -.65, .65, -1.0, 1.0, -1.4, 1.4, -1.9, 1.9, -2.5, 2.5];
+
+// One shared obstacle grid per frame, used by every bot.
+var aiWorldPool = [];
+function aiBuildWorld() {
+  aiWorld.clear();
+  var used = 0;
+  for (var i = 0; i < snakes.length; i++) {
+    var s = snakes[i]; if (s.dead) continue;
+    var r = s.radius() * .85 + 5, n = s.drawn;
+    for (var k = 2; k < n; k++) {
+      if (k % 3 !== 2 && k !== n - 1) continue;
+      var x = s.segs[k * 2], y = s.segs[k * 2 + 1];
+      var key = Math.floor(x / AI_C) * 100003 + Math.floor(y / AI_C);
+      var arr = aiWorld.get(key);
+      var item = aiWorldPool[used];
+      if (!item) { item = { x: 0, y: 0, r: 0, s: null }; aiWorldPool[used] = item; }
+      used++;
+      item.x = x; item.y = y; item.r = r; item.s = s;
+      if (arr) arr.push(item); else aiWorld.set(key, [item]);
     }
   }
-  return danger;
+  aiWorldDirty = false;
 }
-function eliteThink(b) {
-  var ai = b.ai;
-  if (ai.t > 0) return;
-  ai.t = .08;
-  var desired = b.a, urgent = false, chase = false;
-  foodHash.query(b.x, b.y, 650, qbuf);
-  var best = null, bs = 0;
-  for (var k = 0; k < qbuf.length; k++) {
-    var f = qbuf[k]; if (f.dead) continue;
-    var dd = Math.hypot(f.x - b.x, f.y - b.y) + 1;
-    var fa = Math.atan2(f.y - b.y, f.x - b.x);
-    var sc = (f.v * (f.big ? 3 : 1)) / (dd * (1 + Math.abs(angDiff(b.a, fa)) * .5));
-    if (sc > bs) { bs = sc; best = f; }
-  }
-  if (best) desired = Math.atan2(best.y - b.y, best.x - b.x);
-  else {
-    if (Math.hypot(b.x, b.y) > ARENA - 1000) ai.wander = Math.atan2(-b.y, -b.x);
-    else ai.wander += (Math.random() - .5) * .3;
-    desired = ai.wander;
-  }
 
-  // occasionally cut across the path of a nearby smaller snake
-  ai.huntT = (ai.huntT || 0) - .08;
-  if (ai.huntT <= 0) {
-    ai.prey = null;
-    if (Math.random() < .35) {
-      var pd = 380;
-      for (var i = 0; i < snakes.length; i++) {
-        var o = snakes[i]; if (o === b || o.dead || o.len >= b.len * .8) continue;
-        var od = Math.hypot(o.x - b.x, o.y - b.y);
-        if (od < pd && od > 80 && Math.abs(angDiff(b.a, Math.atan2(o.y - b.y, o.x - b.x))) < 1.2) { pd = od; ai.prey = o; }
+function aiCollect(b) {
+  if (aiWorldDirty) aiBuildWorld();
+  aiSelf = b; aiHR = b.radius() * .75;
+  aiRivals.length = 0;
+  for (var j = 0; j < snakes.length; j++) {
+    var o = snakes[j]; if (o === b || o.dead) continue;
+    var ox = o.x - b.x, oy = o.y - b.y;
+    if (ox * ox + oy * oy < 1050 * 1050) {
+      var sp = o.speed || BASE_SPEED;
+      if (o.remote || o.shared) sp = o.boost ? BOOST_SPEED : BASE_SPEED;
+      aiRivals.push({ s: o, x: o.x, y: o.y, dx: Math.cos(o.a), dy: Math.sin(o.a), sp: sp, r: o.radius() });
+    }
+  }
+}
+
+// Clearance between the bot's head and the nearest other body.
+function aiGap(x, y, hr) {
+  var reach = MAX_SNAKE_RADIUS * .85 + 5 + aiHR + 24;
+  var x0 = Math.floor((x - reach) / AI_C), x1 = Math.floor((x + reach) / AI_C);
+  var y0 = Math.floor((y - reach) / AI_C), y1 = Math.floor((y + reach) / AI_C);
+  var best = 200;
+  for (var gy = y0; gy <= y1; gy++) {
+    for (var gx = x0; gx <= x1; gx++) {
+      var arr = aiWorld.get(gx * 100003 + gy);
+      if (!arr) continue;
+      for (var n = 0; n < arr.length; n++) {
+        var o = arr[n]; if (o.s === aiSelf) continue;
+        var dx = o.x - x, dy = o.y - y;
+        var rad = o.r + aiHR, lim = rad + 24;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < lim * lim) {
+          var gap = Math.sqrt(d2) - rad;
+          if (gap < best) best = gap;
+        }
       }
     }
-    ai.huntT = ai.prey ? 1.2 : 1.5;
   }
-  var prey = ai.prey;
-  if (prey && !prey.dead && snakes.indexOf(prey) >= 0 && Math.hypot(prey.x - b.x, prey.y - b.y) < 550) {
-    var lead = Math.min(.8, Math.hypot(prey.x - b.x, prey.y - b.y) / BASE_SPEED);
-    var tx = prey.x + Math.cos(prey.a) * (prey.speed || BASE_SPEED) * (lead + .35);
-    var ty = prey.y + Math.sin(prey.a) * (prey.speed || BASE_SPEED) * (lead + .35);
-    desired = Math.atan2(ty - b.y, tx - b.x);
-    chase = true;
-  }
-  if (Math.hypot(b.x, b.y) > ARENA - 400) {
-    desired = Math.atan2(-b.y, -b.x); urgent = true; chase = false;
-  }
+  return best;
+}
 
-  var direct = angDiff(b.a, desired);
-  var offsets = [clamp(direct, -2.6, 2.6), 0, -.4, .4, -.8, .8, -1.3, 1.3, -1.9, 1.9, -2.6, 2.6];
-  var bestOffset = 0, bestCost = Infinity, bestDanger = 0;
-  for (var j = 0; j < offsets.length; j++) {
-    var off = offsets[j], danger = eliteDanger(b, off);
-    var cost = danger * 10 + Math.abs(angDiff(b.a + off, desired)) * (urgent ? 1.5 : 1) + Math.abs(off) * .15;
-    if (cost < bestCost) { bestCost = cost; bestOffset = off; bestDanger = danger; }
+function aiPath(b, target, speed, foodList) {
+  var turn = 4.6 - Math.min(2.2, b.len / 900);
+  var br = b.radius(), a = b.a, x = b.x, y = b.y, hr = br * .75;
+  var danger = 0, eaten = 0, h = .14;
+  var steps = speed > 260 ? 7 : 8;
+  for (var k = 1; k <= steps; k++) {
+    a += clamp(angDiff(a, target), -turn * h, turn * h);
+    x += Math.cos(a) * speed * h; y += Math.sin(a) * speed * h;
+    var t = k * h, weight = 1 / (1 + (k - 1) * .28);
+    var wall = ARENA - Math.sqrt(x * x + y * y) - br * .5;
+    if (wall < 0) return { danger: 1000 + (steps - k) * 100, eaten: eaten };
+    if (wall < 150) danger += (150 - wall) / 150 * 1.2 * weight;
+    var gap = aiGap(x, y, hr);
+    if (gap < 3) return { danger: 1000 + (steps - k) * 100, eaten: eaten };
+    if (gap < 24) danger += (24 - gap) / 24 * .45 * weight;
+
+    // Anticipate where nearby heads are going, and the body they will leave behind.
+    for (var j = 0; j < aiRivals.length; j++) {
+      var o = aiRivals[j];
+      var rx = x - o.x, ry = y - o.y;
+      var reach = o.sp * t + o.r + hr + 30;
+      if (rx * rx + ry * ry > reach * reach) continue;
+      var along = rx * o.dx + ry * o.dy;
+      var u = clamp(along, 0, o.sp * t);
+      var ex = rx - o.dx * u, ey = ry - o.dy * u;
+      var need = o.r * .85 + hr + 8;
+      var d2 = ex * ex + ey * ey;
+      if (d2 < need * need) {
+        // Early predicted collisions are more certain than later ones.
+        danger += (k <= 3 ? 180 : k <= 5 ? 35 : 12) * weight;
+        break;
+      }
+    }
+    if (foodList) {
+      var eatR = br + 12;
+      for (var f = 0; f < foodList.length; f++) {
+        var fd = foodList[f];
+        if (fd.dead || fd.aiSeen === aiPass) continue;
+        var fx = fd.x - x, fy = fd.y - y;
+        if (fx * fx + fy * fy < eatR * eatR) {
+          fd.aiSeen = aiPass;
+          eaten += Math.min(fd.v, 12) * (fd.loot ? 1.5 : 1);
+        }
+      }
+    }
   }
-  b.ta = b.a + bestOffset;
-  var aligned = Math.abs(bestOffset) < .35;
-  var wantBoost = chase || (best && best.big && Math.hypot(best.x - b.x, best.y - b.y) < 300);
-  ai.boostClock = (ai.boostClock || 0) + .08;
-  b.boost = !!(wantBoost && aligned && bestDanger === 0 && !urgent && b.len > 300 && (ai.boostClock % 3) < .6);
+  // Look a little farther ahead to avoid steering into pockets and corners.
+  var open = 0;
+  for (var q = -1; q <= 1; q++) {
+    var qa = a + q * .85;
+    var qx = x + Math.cos(qa) * 115, qy = y + Math.sin(qa) * 115;
+    if (qx * qx + qy * qy < (ARENA - 60) * (ARENA - 60) && aiGap(qx, qy, hr) > 3) open++;
+  }
+  if (open === 0) danger += 65;
+  else if (open === 1) danger += .8;
+  return { danger: danger, eaten: eaten };
+}
+var aiPass = 0;
+
+function aiFoodSafe(b, f) {
+  var hr = b.radius() * .75;
+  if (aiGap(f.x, f.y, hr) < 8) return false;
+  if (Math.hypot(f.x, f.y) > ARENA - 100) return false;
+  var dx = f.x - b.x, dy = f.y - b.y, d = Math.sqrt(dx * dx + dy * dy);
+  var n = Math.min(6, Math.ceil(d / 110));
+  for (var i = 1; i < n; i++) {
+    var u = i / n;
+    if (aiGap(b.x + dx * u, b.y + dy * u, hr) < 0) return false;
+  }
+  return true;
+}
+
+// Food inside a snake's turning circle cannot be reached by turning directly toward it.
+function aiInsideTurn(b, x, y) {
+  var speed = Math.max(BASE_SPEED, b.speed || BASE_SPEED);
+  var turn = 4.6 - Math.min(2.2, b.len / 900);
+  var radius = speed / turn;
+  var nx = -Math.sin(b.a) * radius, ny = Math.cos(b.a) * radius;
+  var limit = radius - (b.radius() + 6) * .35;
+  var l = Math.hypot(x - b.x - nx, y - b.y - ny);
+  var r = Math.hypot(x - b.x + nx, y - b.y + ny);
+  return l < limit || r < limit;
+}
+
+function aiChooseFood(b, list) {
+  var ai = b.ai, candidates = [];
+  var current = ai.food;
+  for (var i = 0; i < list.length; i++) {
+    var f = list[i]; if (f.dead) continue;
+    var dx = f.x - b.x, dy = f.y - b.y;
+    var d = Math.sqrt(dx * dx + dy * dy);
+    var turn = Math.abs(angDiff(b.a, Math.atan2(dy, dx)));
+    var value = Math.min(f.v, 15) * (f.loot ? 1.8 : f.big ? 1.25 : 1);
+    var cost = d + 35 + turn * (35 + d * .18);
+    var score = (2.5 + value) / cost;
+    if (f === current && Math.abs(f.x - ai.fx) < 80 && Math.abs(f.y - ai.fy) < 80) score *= 1.15;
+    if (d < 220 && aiInsideTurn(b, f.x, f.y)) score *= .08;
+    candidates.push({ f: f, score: score, d: d });
+  }
+  candidates.sort(function (p, q) { return q.score - p.score; });
+
+  // Prefer a route that picks up a whole line or cluster, especially dropped loot.
+  var best = null, bestScore = 0;
+  var count = Math.min(10, candidates.length);
+  for (var c = 0; c < count; c++) {
+    var cand = candidates[c], cf = cand.f;
+    if (!aiFoodSafe(b, cf)) continue;
+    var ang = Math.atan2(cf.y - b.y, cf.x - b.x);
+    var ux = Math.cos(ang), uy = Math.sin(ang), cluster = 0;
+    var width = b.radius() + 30;
+    for (var j = 0; j < list.length; j++) {
+      var other = list[j]; if (other === cf || other.dead) continue;
+      var ox = other.x - b.x, oy = other.y - b.y;
+      var along = ox * ux + oy * uy;
+      if (along < 0 || along > cand.d + 220) continue;
+      var side = Math.abs(ox * uy - oy * ux);
+      if (side < width) cluster += Math.min(other.v, 10) * (other.loot ? 1.5 : 1);
+    }
+    var sc = cand.score * (1 + Math.min(cluster, 30) * .06);
+    // Leave contested food to a snake that is clearly closer, unless it is very valuable.
+    for (var r = 0; r < aiRivals.length; r++) {
+      var rv = aiRivals[r];
+      var rdx = cf.x - rv.x, rdy = cf.y - rv.y;
+      var rd2 = rdx * rdx + rdy * rdy;
+      if (rd2 < cand.d * cand.d * .3 && rd2 < 150 * 150) {
+        sc *= cf.loot ? .8 : .65;
+        break;
+      }
+    }
+    if (sc > bestScore) { bestScore = sc; best = cf; }
+  }
+  ai.food = best;
+  if (best) { ai.fx = best.x; ai.fy = best.y; }
+  return best;
+}
+
+function aiSpeed(o) {
+  if (o.remote || o.shared) return o.boost ? BOOST_SPEED : BASE_SPEED;
+  return o.speed || BASE_SPEED;
+}
+
+function aiIntercept(b, o) {
+  var sp = aiSpeed(o), turn = 4.6 - Math.min(2.2, b.len / 900);
+  var ox = Math.cos(o.a), oy = Math.sin(o.a);
+  var canBoost = b.len > 24;
+  for (var t = .3; t <= 1.65; t += .15) {
+    var px = o.x + ox * sp * t, py = o.y + oy * sp * t;
+    if (Math.hypot(px, py) > ARENA - 180) return null;
+    var dx = px - b.x, dy = py - b.y, d = Math.sqrt(dx * dx + dy * dy);
+    var angle = Math.atan2(dy, dx), diff = Math.abs(angDiff(b.a, angle));
+    if (diff > 2.05) continue;
+    var delay = diff / turn * .65;
+    var normal = Math.max(0, d - 12) / BASE_SPEED + delay;
+    var fast = Math.max(0, d - 12) / BOOST_SPEED + delay + .08;
+    // Arrive slightly before the other snake so our body is already across its path.
+    if (normal <= t - .04) return { x: px, y: py, t: t, boost: false };
+    if (canBoost && fast <= t - .06) return { x: px, y: py, t: t, boost: true };
+  }
+  return null;
+}
+
+function aiChoosePrey(b) {
+  var ai = b.ai, best = null, bestScore = Infinity;
+  var weak = b.tier === 'weak', elite = b.tier === 'elite';
+  var range = weak ? 380 : elite ? 720 : 580;
+  for (var i = 0; i < aiRivals.length; i++) {
+    var o = aiRivals[i].s;
+    var dx = o.x - b.x, dy = o.y - b.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 45 || d > range) continue;
+    var human = !o.bot;
+    var attackers = 0;
+    for (var j = 0; j < snakes.length; j++) {
+      var other = snakes[j];
+      if (other !== b && other.bot && !other.dead && other.ai && other.ai.prey === o) attackers++;
+    }
+    if (attackers >= (human ? 2 : 1)) continue;
+
+    var encircle = b.len >= 130 && b.len > o.len * 1.7 && d < 480;
+    var hit = aiIntercept(b, o);
+    if (!hit && !encircle) continue;
+    var score = d;
+    if (hit) {
+      score += hit.t * 100 + (hit.boost ? 70 : 0);
+      score += Math.abs(angDiff(b.a, Math.atan2(hit.y - b.y, hit.x - b.x))) * 90;
+    } else score += 120;
+    if (o.len < b.len) score -= 60;
+    if (encircle) score -= 100;
+    if (human) score -= 35;
+    if (score < bestScore) { bestScore = score; best = o; }
+  }
+  if (best) {
+    ai.prey = best;
+    ai.preyLife = best.lbLife;
+    ai.huntT = 0;
+    ai.cross = false;
+    ai.trap = b.len >= 130 && b.len > best.len * 1.7;
+    ai.mode = ai.trap && !aiIntercept(b, best) ? 'chase' : 'cut';
+    // Keep the turning direction that requires the least initial change.
+    var radial = Math.atan2(b.y - best.y, b.x - best.x);
+    ai.side = Math.abs(angDiff(b.a, radial + Math.PI / 2)) <= Math.abs(angDiff(b.a, radial - Math.PI / 2)) ? 1 : -1;
+    var sx = -Math.sin(best.a), sy = Math.cos(best.a);
+    ai.crossSide = ((b.x - best.x) * sx + (b.y - best.y) * sy) >= 0 ? 1 : -1;
+  }
+}
+
+function aiEndHunt(b, cooldown) {
+  var ai = b.ai;
+  ai.prey = null; ai.mode = 'food'; ai.cross = false;
+  ai.cool = cooldown;
+  ai.foodT = 0;
 }
 
 function botThink(b, dt) {
-  var ai = b.ai; ai.t -= dt;
-  if (b.tier === 'elite') { eliteThink(b); return; }
-  var weak = b.tier === 'weak';
-  var r = b.radius();
-  // wall avoid
-  var d = Math.hypot(b.x, b.y);
-  if (d > ARENA - 260) { b.ta = Math.atan2(-b.y, -b.x); b.boost = false; return; }
-  // danger: look ahead for other bodies
-  var look = (70 + r * 3) * (weak ? .8 : 1);
-  var ax = b.x + Math.cos(b.a) * look, ay = b.y + Math.sin(b.a) * look;
-  bodyHash.query(ax, ay, Math.max(look * 0.8, look * 0.7 + MAX_SNAKE_RADIUS * 0.85), qbuf2);
-  var danger = null;
-  for (var i = 0; i < qbuf2.length; i++) { var sg = qbuf2[i]; if (sg.s === b) continue; if (Math.hypot(sg.x - ax, sg.y - ay) < look * 0.7 + sg.r) { danger = sg; break; } }
-  if (danger) {
-    // turn away from danger
-    var away = Math.atan2(ay - danger.y, ax - danger.x);
-    var left = b.a + 1.2, right = b.a - 1.2;
-    b.ta = Math.abs(angDiff(left, away)) < Math.abs(angDiff(right, away)) ? left : right;
-    b.boost = false;
-    return;
+  if (!b.ai) b.ai = { t: 0, boostT: 0, wander: b.a, huntT: 0, prey: null };
+  var ai = b.ai;
+  ai.since = (ai.since || 0) + dt;
+  ai.t -= dt;
+  ai.cool = (ai.cool || 0) - dt;
+  ai.foodT = (ai.foodT || 0) - dt;
+  ai.boostClock = (ai.boostClock || 0) + dt;
+  if (ai.prey) ai.huntT = (ai.huntT || 0) + dt;
+
+  // React immediately if the current heading is about to hit another snake.
+  if (ai.t > 0) {
+    if (ai.since < .08) return;
+    var sp0 = Math.max(BASE_SPEED, b.speed || BASE_SPEED);
+    var lx = b.x + Math.cos(b.a) * sp0 * .22, ly = b.y + Math.sin(b.a) * sp0 * .22;
+    var urgentHit = false, hr0 = b.radius() * .75;
+    bodyHash.query(lx, ly, hr0 + MAX_SNAKE_RADIUS * .85 + 8, qbuf2);
+    for (var z = 0; z < qbuf2.length; z++) {
+      var zz = qbuf2[z]; if (zz.s === b || zz.s.dead) continue;
+      var zx = zz.x - lx, zy = zz.y - ly, zr = zz.r + hr0 + 5;
+      if (zx * zx + zy * zy < zr * zr) { urgentHit = true; break; }
+    }
+    if (!urgentHit) {
+      if (ai.mode === 'food' && ai.safeFood && ai.food && !ai.food.dead &&
+          Math.abs(ai.food.x - ai.fx) < 80 && Math.abs(ai.food.y - ai.fy) < 80) {
+        var track = Math.atan2(ai.food.y - b.y, ai.food.x - b.x);
+        if (Math.abs(angDiff(b.ta, track)) < .45) b.ta = track;
+      }
+      return;
+    }
   }
-  if (ai.t > 0) return;
-  ai.t = weak ? 0.3 + Math.random() * 0.25 : 0.12 + Math.random() * 0.15;
-  // seek nearest valuable food
-  foodHash.query(b.x, b.y, weak ? 250 : 380, qbuf);
-  var best = null, bs = 0;
-  for (var k = 0; k < qbuf.length; k++) { var f = qbuf[k]; if (f.dead) continue; var dd = Math.hypot(f.x - b.x, f.y - b.y) + 1; var sc = (f.v * (f.big ? 3 : 1)) / dd; if (sc > bs) { bs = sc; best = f; } }
-  if (best) b.ta = Math.atan2(best.y - b.y, best.x - b.x) + (weak ? (Math.random() - .5) * .5 : 0);
-  else { ai.wander += (Math.random() - 0.5) * 0.8; b.ta = ai.wander; }
-  // occasional boost toward big loot
-  ai.boostT -= 0.2;
-  if (best && best.big && b.len > 30 && Math.random() < 0.25) { b.boost = true; ai.boostT = 1; }
-  else if (ai.boostT <= 0) b.boost = false;
-  // cut off: boost if a smaller snake head is in front nearby
-  if (b.len > 60 && Math.random() < 0.01) b.boost = true;
+
+  var weak = b.tier === 'weak', elite = b.tier === 'elite';
+  var interval = weak ? .18 : elite ? .12 : .14;
+  ai.t = interval;
+  ai.since = 0;
+  aiCollect(b);
+
+  var sense = weak ? 520 : elite ? 800 : 680;
+  var food = ai.food;
+  var refreshFood = !food || food.dead || ai.foodT <= 0 || Math.abs(food.x - ai.fx) >= 80 || Math.abs(food.y - ai.fy) >= 80;
+  var list = ai.foodList || [];
+  if (refreshFood) {
+  foodHash.query(b.x, b.y, sense, aiFoodBuf);
+  var list = [];
+  for (var i = 0; i < aiFoodBuf.length; i++) {
+    var f = aiFoodBuf[i]; if (f.dead) continue;
+    var fdx = f.x - b.x, fdy = f.y - b.y;
+    if (fdx * fdx + fdy * fdy <= sense * sense) list.push(f);
+  }
+  if (!list.length) {
+    foodHash.query(b.x, b.y, 1500, aiFoodBuf);
+    for (var wi = 0; wi < aiFoodBuf.length; wi++) if (!aiFoodBuf[wi].dead) list.push(aiFoodBuf[wi]);
+  }
+    food = aiChooseFood(b, list);
+    ai.foodT = .3;
+    ai.foodList = list;
+  }
+
+  var prey = ai.prey;
+  if (prey) {
+    var pd = Math.hypot(prey.x - b.x, prey.y - b.y);
+    var maxHunt = ai.trap ? 4.5 : 2.4;
+    var respawned = prey.lbLife !== ai.preyLife;
+    if (prey.dead || respawned || snakes.indexOf(prey) < 0 || pd > 950 || ai.huntT > maxHunt) {
+      var died = prey.dead || respawned;
+      aiEndHunt(b, died ? 1.0 : weak ? 3.5 : elite ? 1.2 : 1.8);
+      prey = null;
+      if (died) {
+        foodHash.query(b.x, b.y, sense, aiFoodBuf);
+        list = aiFoodBuf.filter(function (ff) { return !ff.dead; });
+        food = aiChooseFood(b, list);
+      }
+    }
+  }
+  if (!prey && ai.cool <= 0) {
+    // Don't abandon a rich pile of loot for a distant fight.
+    var rich = food && food.loot && Math.hypot(food.x - b.x, food.y - b.y) < 300;
+    if (!rich) {
+      aiChoosePrey(b);
+      prey = ai.prey;
+      if (!prey) ai.cool = weak ? .8 : .4;
+    } else ai.cool = .3;
+  }
+
+  var desired = b.a, attackBoost = false, hunting = false;
+  if (prey) {
+    var ps = aiSpeed(prey), pdx = Math.cos(prey.a), pdy = Math.sin(prey.a);
+    if (ai.mode === 'chase') {
+      // Overtake a smaller snake along its side before cutting across its path.
+      var sideC = ai.crossSide || 1;
+      var lateral = prey.radius() + b.radius() + 105;
+      var aheadC = (b.x - prey.x) * pdx + (b.y - prey.y) * pdy;
+      var chaseX = prey.x + pdx * (ps * 1.1 + 100) - pdy * sideC * lateral;
+      var chaseY = prey.y + pdy * (ps * 1.1 + 100) + pdx * sideC * lateral;
+      desired = Math.atan2(chaseY - b.y, chaseX - b.x);
+      hunting = true;
+      attackBoost = b.len > 60;
+      if (aiIntercept(b, prey)) ai.mode = 'cut';
+      else if (ai.huntT > 1.8 || aheadC < -350) {
+        aiEndHunt(b, 1.8); hunting = false; attackBoost = false;
+      }
+    } else if (ai.mode === 'circle') {
+      // Curl around the smaller snake after crossing in front of it.
+      var cx = prey.x + pdx * ps * .65, cy = prey.y + pdy * ps * .65;
+      var rx = b.x - cx, ry = b.y - cy, rd = Math.hypot(rx, ry);
+      var radial = Math.atan2(ry, rx);
+      var orbit = Math.max(85 + b.radius(), Math.min(230, b.len * SEG_STEP / TAU * .65));
+      orbit *= 1 - Math.min(.2, Math.max(0, ai.huntT - 1) * .06);
+      var inward = clamp((rd - orbit) / 120, -.5, 1.0);
+      desired = radial + ai.side * (Math.PI / 2 + inward);
+      hunting = true;
+      attackBoost = b.len > 80 && rd > orbit + 60;
+
+      // If the smaller snake escapes the loop, try to cut it off again.
+      if (rd > orbit + 230) {
+        ai.mode = 'cut'; ai.cross = false;
+      }
+    } else {
+      var nx = -pdy, ny = pdx;
+      var sideNow = (b.x - prey.x) * nx + (b.y - prey.y) * ny;
+      var ahead = (b.x - prey.x) * pdx + (b.y - prey.y) * pdy;
+      if (ai.cross && ahead < -prey.radius() && sideNow * ai.crossSide > 0) {
+        aiEndHunt(b, 1.0);
+      } else if (ai.cross) {
+        // Continue across to the far side, leaving a barrier in front of the target.
+        var far = prey.radius() + b.radius() + 95;
+        var crossLead = ai.trap ? Math.max(ps * .55 + 45, ahead + 20) : ps * .55 + 45;
+        var tx = prey.x + pdx * crossLead - nx * ai.crossSide * far;
+        var ty = prey.y + pdy * crossLead - ny * ai.crossSide * far;
+        desired = Math.atan2(ty - b.y, tx - b.x);
+        hunting = true;
+        if (sideNow * ai.crossSide < -far * .65) {
+          if (ai.trap && b.len >= 130 && b.len > prey.len * 1.7) {
+            ai.mode = 'circle';
+            var wr = Math.atan2(b.y - prey.y, b.x - prey.x);
+            ai.side = Math.abs(angDiff(b.a, wr + Math.PI / 2)) <= Math.abs(angDiff(b.a, wr - Math.PI / 2)) ? 1 : -1;
+          } else {
+            aiEndHunt(b, weak ? 3 : elite ? 1.1 : 1.6);
+            hunting = false;
+          }
+        }
+      } else {
+        var hit = aiIntercept(b, prey);
+        var clearance = prey.radius() + b.radius();
+        if (ai.trap && ahead > clearance + 55 && Math.abs(sideNow) < 330) {
+          ai.cross = true;
+          ai.crossSide = sideNow >= 0 ? 1 : -1;
+          var crossX = prey.x + pdx * Math.max(ahead * .65, ps * .45) - nx * ai.crossSide * (clearance + 120);
+          var crossY = prey.y + pdy * Math.max(ahead * .65, ps * .45) - ny * ai.crossSide * (clearance + 120);
+          desired = Math.atan2(crossY - b.y, crossX - b.x);
+          hunting = true;
+          attackBoost = b.len > 60;
+        } else if (hit) {
+          var hd = Math.hypot(hit.x - b.x, hit.y - b.y);
+          ai.crossSide = sideNow >= 0 ? 1 : -1;
+          var crossDist = prey.radius() + b.radius() + 100;
+          if (hd < crossDist + 35 || (ahead > 0 && Math.abs(sideNow) < crossDist && ahead < ps * 1.1)) {
+            ai.cross = true;
+            var ex = hit.x - nx * ai.crossSide * crossDist;
+            var ey = hit.y - ny * ai.crossSide * crossDist;
+            desired = Math.atan2(ey - b.y, ex - b.x);
+          } else desired = Math.atan2(hit.y - b.y, hit.x - b.x);
+          hunting = true;
+          attackBoost = hit.boost || (ai.cross && b.len > 35 && hit.t < .7);
+        } else {
+          aiEndHunt(b, weak ? 2.5 : 1.0);
+        }
+      }
+    }
+  }
+
+  if (!hunting) {
+    if (food && !food.dead) {
+      desired = Math.atan2(food.y - b.y, food.x - b.x);
+      if (aiInsideTurn(b, food.x, food.y)) {
+        // Move forward out of the tight turn, then come back around.
+        var sideF = angDiff(b.a, desired) >= 0 ? 1 : -1;
+        desired = b.a + sideF * .15;
+      }
+      ai.mode = 'food';
+    } else {
+      // No visible food: head toward a more central area or the nearest group of snakes.
+      var nearest = null, nd = Infinity;
+      for (var ni = 0; ni < snakes.length; ni++) {
+        var ns = snakes[ni]; if (ns === b || ns.dead) continue;
+        var ndx = ns.x - b.x, ndy = ns.y - b.y, nd2 = ndx * ndx + ndy * ndy;
+        if (nd2 < nd) { nd = nd2; nearest = ns; }
+      }
+      if (nearest && nd < 2500 * 2500) desired = Math.atan2(nearest.y - b.y, nearest.x - b.x);
+      else if (Math.hypot(b.x, b.y) > ARENA * .55) desired = Math.atan2(-b.y, -b.x);
+      else desired = b.a;
+      ai.mode = 'search';
+    }
+  }
+
+  // Large snakes gain a lead along the side, then commit to crossing.
+  if (hunting && prey && ai.trap && ai.mode === 'cut') {
+    var fpX = Math.cos(prey.a), fpY = Math.sin(prey.a);
+    var relX = b.x - prey.x, relY = b.y - prey.y;
+    var leadNow = relX * fpX + relY * fpY;
+    var latNow = -relX * fpY + relY * fpX;
+    var sideNow2 = latNow >= 0 ? 1 : -1;
+    var spacing = b.radius() + prey.radius() + 55;
+    var neededLead = spacing + 35;
+    if (ai.cross) {
+      attackBoost = b.len > 40;
+    } else if (leadNow >= neededLead && Math.abs(latNow) < 400) {
+      ai.cross = true;
+      ai.crossSide = sideNow2;
+      var cutAhead = Math.max(leadNow, aiSpeed(prey) * .65);
+      var cutX = prey.x + fpX * cutAhead + fpY * sideNow2 * (spacing + 60);
+      var cutY = prey.y + fpY * cutAhead - fpX * sideNow2 * (spacing + 60);
+      desired = Math.atan2(cutY - b.y, cutX - b.x);
+      attackBoost = b.len > 40;
+    } else if (leadNow < neededLead && Math.abs(latNow) < 350) {
+      var crossing = aiPath(b, desired, Math.max(BASE_SPEED, b.speed || BASE_SPEED), null);
+      if (leadNow < 40 || crossing.danger > 2) {
+        var gainX = prey.x + fpX * (neededLead + aiSpeed(prey) * .5) - fpY * sideNow2 * spacing;
+        var gainY = prey.y + fpY * (neededLead + aiSpeed(prey) * .5) + fpX * sideNow2 * spacing;
+        desired = Math.atan2(gainY - b.y, gainX - b.x);
+        attackBoost = b.len > 40;
+      }
+    }
+  }
+
+  var centerD = Math.hypot(b.x, b.y);
+  if (centerD > ARENA - 480) {
+    var outward = (b.x * Math.cos(desired) + b.y * Math.sin(desired)) / (centerD || 1);
+    if (outward > -.15) {
+      // Curve inward along the boundary instead of making a sudden full reversal.
+      var radialB = Math.atan2(b.y, b.x);
+      var sideB = Math.abs(angDiff(b.a, radialB + Math.PI / 2)) < Math.abs(angDiff(b.a, radialB - Math.PI / 2)) ? 1 : -1;
+      desired = radialB + sideB * (Math.PI / 2 + (centerD > ARENA - 230 ? .85 : .45));
+      if (hunting && centerD > ARENA - 300) {
+        aiEndHunt(b, 1.5); hunting = false; attackBoost = false;
+      }
+    }
+  }
+
+  var direct = angDiff(b.a, desired);
+  var preferred = b.a + clamp(direct, -2.8, 2.8);
+  var candidates = [preferred];
+  if (!hunting) {
+    candidates.push(preferred - .32, preferred + .32);
+  } else {
+    candidates.push(b.a);
+  }
+
+  var speed = Math.max(BASE_SPEED, b.speed || BASE_SPEED);
+  var bestTarget = b.a, bestCost = Infinity, bestResult = null;
+  var nearbyFood = [];
+  if (!hunting) {
+    for (var nf = 0; nf < list.length; nf++) {
+      var lfd = list[nf], ndx2 = lfd.x - b.x, ndy2 = lfd.y - b.y;
+      if (ndx2 * ndx2 + ndy2 * ndy2 < 300 * 300) nearbyFood.push(lfd);
+    }
+  }
+  for (var ci = 0; ci < candidates.length; ci++) {
+    var target = candidates[ci];
+    if (!hunting && ci > 0 && ci <= 2 && candidates.length === 3 &&
+        bestResult && bestResult.danger < .6) continue;
+    var duplicate = false;
+    for (var cj = 0; cj < ci; cj++) if (Math.abs(angDiff(candidates[cj], target)) < .04) { duplicate = true; break; }
+    if (!duplicate) {
+      aiPass++;
+      var result = aiPath(b, target, speed, nearbyFood.length ? nearbyFood : null);
+      var deviation = Math.abs(angDiff(target, desired));
+      var cost = result.danger * 10 + deviation * (hunting ? 1.65 : 1.25);
+      cost += Math.abs(angDiff(b.a, target)) * .16;
+      if (typeof ai.lastTarget === 'number') cost += Math.abs(angDiff(ai.lastTarget, target)) * .08;
+      cost -= Math.min(result.eaten, 20) * (hunting ? .025 : .16);
+      if (cost < bestCost) { bestCost = cost; bestTarget = target; bestResult = result; }
+    }
+    // Only search the full set of directions when the preferred routes are unsafe.
+    if (ci === candidates.length - 1 && candidates.length <= 3 && (!bestResult || bestResult.danger > .6)) {
+      for (var c = 0; c < AI_OFFSETS.length; c++) candidates.push(b.a + AI_OFFSETS[c]);
+      if (typeof ai.lastTarget === 'number') candidates.push(ai.lastTarget);
+    }
+  }
+
+  // If an attack route is unsafe, abandon it and return to collecting food.
+  if (hunting && bestResult && (bestResult.danger >= 100 || Math.abs(angDiff(bestTarget, desired)) > 1.5)) {
+    aiEndHunt(b, 1.2);
+    hunting = false; attackBoost = false;
+  }
+
+  b.ta = bestTarget;
+  ai.lastTarget = bestTarget;
+  ai.safeFood = !hunting && ai.mode === 'food' && !!bestResult && bestResult.danger < .3 &&
+    Math.abs(angDiff(bestTarget, desired)) < .1 && centerD < ARENA - 480;
+
+  var aligned = Math.abs(angDiff(b.a, bestTarget)) < (hunting && ai.trap ? 1.5 : .38);
+  var foodBoost = false;
+  if (!hunting && food && !food.dead && food.big && b.len > 28) {
+    var foodD = Math.hypot(food.x - b.x, food.y - b.y);
+    foodBoost = foodD > 85 && foodD < (food.loot ? 480 : 220) && (food.loot || food.v >= 3);
+  }
+  var reserve = weak ? 20 : 24;
+  var resting = ai.boostClock % 2.6 > (hunting && ai.trap ? 2.2 : 1.65);
+  var wantBoost = (attackBoost || foodBoost) && aligned && !resting && b.len > reserve && bestResult && bestResult.danger < 1.5;
+  if (wantBoost) {
+    var fastPath = aiPath(b, bestTarget, BOOST_SPEED, null);
+    if (fastPath.danger >= 1.5) wantBoost = false;
+  }
+  b.boost = !!wantBoost;
 }
 
 // ---------------- update ----------------
@@ -578,11 +1047,12 @@ function eatFood(s) {
   }
 }
 function rebuildBodyHash() {
+  aiWorldDirty = true;
   bodyHash.clear();
   for (var i = 0; i < snakes.length; i++) {
     var s = snakes[i]; if (s.dead) continue;
     var r = s.radius(), n = s.drawn;
-    for (var k = 2; k < n; k++) bodyHash.add(s.segs[k * 2], s.segs[k * 2 + 1], { x: s.segs[k * 2], y: s.segs[k * 2 + 1], r: r * 0.85, s: s });
+    for (var k = 2; k < n; k++) bodyHash.add(s.segs[k * 2], s.segs[k * 2 + 1], { x: s.segs[k * 2], y: s.segs[k * 2 + 1], r: r * 0.85, s: s, k: k });
   }
 }
 function collisions() {
