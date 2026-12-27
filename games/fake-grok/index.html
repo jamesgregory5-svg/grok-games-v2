@@ -8,6 +8,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Grok · Grok Games</title>
 <link rel="icon" href="../../favicon.ico">
+<link rel="stylesheet" id="gg-crimson-css" href="../../v2/crimson.css?v=2.4.122">
+<script src="../../v2/crimson.js?v=2.4.122"></script>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #0a0c0e; color: #f4f6f8; font-family: Arial, "Helvetica Neue", Helvetica, sans-serif; }
@@ -1168,9 +1170,7 @@ var KB_MATH = [
 var KB_CODE = [
   { k: ["python"], t: "Python basics", a: "**Python basics:**\n- Print: print(\"Hello, world!\")\n- Variables: name = \"James\"; age = 16 (no type declarations)\n- Input: x = input(\"Name? \"); n = int(input(\"Number? \"))\n- If: if x > 5: ... elif x == 5: ... else: ... (indentation matters!)\n- Loops: for i in range(5): ...   /   while x < 10: ...\n- Functions: def add(a, b): return a + b\n- Lists: nums = [1, 2, 3]; nums.append(4); len(nums)\n- Dictionaries: d = {\"a\": 1}; d[\"a\"]\n- Comments start with #.\nExample loop: for i in range(1, 6): print(i) prints 1 through 5." },
   { k: ["javascript", "js"], t: "JavaScript basics", a: "**JavaScript basics:**\n- Print to console: console.log(\"Hello!\");\n- Variables: let x = 5; const PI = 3.14; (var is older)\n- Functions: function add(a, b) { return a + b; } or const add = (a, b) => a + b;\n- If: if (x > 5) { ... } else if (x === 5) { ... } else { ... } (=== checks value and type)\n- Loops: for (let i = 0; i < 5; i++) { ... } / while (x < 10) { ... }\n- Arrays: let a = [1, 2, 3]; a.push(4); a.length\n- Objects: let p = { name: \"James\" }; p.name\n- DOM: document.getElementById(\"btn\").addEventListener(\"click\", () => alert(\"Hi\"));\nRuns in every browser — like this chat!" },
-  { k: ["html", "css", "html/css"], t: "HTML & CSS basics", a: "**HTML** gives a page structure; **CSS** styles it.\nHTML skeleton:\n\n<!DOCTYPE html>\n<html>\n  <head><title>My Page</title><link rel="stylesheet" id="gg-crimson-css" href="../../v2/crimson.css?v=2.4.122">
-<script src="../../v2/crimson.js?v=2.4.122"></script>
-</head>\n  <body>\n    <h1>Hello</h1>\n    <p>A paragraph.</p>\n    <a href=\"https://example.com\">Link</a>\n    <img src=\"pic.png\" alt=\"pic\">\n    <button>Click</button>\n  </body>\n</html>\n\nCommon tags: h1–h6, p, a, img, div, span, ul/li, button, input, form.\nCSS: \nh1 { color: blue; font-size: 32px; }\n.card { border: 1px solid #ccc; padding: 10px; }\n#main { background: black; }\n\nSelectors: tag (h1), class (.card), id (#main). Link CSS with <link rel=\"stylesheet\" href=\"style.css\">." },
+  { k: ["html", "css", "html/css"], t: "HTML & CSS basics", a: "**HTML** gives a page structure; **CSS** styles it.\nHTML skeleton:\n\n<!DOCTYPE html>\n<html>\n  <head><title>My Page</title></head>\n  <body>\n    <h1>Hello</h1>\n    <p>A paragraph.</p>\n    <a href=\"https://example.com\">Link</a>\n    <img src=\"pic.png\" alt=\"pic\">\n    <button>Click</button>\n  </body>\n</html>\n\nCommon tags: h1–h6, p, a, img, div, span, ul/li, button, input, form.\nCSS: \nh1 { color: blue; font-size: 32px; }\n.card { border: 1px solid #ccc; padding: 10px; }\n#main { background: black; }\n\nSelectors: tag (h1), class (.card), id (#main). Link CSS with <link rel=\"stylesheet\" href=\"style.css\">." },
   { k: ["coding", "programming", "code basics", "computer science basics"], t: "Coding basics", a: "**Coding basics** — every language has:\n- **Variables** to store data, **data types** (numbers, strings, booleans, lists)\n- **Conditionals** (if/else) to make decisions\n- **Loops** (for/while) to repeat\n- **Functions** to reuse code\n- **Input/output**\nAsk me about **Python**, **JavaScript**, or **HTML/CSS** for syntax examples." }
 ];
 function kbFind(text) {

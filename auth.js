@@ -2006,6 +2006,11 @@
       return new Promise(function (resolve) {
         fbAuth.onAuthStateChanged(function (user) {
           fbUser = user || null;
+          try {
+            var savedTheme = JSON.parse(localStorage.getItem("gg.shopTheme.v1") || "null");
+            if (savedTheme && (!fbUser || savedTheme.uid !== fbUser.uid)) localStorage.removeItem("gg.shopTheme.v1");
+            if (global.GrokSettings) global.GrokSettings.refreshTheme();
+          } catch (e) {}
           if (!fbUser) {
             profileNeeded = false;
             if (getUnlock() && getUnlock().ok) {
@@ -2099,18 +2104,9 @@
   // ---------- GrokSettings (sound/music volume, theme color, mute message notifications) ----------
   (function initSettings() {
     var SETTINGS_KEY = "gg.settings.v1";
+    var SHOP_THEME_KEY = "gg.shopTheme.v1";
     var DEFAULT_COLOR = "#dc2646";
     var DEFAULTS = { sfxVolume: 100, musicVolume: 100, themeColor: DEFAULT_COLOR, muteMessages: false };
-    var PRESETS = [
-      { name: "Crimson Night", color: "#dc2646" },
-      { name: "Cyber Blue", color: "#2563eb" },
-      { name: "Emerald", color: "#10b981" },
-      { name: "Royal Purple", color: "#9333ea" },
-      { name: "Solar Gold", color: "#eab308" },
-      { name: "Sunset Orange", color: "#f97316" },
-      { name: "Hot Pink", color: "#ec4899" },
-      { name: "Ice Cyan", color: "#06b6d4" }
-    ];
     var listeners = [];
     var audioNodes = [];
     var mediaEls = typeof Set === "function" ? new Set() : null;
@@ -2133,7 +2129,7 @@
         return {
           sfxVolume: clamp(p.sfxVolume !== undefined ? p.sfxVolume : DEFAULTS.sfxVolume, 0, 100),
           musicVolume: clamp(p.musicVolume !== undefined ? p.musicVolume : DEFAULTS.musicVolume, 0, 100),
-          themeColor: validHex(p.themeColor || DEFAULT_COLOR),
+          themeColor: DEFAULT_COLOR,
           muteMessages: !!p.muteMessages
         };
       } catch (e) {
@@ -2141,6 +2137,21 @@
       }
     }
     var state = load();
+
+    // Only the XP Shop can select a theme color. Ignore colors saved by the old Settings picker.
+    function purchasedTheme() {
+      try {
+        var t = JSON.parse(localStorage.getItem(SHOP_THEME_KEY) || "null");
+        if (!t || !t.uid || !t.id || typeof t.color !== "string" || !/^#[0-9a-fA-F]{6}$/.test(t.color)) return DEFAULT_COLOR;
+        var current = fbUser ? fbUser.uid : null;
+        if (!current) {
+          var u = getUnlock();
+          current = u && u.uid;
+        }
+        return current && current === t.uid ? t.color.toLowerCase() : DEFAULT_COLOR;
+      } catch (e) { return DEFAULT_COLOR; }
+    }
+    state.themeColor = purchasedTheme();
 
     function hexToRgb(hex) {
       var m = validHex(hex).slice(1);
@@ -2340,6 +2351,7 @@
     }
 
     function applyAll() {
+      state.themeColor = purchasedTheme();
       applyTheme(state.themeColor);
       applyAudio();
       applyMuteMessages();
@@ -2414,8 +2426,8 @@
     applyAll();
 
     global.addEventListener("storage", function (ev) {
-      if (ev && ev.key === SETTINGS_KEY) {
-        state = load();
+      if (ev && (ev.key === SETTINGS_KEY || ev.key === SHOP_THEME_KEY || ev.key === UNLOCK_KEY || ev.key === null)) {
+        if (ev.key === SETTINGS_KEY || ev.key === null) state = load();
         applyAll();
         notify();
       }
@@ -2423,7 +2435,6 @@
 
     var api = {
       DEFAULTS: DEFAULTS,
-      PRESETS: PRESETS,
       get: function () {
         return { sfxVolume: state.sfxVolume, musicVolume: state.musicVolume, themeColor: state.themeColor, muteMessages: state.muteMessages };
       },
@@ -2431,13 +2442,26 @@
         patch = patch || {};
         if (patch.sfxVolume !== undefined) state.sfxVolume = clamp(patch.sfxVolume, 0, 100);
         if (patch.musicVolume !== undefined) state.musicVolume = clamp(patch.musicVolume, 0, 100);
-        if (patch.themeColor !== undefined) state.themeColor = validHex(patch.themeColor);
         if (patch.muteMessages !== undefined) state.muteMessages = !!patch.muteMessages;
         try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state)); } catch (e) {}
         applyAll();
         notify();
         return api.get();
       },
+      syncShopTheme: function (userId, item) {
+        try {
+          var previous = JSON.parse(localStorage.getItem(SHOP_THEME_KEY) || "null");
+          if (userId && item && item.id && /^#[0-9a-fA-F]{6}$/.test(item.color || "")) {
+            var value = JSON.stringify({ uid: userId, id: item.id, color: item.color.toLowerCase() });
+            if (localStorage.getItem(SHOP_THEME_KEY) !== value) localStorage.setItem(SHOP_THEME_KEY, value);
+          } else if (previous && (!userId || previous.uid === userId)) {
+            localStorage.removeItem(SHOP_THEME_KEY);
+          }
+        } catch (e) {}
+        applyAll();
+        notify();
+      },
+      refreshTheme: function () { applyAll(); notify(); },
       onChange: function (fn) {
         if (typeof fn !== "function") return function () {};
         listeners.push(fn);
@@ -2562,7 +2586,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.129";
+    var LOADED = "2.4.130";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -2711,7 +2735,7 @@
       var progressScript = document.createElement("script"); progressScript.src = b + "v2/progress.js?v=2.4.121";
       (document.head || document.documentElement).appendChild(progressScript);
     }
-    var s = document.createElement("script"); s.src = b + "v2/shop.js?v=2.4.129"; s.defer = true;
+    var s = document.createElement("script"); s.src = b + "v2/shop.js?v=2.4.130"; s.defer = true;
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}
 })();

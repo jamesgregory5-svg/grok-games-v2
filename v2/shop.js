@@ -17,8 +17,8 @@
     { id: "tt-citylegend", cat: "account", slot: "title", name: "City Legend", price: 1500, label: "City Legend" },
     { id: "tt-vip", cat: "account", slot: "title", name: "VIP", price: 2000, label: "VIP" },
     { id: "tt-og", cat: "account", slot: "title", name: "OG", price: 3000, label: "OG" },
-    // Account: hub accents
-    { id: "ac-default", cat: "account", slot: "accent", name: "Default Light Blue", price: 0, c: "#4FC3F7", free: true },
+    // Account: site-wide theme colors
+    { id: "ac-default", cat: "account", slot: "accent", name: "Light Blue", price: 800, c: "#4FC3F7" },
     { id: "ac-cyan", cat: "account", slot: "accent", name: "Cyber Cyan", price: 800, c: "#00E5FF" },
     { id: "ac-crimson", cat: "account", slot: "accent", name: "Crimson Stealth", price: 800, c: "#FF3B5C" },
     { id: "ac-emerald", cat: "account", slot: "accent", name: "Emerald Arcade", price: 800, c: "#2FE08A" },
@@ -350,7 +350,30 @@
       db = firebase.database();
       uid = GA.currentUid && GA.currentUid();
       db.ref("shop").on("value", function (s) { all = s.val() || {}; allSubs.forEach(function (f) { try { f(all); } catch (e) {} }); decorate(); }, function () {});
-      if (uid) db.ref("shop/" + uid).on("value", function (s) { var v = s.val() || {}; state = { owned: v.owned || {}, eq: v.eq || {} }; emit(); });
+      if (uid) db.ref("shop/" + uid).on("value", function (s) {
+        var v = s.val() || {}; state = { owned: v.owned || {}, eq: v.eq || {} }; themeLoaded = true; emit();
+      });
+      else syncTheme();
+
+      // Follow account changes so a purchased theme never carries over to another player.
+      if (firebase.auth) firebase.auth().onAuthStateChanged(function (user) {
+        var next = user ? user.uid : null;
+        if (themeOtherRef && next === themeOtherUid) return;
+        if (themeOtherRef) { themeOtherRef.off("value", themeOtherCb); themeOtherRef = null; }
+        themeOtherUid = next;
+        if (!next) {
+          if (window.GrokSettings && GrokSettings.syncShopTheme) GrokSettings.syncShopTheme(null, null);
+        } else if (next !== uid) {
+          themeOtherRef = db.ref("shop/" + next);
+          themeOtherCb = function (snap) {
+            var current = GA.currentUid && GA.currentUid();
+            if (current !== next) return;
+            var v = snap.val() || {}, it = byId[(v.eq || {}).accent];
+            setTheme(next, it && it.slot === "accent" && (v.owned || {})[it.id] ? it : null);
+          };
+          themeOtherRef.on("value", themeOtherCb);
+        } else if (themeLoaded) syncTheme();
+      });
       return { db: db, uid: uid };
     })().catch(function () { return null; });
     return readyP;
@@ -375,13 +398,21 @@
     });
     await db.ref("shop/" + uid + "/owned/" + id).set(true);
     if (!it.unlock) await db.ref("shop/" + uid + "/eq/" + it.slot).set(id);
+    if (it.slot === "accent") {
+      state.owned[id] = true; state.eq.accent = id; themeLoaded = true; emit();
+    }
     return true;
   }
   async function equip(slot, id) {
     var r = await ready(); if (!r || !uid) return false;
     if (id && !owns(id)) return false;
+    if (id && byId[id].slot !== slot) return false;
     if (id) await db.ref("shop/" + uid + "/eq/" + slot).set(id);
     else await db.ref("shop/" + uid + "/eq/" + slot).remove();
+    if (slot === "accent") {
+      if (id) state.eq.accent = id; else delete state.eq.accent;
+      themeLoaded = true; emit();
+    }
     return true;
   }
 
@@ -522,9 +553,23 @@
     cosmeticSprites[id]=out;return out;
   }
 
+  var themeLoaded = false, themeOtherRef = null, themeOtherUid = null, themeOtherCb = null;
+  function setTheme(userId, it) {
+    if (window.GrokSettings && GrokSettings.syncShopTheme)
+      GrokSettings.syncShopTheme(userId, it ? { id: it.id, color: it.c } : null);
+  }
+  function syncTheme() {
+    var GA = window.GrokAuth;
+    var current = GA && GA.currentUid && GA.currentUid();
+    if (!uid || current !== uid) return;
+    var it = equipped("accent");
+    setTheme(uid, it && it.slot === "accent" && state.owned[it.id] ? it : null);
+  }
+
   function applyLocal() {
     applyCosmetics();
     injectCss();
+    if (themeLoaded) syncTheme();
     var acc = equipped("accent"), root = document.documentElement;
     var col = acc ? acc.c : null;
     ["--pink", "--pink2", "--cyan", "--cyan2", "--accent"].forEach(function (v) { if (col) root.style.setProperty(v, col); else root.style.removeProperty(v); });

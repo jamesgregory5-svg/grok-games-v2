@@ -442,7 +442,7 @@
     var names = {};
     sections.forEach(function (sec) { sec[1].forEach(function (c) { names[c[0]] = c[1]; }); });
     var slotNames = {
-      name:"Name colors", title:"Titles", accent:"Hub accent colors", frame:"Profile frames", avatar:"Avatar pictures", avcolor:"Avatar backgrounds",
+      name:"Name colors", title:"Titles", accent:"Theme colors", frame:"Profile frames", avatar:"Avatar pictures", avcolor:"Avatar backgrounds",
       hubbg:"Hub backgrounds", hubcards:"Hub game cards", cursor:"Hub cursors", chatbubble:"Message bubbles",
       felt:"Table felt", back:"Card backs", tankskin:"Tank skins", tanktrail:"Bullet colors",
       hillaura:"Auras", hillko:"KO bursts", hillfighter:"Fighters", cityweapon:"Weapons", carpaint:"Car paints", tourtrail:"Trails",
@@ -464,7 +464,7 @@
       if (it.c === "rainbow") sw = "background:linear-gradient(135deg,#ff4d4d,#ffd24a,#3ddc84,#4fc3f7,#b26bff)";
       var label = it.icon || it.label || (it.slot === "name" ? "Aa" : "");
       var btn = eq ? '<button type="button" disabled>Equipped</button>' : owned && it.unlock ? '<button type="button" disabled>Unlocked</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
-      if (eq && it.slot !== "accent" && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
+      if (eq && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
       return '<div class="gs-item' + (eq ? " eq" : "") + '"><div class="gs-sw" style="' + esc(sw) + '">' + esc(label) + '</div><b>' + esc(it.name) + '</b>' +
         (it.desc ? '<p class="gs-desc">' + esc(it.desc) + '</p>' : '') +
         '<span class="gs-price">' + (it.price ? it.price.toLocaleString() + " XP" : "Free") + "</span>" + btn + "</div>";
@@ -573,12 +573,6 @@
     var curUser = (GA && GA.currentUsername && GA.currentUsername()) || "";
     var signedIn = !!(GA && GA.usesOnlineAccounts && GA.usesOnlineAccounts() && GA.isSignedIn && GA.isSignedIn());
 
-    var swatches = GS.PRESETS.map(function (p) {
-      var on = st.themeColor === p.color.toLowerCase();
-      return '<button type="button" class="gg-swatch' + (on ? " on" : "") + '" data-color="' + esc(p.color) + '" title="' + esc(p.name) + '">' +
-        '<i style="background:' + esc(p.color) + '"></i><span>' + esc(p.name) + '</span></button>';
-    }).join("");
-
     body.innerHTML =
       '<div class="gg-set">' +
         '<div class="gg-set-head"><h2>Settings</h2><p>Saved automatically for your browser.</p></div>' +
@@ -607,14 +601,8 @@
 
           '<section class="gg-set-card">' +
             '<h3>Theme Color</h3>' +
-            '<p class="gg-set-sub">Pick a preset or choose any custom accent color.</p>' +
-            '<div class="gg-swatches" id="gg-set-swatches">' + swatches + '</div>' +
-            '<div class="gg-color-custom">' +
-              '<label for="gg-set-color">Custom color</label>' +
-              '<input id="gg-set-color" type="color" value="' + esc(st.themeColor) + '">' +
-              '<span class="gg-color-hex" id="gg-set-hex">' + esc(st.themeColor.toUpperCase()) + '</span>' +
-              '<button type="button" class="gg-set-btn" id="gg-set-color-reset">Reset</button>' +
-            '</div>' +
+            '<p class="gg-set-sub">Buy and equip theme colors in the XP Shop. Your theme color applies across the hub and all games.</p>' +
+            '<button type="button" class="gg-set-btn" id="gg-set-theme-shop">Open XP Shop</button>' +
           '</section>' +
 
           '<section class="gg-set-card">' +
@@ -680,25 +668,7 @@
     sfxTest.addEventListener("click", function () { GS.testSound(); });
     musTest.addEventListener("click", function () { GS.testMusic(); });
 
-    var swatchesEl = body.querySelector("#gg-set-swatches");
-    var colorIn = body.querySelector("#gg-set-color");
-    var hexEl = body.querySelector("#gg-set-hex");
-    var resetBtn = body.querySelector("#gg-set-color-reset");
-    function syncColorUi(hex) {
-      colorIn.value = hex;
-      hexEl.textContent = hex.toUpperCase();
-      swatchesEl.querySelectorAll(".gg-swatch").forEach(function (btn) {
-        btn.classList.toggle("on", (btn.getAttribute("data-color") || "").toLowerCase() === hex.toLowerCase());
-      });
-    }
-    swatchesEl.addEventListener("click", function (e) {
-      var btn = e.target.closest(".gg-swatch");
-      if (!btn) return;
-      var c = btn.getAttribute("data-color");
-      if (c) syncColorUi(GS.set({ themeColor: c }).themeColor);
-    });
-    colorIn.addEventListener("input", function () { syncColorUi(GS.set({ themeColor: colorIn.value }).themeColor); });
-    resetBtn.addEventListener("click", function () { syncColorUi(GS.set({ themeColor: GS.DEFAULTS.themeColor }).themeColor); });
+    body.querySelector("#gg-set-theme-shop").addEventListener("click", function () { openOv("Shop", "shop"); });
 
     var muteMsgIn = body.querySelector("#gg-set-mute-msg");
     muteMsgIn.addEventListener("change", function () { GS.set({ muteMessages: muteMsgIn.checked }); });
