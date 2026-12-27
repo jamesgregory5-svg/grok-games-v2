@@ -3072,15 +3072,23 @@ function awardForRound(won) {
   try { if (window.GrokAuth && GrokAuth.awardXp) GrokAuth.awardXp(amt); } catch (e) {}
   const el = $("xpLine"); if (el) el.textContent += "  +" + amt + " Season XP";
 }
-let lastChatLen = -1;
+let lastChatKey = null;
 function renderChat() {
   const msgs = S.chat || [];
-  if (msgs.length === lastChatLen) return;
-  if (msgs.length > lastChatLen && lastChatLen >= 0 && msgs.length && !msgs[msgs.length - 1].sys && msgs[msgs.length - 1].name !== MYNAME) SFX.chat();
-  lastChatLen = msgs.length;
+  // The room keeps only its latest 80 messages, so length alone misses new ones.
+  const key = JSON.stringify(msgs.map(m => [m.name || "", m.text, !!m.sys, m.at || 0]));
+  if (key === lastChatKey) return;
+  const previous = lastChatKey === null ? null : JSON.parse(lastChatKey);
+  const current = JSON.parse(key);
+  const last = msgs[msgs.length - 1];
+  const lastChanged = !previous || JSON.stringify(previous[previous.length - 1]) !== JSON.stringify(current[current.length - 1]);
+  lastChatKey = key;
   const el = $("msgs");
   el.innerHTML = msgs.map(m => m.sys ? '<div class="msg sys">' + esc(m.text) + "</div>" : '<div class="msg"><b>' + esc(m.name) + ":</b> " + esc(m.text) + "</div>").join("") || '<div class="msg sys">Chat is open during discussion.</div>';
   el.scrollTop = el.scrollHeight;
+  if (previous && last && lastChanged && !last.sys && last.name !== MYNAME) {
+    try { SFX.chat(); } catch (e) {}
+  }
 }
 let lastTickSec = -1;
 function updateTimer() {
