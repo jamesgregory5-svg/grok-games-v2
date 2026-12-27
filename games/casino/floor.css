@@ -1,0 +1,301 @@
+
+/* Larger casino floor: lobby only */
+#app:has(> .casino-floor-lobby) > header.casino-bar {
+  padding: 14px 32px !important;
+  align-items: center;
+  position: relative;
+  z-index: 3;
+}
+#app .screen.casino-floor-lobby {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  min-height: calc(100vh - 52px);
+  padding: 0 28px 18px;
+  text-align: center;
+  background-color: #111126;
+  background-image:
+    radial-gradient(ellipse at 20% 35%, rgba(79,195,247,.16), transparent 42%),
+    radial-gradient(ellipse at 80% 35%, rgba(174,83,220,.16), transparent 42%),
+    radial-gradient(ellipse at 50% 85%, rgba(212,175,55,.10), transparent 55%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='64' viewBox='0 0 64 64'%3E%3Cpath d='M32 2L62 32L32 62L2 32Z' fill='none' stroke='%23c5a66b' stroke-opacity='.16'/%3E%3Cpath d='M32 23L41 32L32 41L23 32Z' fill='%234fc3f7' fill-opacity='.10'/%3E%3Cpath d='M0 0L5 0L0 5M64 0L59 0L64 5M0 64L5 64L0 59M64 64L59 64L64 59' fill='none' stroke='%23c5a66b' stroke-opacity='.2'/%3E%3C/svg%3E");
+}
+#app .casino-floor-lobby::before {
+  content: "";
+  position: absolute;
+  inset: 0 12px 12px;
+  border: 1px solid rgba(212,175,55,.4);
+  border-top: 0;
+  border-radius: 0 0 18px 18px;
+  pointer-events: none;
+  z-index: -1;
+}
+.floor-wall {
+  position: relative;
+  margin: 0 -28px 0;
+  padding: 18px 110px 20px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0, transparent 115px, rgba(212,175,55,.13) 116px, rgba(212,175,55,.13) 118px, transparent 119px, transparent 180px),
+    linear-gradient(180deg,#080c1b 0%,#17132d 75%,#241b38 100%);
+  border-bottom: 3px solid #b9954c;
+  box-shadow: 0 5px 0 #090b16, 0 8px 0 rgba(79,195,247,.45), 0 18px 35px rgba(0,0,0,.5);
+}
+.floor-wall::before,.floor-wall::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0;
+  width: 42px;
+  background: linear-gradient(90deg,#100e20,#3b3150 30%,#252039 55%,#514064 75%,#100e20);
+  border-left: 1px solid rgba(212,175,55,.65);
+  border-right: 1px solid rgba(212,175,55,.65);
+  box-shadow: 0 0 25px rgba(0,0,0,.5);
+}
+.floor-wall::before { left: 30px; }
+.floor-wall::after { right: 30px; }
+.floor-marquee {
+  position: relative;
+  width: min(760px,100%);
+  margin: 0 auto;
+  padding: 12px 32px 22px;
+  border: 2px solid #d4af37;
+  border-radius: 60px 60px 12px 12px;
+  background: linear-gradient(180deg,#17213e,#0b1022);
+  box-shadow: inset 0 0 0 5px #0b1022, inset 0 0 0 6px rgba(79,195,247,.4), 0 0 28px rgba(79,195,247,.18);
+}
+.floor-eyebrow {
+  display: block;
+  color: #e6cc8c;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: .32em;
+  margin-bottom: 3px;
+}
+#app .casino-floor-lobby h1 {
+  margin: 0;
+  color: #4FC3F7;
+  font-size: 44px;
+  line-height: 1.05;
+  font-weight: 900;
+  letter-spacing: .16em;
+  text-shadow: 0 0 12px rgba(79,195,247,.55),0 0 35px rgba(79,195,247,.3);
+}
+#app .casino-floor-lobby .floor-sub {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 8px;
+}
+#app .casino-floor-lobby .lead {
+  max-width: none;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #dce5f2 !important;
+}
+#app .casino-floor-lobby .best {
+  margin: 0;
+  font-size: 13px;
+  color: #dce5f2 !important;
+}
+#app .casino-floor-lobby .best strong { color: #f2d27a; }
+.floor-lights {
+  display: flex;
+  justify-content: space-between;
+  position: absolute;
+  left: 42px; right: 42px; bottom: 4px;
+  pointer-events: none;
+}
+.floor-lights i { width: 4px; height: 4px; border-radius: 50%; background: #ffe5a3; box-shadow: 0 0 5px #ffcf70; }
+#app .casino-floor-lobby .rooms.floor-rooms {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6,minmax(0,1fr));
+  gap: 14px 12px;
+  width: 100%;
+  max-width: 1680px;
+  margin: 12px auto 0;
+  padding: 0 20px;
+  text-align: center;
+}
+#app .casino-floor-lobby .rooms.floor-rooms::before {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 50%;
+  width: 110px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg,transparent,rgba(212,175,55,.07) 15%,rgba(212,175,55,.07) 85%,transparent);
+  border-left: 1px solid rgba(212,175,55,.12);
+  border-right: 1px solid rgba(212,175,55,.12);
+  pointer-events: none;
+}
+#app .casino-floor-lobby a.room.floor-station {
+  --station: #4FC3F7;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  grid-column: span 2;
+  min-width: 0;
+  padding: 0 4px 4px;
+  border: 0;
+  border-radius: 20px;
+  background: radial-gradient(ellipse at 50% 45%,rgba(79,195,247,.09),transparent 70%) !important;
+  color: #f1f5f9 !important;
+  box-shadow: none;
+  text-decoration: none;
+  outline: none;
+  transition: transform .18s ease;
+}
+#app .casino-floor-lobby a.floor-blackjack { --station:#b78cff; }
+#app .casino-floor-lobby a.floor-roulette { --station:#f2d27a; }
+#app .casino-floor-lobby a.room.floor-slots { --station:#e58cff; grid-column:2 / span 2; }
+#app .casino-floor-lobby a.room.floor-sports { --station:#6ee7a8; grid-column:4 / span 2; }
+.floor-station .floor-art {
+  display: block;
+  width: 100%;
+  max-width: 490px;
+  height: auto;
+  max-height: 270px;
+  filter: drop-shadow(0 10px 12px rgba(0,0,0,.35));
+  transition: filter .18s ease;
+}
+.floor-plaque {
+  position: relative;
+  width: min(100%,430px);
+  margin-top: -2px;
+  padding: 8px 14px 9px;
+  border: 1px solid color-mix(in srgb,var(--station) 55%,transparent);
+  border-radius: 10px;
+  background: linear-gradient(180deg,rgba(13,21,39,.97),rgba(7,11,23,.97));
+  box-shadow: 0 5px 15px rgba(0,0,0,.4),inset 0 0 0 3px rgba(255,255,255,.015);
+  transition: box-shadow .18s,border-color .18s;
+}
+#app .casino-floor-lobby .floor-station h2 {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 0 0 3px;
+  color: var(--station);
+  font-size: 20px;
+  line-height: 1.2;
+  letter-spacing: .04em;
+}
+#app .casino-floor-lobby .floor-station p {
+  margin: 0;
+  color: #cbd5e1 !important;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.floor-go {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px 9px;
+  border: 1px solid color-mix(in srgb,var(--station) 60%,transparent);
+  border-radius: 5px;
+  color: var(--station);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+#app .casino-floor-lobby a.room.floor-station:hover,
+#app .casino-floor-lobby a.room.floor-station:focus-visible { transform: translateY(-4px); }
+#app .casino-floor-lobby a.floor-station:hover .floor-art,
+#app .casino-floor-lobby a.floor-station:focus-visible .floor-art {
+  filter: drop-shadow(0 0 12px var(--station));
+}
+#app .casino-floor-lobby a.floor-station:hover .floor-plaque,
+#app .casino-floor-lobby a.floor-station:focus-visible .floor-plaque {
+  border-color: var(--station);
+  box-shadow: 0 0 18px color-mix(in srgb,var(--station) 35%,transparent);
+}
+#app .casino-floor-lobby a.floor-station:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+#app .casino-floor-lobby a.floor-station:hover .floor-go { background: var(--station); color:#07101c; }
+.floor-plant {
+  position: absolute;
+  bottom: 48px;
+  width: 76px;
+  pointer-events: none;
+  z-index: 0;
+}
+.floor-plant svg { display:block; width:100%; height:auto; }
+.floor-plant.left { left: 24px; }
+.floor-plant.right { right: 24px; transform:scaleX(-1); }
+#app .casino-floor-lobby .floor-footer {
+  position: relative;
+  display:flex;
+  justify-content:center;
+  flex-wrap:wrap;
+  gap:4px 16px;
+  margin-top:12px;
+  padding-top:10px;
+  border-top:1px solid rgba(212,175,55,.25);
+}
+#app .casino-floor-lobby .floor-footer p { margin:0; font-size:11px; color:#aab6c8 !important; }
+
+@media (min-width:1001px) {
+  #app .casino-floor-lobby a.room.floor-slots { grid-column: 2 / span 2; }
+  #app .casino-floor-lobby a.room.floor-sports { grid-column: 4 / span 2; }
+}
+@media (min-width:1001px) and (max-height:1000px) {
+  .floor-station .floor-art { max-height: clamp(175px, calc((100vh - 475px) / 2), 270px); }
+}
+@media (max-width:1200px) {
+  .floor-plant { display:none; }
+  #app .casino-floor-lobby .rooms.floor-rooms { padding:0; }
+}
+@media (max-width:1000px) {
+  #app .casino-floor-lobby .rooms.floor-rooms { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #app .casino-floor-lobby a.room.floor-station,
+  #app .casino-floor-lobby a.room.floor-slots,
+  #app .casino-floor-lobby a.room.floor-sports { grid-column:span 1; }
+  #app .casino-floor-lobby a.room.floor-sports { grid-column:1 / -1; }
+  .floor-wall { padding-left:75px; padding-right:75px; }
+  .floor-wall::before { left:12px; }
+  .floor-wall::after { right:12px; }
+}
+@media (max-width:620px) {
+  #app .screen.casino-floor-lobby { padding:0 16px 16px; }
+  .floor-wall { margin:0 -16px; padding:14px 8px; }
+  .floor-wall::before,.floor-wall::after { display:none; }
+  .floor-marquee { padding:12px 10px; border-radius:30px 30px 10px 10px; }
+  #app .casino-floor-lobby h1 { font-size:30px; letter-spacing:.08em; }
+  #app .casino-floor-lobby .rooms.floor-rooms { grid-template-columns:1fr; }
+  #app .casino-floor-lobby a.room.floor-station,
+  #app .casino-floor-lobby a.room.floor-slots,
+  #app .casino-floor-lobby a.room.floor-sports { grid-column:1; }
+  #app:has(> .casino-floor-lobby) > header.casino-bar { padding:12px 16px !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #app .casino-floor-lobby a.room.floor-station,
+  .floor-station .floor-art,.floor-plaque { transition:none; }
+  #app .casino-floor-lobby a.room.floor-station:hover,
+  #app .casino-floor-lobby a.room.floor-station:focus-visible { transform:none; }
+}
+
+@media (min-width:1001px) {
+  #app .casino-floor-lobby a.room.floor-slots,
+  #app .casino-floor-lobby a.room.floor-sports { width: 100%; justify-self: center; }
+  .floor-wall .floor-marquee { margin-left:auto; margin-right:auto; }
+}
+
+
+@media (min-width:1001px) {
+  #app .casino-floor-lobby .floor-sports .floor-plaque { width:100%; }
+  .floor-plant { bottom: 105px; width: 105px; }
+  .floor-plant.left { left: 100px; }
+  .floor-plant.right { right: 100px; }
+}
+
+@media (min-width:1001px) {
+  .floor-plant { bottom: 76px; width: 80px; }
+  .floor-plant.left { left: 65px; }
+  .floor-plant.right { right: 65px; }
+  #app .casino-floor-lobby .floor-sports .floor-plaque { width: 100%; }
+}

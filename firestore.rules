@@ -375,7 +375,8 @@ service cloud.firestore {
     match /pass/{uid} {
       allow read: if signedIn();
       allow create: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(passKeys())
+        && request.resource.data.keys().hasOnly(passKeys().concat(["daily"]))
+        && (!request.resource.data.keys().hasAny(["daily"]) || request.resource.data.daily is map)
         && request.resource.data.keys().hasAll(passKeys())
         && request.resource.data.name == userName(uid)
         && request.resource.data.season is string
@@ -390,7 +391,8 @@ service cloud.firestore {
         && request.resource.data.top == request.resource.data.xp
         && request.resource.data.updatedAt is int;
       allow update: if isSelf(uid)
-        && request.resource.data.keys().hasOnly(passKeys())
+        && request.resource.data.keys().hasOnly(passKeys().concat(["daily"]))
+        && (!request.resource.data.keys().hasAny(["daily"]) || request.resource.data.daily is map)
         && request.resource.data.keys().hasAll(passKeys())
         && request.resource.data.name == userName(uid)
         && request.resource.data.season is string

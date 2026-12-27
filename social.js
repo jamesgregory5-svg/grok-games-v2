@@ -158,7 +158,7 @@
     var p = profCache[uid] || {};
     var initial = esc(String(name || p.name || "?").charAt(0).toUpperCase() || "?");
     var frame = p.frame ? ' data-frame="' + esc(p.frame) + '"' : "";
-    var html = '<span class="gg-av"' + frame + ' style="width:' + size + "px;height:" + size + "px;font-size:" + Math.round(size * 0.4) +
+    var html = '<span class="gg-av" data-av-uid="' + esc(uid || "") + '"' + frame + ' style="width:' + size + "px;height:" + size + "px;font-size:" + Math.round(size * 0.4) +
       "px;background:" + esc(colorOf(uid)) + '">' + initial;
     if (dot) html += '<i class="gg-st" style="background:' + (STATUS_COLOR[dot] || STATUS_COLOR.offline) + '"></i>';
     return html + "</span>";

@@ -606,9 +606,11 @@ header.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
   .sb-pp.on, .sb-pp:hover { background:#4FC3F7; color:#0a0c0e; }
   .sb-tag { font-size:10px; font-weight:800; color:#0a0c0e; background:#4FC3F7; border-radius:2px; padding:1px 4px; }
 </style>
+  <link rel="stylesheet" href="floor.css">
 </head>
 <body>
   <div id="app"></div>
+<script src="floor.js"></script>
 <script src="sports.js"></script>
 <script src="plus.js"></script>
   <script>
@@ -871,25 +873,29 @@ function renderLobby() {
   Casino.room = "lobby";
   Casino.leaveCheck = null;
   const el = document.getElementById("app");
+  const plant = '<svg viewBox="0 0 100 140" aria-hidden="true" focusable="false"><ellipse cx="50" cy="132" rx="34" ry="7" fill="#000" opacity=".4"/><g fill="#176b61" stroke="#4FC3F7" stroke-opacity=".35"><path d="M50 105Q8 91 12 48Q43 57 50 105Z"/><path d="M50 103Q88 85 91 43Q57 53 50 103Z"/><path d="M50 100Q25 48 49 12Q72 49 50 100Z" fill="#218578"/><path d="M49 105Q3 111 3 79Q34 75 49 105Z"/><path d="M51 105Q96 109 98 76Q67 73 51 105Z" fill="#218578"/></g><path d="M28 99H72L65 132H35Z" fill="#29213d" stroke="#d4af37" stroke-width="2"/><path d="M26 98H74V106H26Z" fill="#b9954c"/></svg>';
   el.innerHTML = casinoChrome()
-    + '<div class="screen title-screen lobby">'
+    + '<div class="screen title-screen lobby casino-floor-lobby">'
+    + '<div class="floor-wall"><div class="floor-marquee"><span class="floor-eyebrow">WELCOME TO THE CASINO FLOOR</span>'
     + "<h1>GROK CASINO</h1>"
-    + '<p class="lead">XP tables. Every game uses your Season XP.</p>'
-    + '<p class="best">XP balance <strong>' + Casino.money(Casino.get()) + "</strong></p>"
-    + '<div class="rooms">'
+    + '<div class="floor-sub"><p class="lead">XP tables. Every game uses your Season XP.</p>'
+    + '<p class="best">XP balance <strong>' + Casino.money(Casino.get()) + "</strong></p></div>"
+    + '<div class="floor-lights" aria-hidden="true">' + "<i></i>".repeat(35) + '</div></div></div>'
+    + '<div class="rooms floor-rooms">'
     + roomCard("holdem", "Hold'em", "Texas Hold'em with AI opponents, side pots, and a hand-result panel.")
     + roomCard("blackjack", "Blackjack", "S17, 3:2 blackjack, double, split, insurance, and surrender.")
     + roomCard("roulette", "Roulette", "European wheel. All the standard bets, with a spinning wheel.")
     + roomCard("slots", "Slots", "Original five-reel game with paylines and a spinning reel animation.")
     + roomCard("sports", "Live Sports Betting", "Bet XP on real live games from ESPN: NFL, NBA, NHL, college, MLB and Premier League.")
     + "</div>"
-    + '<p class="fine">XP only. No real money.</p>'
-    + '<p class="fine muted">Fan-made game. Not an official xAI or Grok product.</p>'
+    + '<div class="floor-plant left" aria-hidden="true">' + plant + '</div><div class="floor-plant right" aria-hidden="true">' + plant + '</div>'
+    + '<div class="floor-footer"><p class="fine">XP only. No real money.</p>'
+    + '<p class="fine muted">Fan-made game. Not an official xAI or Grok product.</p></div>'
     + "</div>";
   if (Casino.get() <= 0 && !(Casino.currency && Casino.currency() === "xp")) showRebuy(() => renderLobby());
 }
 function roomCard(id, title, blurb) {
-  return '<a class="room" href="#' + id + '"><h2>' + title + "</h2><p>" + blurb + "</p></a>";
+  return '<a class="room floor-station floor-' + id + '" href="#' + id + '">' + ((window.CasinoFloorArt && window.CasinoFloorArt[id]) || "") + '<div class="floor-plaque"><h2>' + title + '<span class="floor-go">Play →</span></h2><p>' + blurb + "</p></div></a>";
 }
 
 function route() {

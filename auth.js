@@ -1289,50 +1289,106 @@
   }
 
   // ---- Season pass XP + daily streak (Firestore pass/{uid}) ----
-  var LOGIN_XP = 100; // no daily XP limit
+  var LOGIN_XP = 100; // starting daily login reward; no daily XP limit
+  function loginReward(n) { return 100 + 25 * (Math.min(7, Math.max(1, Number(n) || 1)) - 1); }
+  function progressReady() {
+    if (window.GGProgress) return Promise.resolve();
+    return new Promise(function (resolve) {
+      var done = false;
+      function finish() { if (done) return; done = true; window.removeEventListener("gg-progress-ready", finish); resolve(); }
+      window.addEventListener("gg-progress-ready", finish);
+      setTimeout(finish, 5000);
+    });
+  }
   var passQueue = Promise.resolve();
-  function awardXp(gain) {
+  function awardXp(gain, challenge) {
     gain = Math.max(0, Math.floor(gain || 0));
     if (!fbDb || !fbUser || !fbDb.runTransaction) return Promise.resolve(null);
     var uid = fbUser.uid;
+    // Lucky XP rewards: a free roll whenever a game gives XP or reports a win.
+    var luckyEligible = gain > 0 || !!(challenge && challenge.type === "win");
     passQueue = passQueue.then(function () {
       var ref = fbDb.collection("pass").doc(uid);
       var uref = fbDb.collection("users").doc(uid);
-      return fbDb.runTransaction(function (tx) {
+      var previousPass = null, completedChallenges = [], lucky = null;
+      return ((challenge || luckyEligible) ? progressReady() : Promise.resolve()).then(function () {
+        if (luckyEligible && window.GGProgress && window.GGProgress.rollLucky) { try { lucky = window.GGProgress.rollLucky(); } catch (e) { lucky = null; } }
+        return fbDb.runTransaction(function (tx) {
         return Promise.all([tx.get(ref), tx.get(uref)]).then(function (r) {
           var snap = r[0], u = r[1].exists ? r[1].data() : {};
           var name = u.username || presenceName();
           var d = etDay(), season = etSeason(), o = snap.exists ? snap.data() : null, n;
+          var daily = o && o.daily ? o.daily : null, earned = gain, changedDaily = false;
+          previousPass = o; completedChallenges = [];
+          if (challenge && window.GGProgress) {
+            var result = window.GGProgress.update(daily, challenge, d);
+            daily = result.daily; changedDaily = result.changed;
+            earned += result.xp; completedChallenges = result.completed;
+          }
+          if (lucky && lucky.xp > 0) earned += lucky.xp;
           if (!o) {
-            var dx = (LOGIN_XP + gain);
+            var dx = (loginReward(1) + earned);
             n = { name: name, season: season, day: d, days: 1, n: 1, best: 1, dayXp: dx, xp: dx, top: dx, updatedAt: Date.now() };
           } else if (d > o.day) {
             var same = season <= o.season;
             var streak = d === o.day + 1 ? o.n + 1 : 1;
-            var dx2 = (LOGIN_XP + gain);
+            var dx2 = (loginReward(streak) + earned);
             var xp = same ? o.xp + dx2 : dx2;
             n = { name: name, season: same ? o.season : season, day: d, days: same ? o.days + 1 : 1, n: streak,
                   best: Math.max(o.best, streak), dayXp: dx2, xp: xp, top: Math.max(o.top, xp), updatedAt: Date.now() };
           } else {
-            var dx3 = (o.dayXp + gain);
-            if (dx3 === o.dayXp && o.name === name) return o;
+            var dx3 = (o.dayXp + earned);
+            if (dx3 === o.dayXp && o.name === name && !changedDaily) return o;
             var xp3 = o.xp + (dx3 - o.dayXp);
             n = { name: name, season: o.season, day: o.day, days: o.days, n: o.n, best: o.best, dayXp: dx3, xp: xp3, top: Math.max(o.top, xp3), updatedAt: Date.now() };
           }
+          if (daily) n.daily = daily;
           tx.set(ref, n);
           return n;
         });
-      }).then(function (n) {
+      }); }).then(function (n) {
         presenceState.pass = n;
         (presenceState.passSubs || []).forEach(function (cb) { try { cb(n); } catch (e) {} });
+        try {
+          if (lucky && n && window.GGProgress && window.GGProgress.showLucky) window.GGProgress.showLucky(lucky);
+        } catch (e) {}
+        try {
+          if (window.GGProgress) window.GGProgress.celebrate(previousPass, n, completedChallenges);
+          else {
+            window.GGProgressPending = window.GGProgressPending || [];
+            window.GGProgressPending.push([previousPass, n, completedChallenges]);
+          }
+        } catch (e) {}
         return n;
       });
     }).catch(function (e) { try { console.warn("pass", e && e.message); } catch (x) {} return null; });
     return passQueue;
   }
+  function startChallengeTracking() {
+    var gid = gameIdFromPath(currentPath());
+    if (!gid || ["feed", "messages", "friends", "leaderboard", "pass", "spectate", "boss"].indexOf(gid) >= 0) return;
+    if (gid === "g2048") gid = "2048";
+    var shown = 0, last = Date.now(), day = etDay(), shortDone = false, longDone = false;
+    setInterval(function () {
+      var now = Date.now(), today = etDay();
+      if (today !== day) { day = today; shown = 0; shortDone = false; longDone = false; last = now; }
+      if (!document.hidden) shown += Math.max(0, now - last);
+      last = now;
+      if (!fbUser || !fbDb) return;
+      if (shown >= 120000 && !longDone) {
+        longDone = true; shortDone = true;
+        awardXp(0, { type: "play", game: gid, long: true }).then(function (n) { if (!n) longDone = false; });
+      } else if (shown >= 30000 && !shortDone) {
+        shortDone = true;
+        awardXp(0, { type: "play", game: gid, long: false }).then(function (n) { if (!n) shortDone = false; });
+      }
+    }, 5000);
+  }
+
   // 25 XP once per game per day after two minutes on a game page.
   function startPlayXp() {
     if (presenceState.playTimer) return;
+    startChallengeTracking();
     var page = pageLabel(currentPath());
     if (HUB_PAGES[page]) return;
     var shown = 0, last = Date.now();
@@ -1364,6 +1420,7 @@
   }
   function reportScore(game, s) {
     if (!fbRtdb || !fbUser) return;
+    if (game === "duel" || game === "ffa" || game === "tvt") awardXp(0, { type: "win", game: "city-sim", unique: null });
     if (game === "duel") { lbWrite("lb/w/" + etWeek(), "duel", 1, true); return; }
     if (game === "ffa") { lbWrite("lb/w/" + etWeek(), "ffa", 1, true).then(function () { return lbWrite("lb/a", "ffa", 1, true); }); return; }
     if (game === "tvt") { lbWrite("lb/w/" + etWeek(), "tvt", 1, true).then(function () { return lbWrite("lb/a", "tvt", 1, true); }); return; }
@@ -1672,7 +1729,10 @@
     // Leaderboards: game = snake | g2048 | blast | duel | tour18 | tour9.
     reportScore: function (game, s) { try { reportScore(game, s); } catch (e) {} },
     reportGame: function (game, s) { try { if (EXTRA_LB[game] && EXTRA_LB[game].kind !== "win") return extraReport(game, s); } catch (e) {} },
-    reportWin: function (game, unique) { try { if (EXTRA_LB[game] && EXTRA_LB[game].kind === "win") return extraReport(game, 1, { unique: unique || null }); } catch (e) {} },
+    reportWin: function (game, unique) { try { if (EXTRA_LB[game] && EXTRA_LB[game].kind === "win") {
+        awardXp(0, { type: "win", game: game, unique: unique || null });
+        return extraReport(game, 1, { unique: unique || null });
+      } } catch (e) {} },
     importSavedLeaderboards: function () { try { return importSavedLeaderboards(); } catch (e) { return Promise.resolve(); } },
     etDay: etDay, etSeason: etSeason, etWeek: etWeek,
     // Live match others can watch: "cs:<matchId>" or "ts:<roomCode>", or null.
@@ -2038,7 +2098,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.120";
+    var LOADED = "2.4.121";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -2183,6 +2243,10 @@
     if (/\/boss(\/|$)/.test(location.pathname) || document.querySelector('script[src*="v2/shop.js"]')) return;
     var b = "", ss = document.getElementsByTagName("script");
     for (var i = 0; i < ss.length; i++) { var m = (ss[i].src || "").match(/^(.*\/)auth\.js(\?.*)?$/); if (m) { b = m[1]; break; } }
+    if (!window.GGProgress && !document.querySelector('script[src*="v2/progress.js"]')) {
+      var progressScript = document.createElement("script"); progressScript.src = b + "v2/progress.js?v=2.4.121";
+      (document.head || document.documentElement).appendChild(progressScript);
+    }
     var s = document.createElement("script"); s.src = b + "v2/shop.js?v=2.4.29"; s.defer = true;
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}

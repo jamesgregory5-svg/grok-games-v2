@@ -110,7 +110,8 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
     function mark(ok) { return '<span class="wm' + (ok ? " ok" : "") + '">' + (ok ? "&#10003; Done today" : "Not yet today") + '</span>'; }
     function bar(v, max) { return '<span class="wbar"><i style="width:' + Math.round(100 * Math.min(1, v / max)) + '%"></i></span><span class="wt">' + v + " / " + max + ' XP today</span>'; }
     var rows = [
-      ["Daily login", "+100 per day", mark(logged)],
+      ["Daily login", "+100 to +250 per day; increases by 25 XP for each consecutive day", mark(logged)],
+      ["Daily challenges", "+50 to +75 per challenge, plus +100 for finishing all 3", ""],
       ["Daily play time", "+25 per game, once a day, after 2 minutes", played ? '<span class="wm ok">&#10003; ' + played + ' game' + (played === 1 ? "" : "s") + ' today</span>' : '<span class="wm">Not yet today</span>'],
       ["City Sim online wins", "+50 per online duel win", ""],
       ["Hill.io online wins", "+50 per online match win", ""],

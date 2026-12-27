@@ -331,7 +331,7 @@
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.120";
+    const HUB_BUILD = "2.4.121";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -728,7 +728,7 @@
         return GGSocial.avatarHtml(uid, name, 34, dk);
       }
       var col = dot === "game" ? "#a855f7" : dot === "away" ? "#eab308" : dot === "online" ? "#22e06b" : dot;
-      return '<span class="av" style="background:hsl(' + hueOf(uid || name) + ',55%,38%)">' + escHtml(String(name || "?").charAt(0).toUpperCase()) + (col ? '<i class="dot" style="background:' + col + '"></i>' : "") + "</span>";
+      return '<span class="av" data-av-uid="' + escHtml(uid || "") + '" style="background:hsl(' + hueOf(uid || name) + ',55%,38%)">' + escHtml(String(name || "?").charAt(0).toUpperCase()) + (col ? '<i class="dot" style="background:' + col + '"></i>' : "") + "</span>";
     }
     function startOnline() {
       if (onlineUnsub || !GrokAuth.watchOnline) return;
@@ -915,6 +915,7 @@
     GrokAuth.whenReady().then(render);
   </script>
 
-  <script src="v2/console.js"></script>
+  <script src="v2/progress.js?v=2.4.121"></script>
+<script src="v2/console.js"></script>
 </body>
 </html>

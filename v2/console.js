@@ -10,9 +10,19 @@
     if (e.data && e.data.type === "gg-nav-home") { var b = document.querySelector('#navlinks button[data-tab="games"], #navlinks button'); if (typeof closeOv === "function") closeOv(); else if (b) b.click(); }
   });
   var XP = {
-    "city-sim": "Win online matches: +50 XP", "hillio": "Win online matches: +50 XP", "tour-sim": "Online rounds: +50 XP",
-    "tankio": "Score / 150 per life, max 100 per life, 400 per day", "casino": "Casino wins add XP, losses subtract XP", "deeeepio": "Kills +10 XP, Tier 5 +15 XP, Tier 7 Shark +25 XP, Tier 8 Apex +40 XP", "holeio": "Holes swallowed +10 XP, size milestones +15 / +25 / +40 XP, 1st place +30 XP", "slitherio": "Snake eliminations +10 XP, length milestones +15 / +25 / +50 XP", "chess": "Online win +50 XP, online draw +20 XP, bot win +20 XP, 250 per day",
-    "impostor": "Win +80 XP, played +25 XP", "uno": "Win +100 XP (+150 XP Bonus), played +25 XP", "plague": "Win +100 XP, played +25 XP", "pass": "Daily login +100 XP, daily play time +25 XP per game"
+    "city-sim": "Win an online match to earn 50 XP.",
+    "hillio": "Win an online match to earn 50 XP.",
+    "tour-sim": "Play an online round to earn 50 XP.",
+    "tankio": "Earn 1 XP for every 150 points you score, up to 100 XP per life and 400 XP per day.",
+    "casino": "Winning at the casino adds XP, and losing takes some away.",
+    "deeeepio": "Earn 10 XP for each kill, plus 15 XP at tier 5, 25 XP for reaching Shark, and 40 XP for reaching an Apex animal.",
+    "holeio": "Earn 10 XP for each hole you swallow, 15, 25, or 40 XP for growing bigger, and 30 XP for finishing first.",
+    "slitherio": "Earn 10 XP for each snake you eliminate, plus 15, 25, or 50 XP as your snake grows longer.",
+    "chess": "Earn 50 XP for an online win or 20 XP for an online draw or a win against a bot, up to 250 XP per day.",
+    "impostor": "Earn 25 XP for playing and 80 XP for winning.",
+    "uno": "Earn 25 XP for playing plus 100 XP for winning, or 150 XP for winning a bonus game.",
+    "plague": "Earn 25 XP for playing and 100 XP for winning.",
+    "pass": "Earn 100 to 250 XP for your daily login streak and 25 XP per game for playing each day.",
   };
   var games = document.getElementById("games"), tiles = document.getElementById("tiles"), more = document.getElementById("more");
   if (!games || !tiles) return;
@@ -53,9 +63,39 @@
   }
   function hero() {
     var h = document.createElement("section"); h.className = "cd-hero"; h.id = "cd-hero";
-    h.innerHTML = '<div class="bg"></div><div class="shade"></div><div class="art"></div><div class="txt"><div class="kicker">Featured game</div><h2></h2><p></p>' +
-      '<div class="row"><a class="cd-play" href="#">&#9654; PLAY</a><span class="cd-xpinfo"></span></div></div>';
+    h.innerHTML = '<div class="bg"></div><div class="shade"></div>' +
+      '<div class="cd-feature"><div class="art"></div><div class="txt"><div class="kicker">Featured game</div><h2></h2><p></p><a class="cd-play" href="#">&#9654; Play</a></div></div>' +
+      '<section class="cd-progress" id="cd-progress" aria-label="Your XP">' +
+      '<div class="cd-progress-head"><h3>Your XP</h3><div><button type="button" data-xp-nav="games/pass/index.html">Season Pass</button><button type="button" data-xp-nav="shop">Shop</button></div></div>' +
+      '<p class="cd-explain">XP is season points. Use XP to move up the Season Pass and buy items in the Shop.</p>' +
+      '<div class="cd-stats"><strong class="cd-current">Loading XP…</strong><strong class="cd-tier"></strong><span class="cd-next"></span></div>' +
+      '<div class="cd-meter" role="progressbar" aria-label="Progress to next tier" aria-valuemin="0" aria-valuemax="250" aria-valuenow="0"><i></i></div>' +
+      '<p class="cd-tiernote">Every 250 XP moves you up one tier, up to tier 20. Buying from the Shop subtracts XP, which can lower your tier.</p>' +
+      '<div class="cd-xpinfo"></div></section>';
+    h.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-xp-nav]"); if (!b) return;
+      var target = document.querySelector('#navlinks [data-tab="' + b.getAttribute("data-xp-nav") + '"]');
+      if (target) target.click();
+    });
     return h;
+  }
+  function updateProgress(value) {
+    var box = document.getElementById("cd-progress"); if (!box) return;
+    if (value === null) {
+      box.querySelector(".cd-current").textContent = "XP not available yet";
+      box.querySelector(".cd-tier").textContent = "";
+      box.querySelector(".cd-next").textContent = "Sign in to see your XP.";
+      return;
+    }
+    var xp = Math.max(0, Math.floor(Number(value) || 0));
+    var tier = Math.min(20, Math.floor(xp / 250));
+    var max = tier >= 20, progress = max ? 250 : xp % 250;
+    box.querySelector(".cd-current").textContent = xp.toLocaleString() + " XP";
+    box.querySelector(".cd-tier").textContent = "Tier " + tier + " of 20";
+    box.querySelector(".cd-next").textContent = max ? "You've reached the highest tier!" : (250 - progress).toLocaleString() + " XP until tier " + (tier + 1);
+    var meter = box.querySelector(".cd-meter");
+    meter.setAttribute("aria-valuenow", String(progress));
+    meter.querySelector("i").style.width = (progress / 250 * 100) + "%";
   }
   function select(i, scroll) {
     if (i < 0 || i >= items.length) return;
@@ -68,10 +108,10 @@
     h.querySelector("h2").textContent = it.name;
     h.querySelector("p").textContent = it.desc;
     var play = h.querySelector(".cd-play"); play.href = it.href;
-    if (/^games\/feed/.test(it.el.getAttribute("href") || "")) play.target = it.el.target || "";
-    var x = XP[gid] || "Daily login +100 XP and daily play time +25 XP";
-    h.querySelector(".cd-xpinfo").innerHTML = "How to earn XP: <b>" + esc(x) + "</b>";
-    if (scroll) glideIntoView(it.el.parentElement, it.el);
+    play.target = it.el.target || "";
+    var x = XP[gid] || "Earn 100 to 250 XP for your daily login streak and 25 XP for playing each day.";
+    h.querySelector(".cd-xpinfo").innerHTML = "<b>" + esc(it.name) + ":</b> " + esc(x);
+    if (scroll) it.el.scrollIntoView({ block: "nearest" });
   }
   function build() {
     if (built) return;
@@ -79,45 +119,124 @@
     if (!els.length) return;
     built = true;
     document.body.classList.add("cd");
-    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.35"; document.head.appendChild(link);
+    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.121"; document.head.appendChild(link);
     var main = tiles.parentElement;
     var h = hero(); games.parentElement.insertBefore(h, games);
+    var dailyPanel = document.createElement("div"); dailyPanel.id = "cd-daily";
+    h.parentElement.insertBefore(dailyPanel, h.nextSibling);
+    var dailyLive = null, dailyUid = "";
+    function drawDaily() {
+      var GA = window.GrokAuth, P = window.GGProgress;
+      if (!P) return;
+      var uid = GA && GA.currentUid ? GA.currentUid() : "";
+      if (uid && uid !== dailyUid && GA.firestore && GA.firestore()) {
+        dailyUid = uid; dailyLive = null;
+        try {
+          GA.firestore().collection("pass").doc(uid).onSnapshot(function (snap) {
+            if (dailyUid !== uid) return;
+            dailyLive = snap.exists ? snap.data() : null;
+            if (window.GGProgress) window.GGProgress.render(dailyPanel, dailyLive || (GA.passInfo && GA.passInfo()), true);
+          }, function () {});
+        } catch (e) {}
+      }
+      if (!uid) { dailyUid = ""; dailyLive = null; }
+      var p = dailyLive || (GA && GA.passInfo && GA.passInfo());
+      P.render(dailyPanel, p, !!uid);
+    }
+    window.addEventListener("gg-progress-ready", drawDaily);
+    drawDaily(); setInterval(drawDaily, 1500);
     var shelf = document.createElement("section"); shelf.className = "cd-shelf";
-    shelf.innerHTML = '<h3>Your games</h3><div class="cd-rowwrap"><button class="cd-arrow l" type="button" aria-label="Scroll left">&#8249;</button><div class="cd-row" id="cd-row"></div><button class="cd-arrow r" type="button" aria-label="Scroll right">&#8250;</button></div>';
+    shelf.innerHTML = '<div class="cd-library-head"><div><h3>Your games</h3><span class="cd-hint">Click any game to open it.</span></div>' +
+      '<div class="cd-filters" role="group" aria-label="Filter games by category"></div>' +
+      '<input id="cd-search" type="search" placeholder="Search games by name" aria-label="Search games by name" autocomplete="off"></div>' +
+      '<div class="cd-row" id="cd-row"></div><div class="cd-empty" hidden><p>No games match your search.</p><button type="button">Show all games</button></div>';
     main.insertBefore(shelf, tiles);
     var row = shelf.querySelector("#cd-row");
-    // v2.4.77: Grok first, then City Sim, then the rest in their existing order
+    var groups = [
+      { id: "quick", label: "Quick access", ids: ["fake-grok", "city-sim"] },
+      { id: "sports", label: "Sports", ids: ["tour-sim", "mlb-gm", "pong"] },
+      { id: "io", label: ".io games", ids: ["deeeepio", "holeio", "slitherio", "tankio", "hillio"] },
+      { id: "party", label: "Cards & party", ids: ["casino", "uno", "impostor", "chess", "roast-battles"] },
+      { id: "other", label: "Other", ids: [] }
+    ];
+    groups.forEach(function (g) {
+      g.el = document.createElement("section"); g.el.className = "cd-group cd-group-" + g.id;
+      g.el.innerHTML = '<h4>' + esc(g.label) + ' <span></span></h4><div class="cd-grid"></div>';
+      row.appendChild(g.el);
+    });
     els.sort(function (a, b) { return rank(a) - rank(b); });
     els.forEach(function (el) {
       var it = entry(el); items.push(it);
       if (el.classList.contains("tile")) el.setAttribute("data-name", it.name);
       var gid0 = it.id === "fake-grok" ? "fake-grok" : ((el.getAttribute("href") || "").match(/games\/([a-z0-9-]+)\//) || [])[1];
       if (THUMBS[gid0]) { var ae = el.querySelector(".art, .ic"); if (ae) { ae.style.backgroundImage = 'url("v2/thumbs/' + THUMBS[gid0] + '")'; it.bg = 'url("' + new URL(ae.style.backgroundImage.slice(5, -2).replace(/"/g, ""), location.href).href + '")'; it.img = true; } }
-      if (!it.img) { var a = el.querySelector(".art"); if (a && !a.style.backgroundImage) a.style.background = a.style.background || ""; }
-      row.appendChild(el);
+      var gid = gid0 || it.id;
+      if (gid0) el.setAttribute("data-gid", gid0);
+      it.gid = gid;
+      var group = groups.filter(function (g) { return g.ids.indexOf(gid) >= 0; })[0] || groups[groups.length - 1];
+      it.group = group.id;
+      el.setAttribute("aria-label", "Open " + it.name);
+      group.el.querySelector(".cd-grid").appendChild(el);
     });
-    // tag ids by matching href
-    items.forEach(function (it) {
-      var m = (it.el.getAttribute("href") || "").match(/games\/([a-z0-9-]+)\//); if (m) it.el.setAttribute("data-gid", m[1]);
+    var search = shelf.querySelector("#cd-search"), filters = shelf.querySelector(".cd-filters"), active = "all";
+    [{ id: "all", label: "All" }].concat(groups.slice(1)).forEach(function (g) {
+      var b = document.createElement("button"); b.type = "button"; b.textContent = g.label; b.setAttribute("data-filter", g.id); filters.appendChild(b);
     });
-    row.addEventListener("click", function (e) {
-      var el = e.target.closest(".tile, .mini"); if (!el) return;
-      var i = items.findIndex(function (it) { return it.el === el; });
-      if (i !== sel) { e.preventDefault(); select(i, true); }
+    function norm(v) { return String(v || "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+    function filter() {
+      var q = norm(search.value), total = 0;
+      items.forEach(function (it) {
+        var alias = it.gid === "casino" ? "Grok Casino" : it.gid === "mlb-gm" ? "MLB GM Mode" : "";
+        var match = (!q || norm(it.name + " " + alias).indexOf(q) >= 0) && (active === "all" || it.group === active);
+        it.el.classList.toggle("cd-filtered", !match);
+        if (match) total++;
+      });
+      groups.forEach(function (g) {
+        var n = items.filter(function (it) { return it.group === g.id && !it.el.classList.contains("cd-filtered"); }).length;
+        g.el.hidden = n === 0;
+        g.el.querySelector("h4 span").textContent = n;
+      });
+      row.classList.toggle("cd-is-filtered", !!q || active !== "all");
+      shelf.querySelector(".cd-empty").hidden = total !== 0;
+      filters.querySelectorAll("button").forEach(function (b) {
+        var on = b.getAttribute("data-filter") === active;
+        b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on));
+      });
+    }
+    search.addEventListener("input", filter);
+    search.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        var first = row.querySelector(".cd-grid > a:not(.cd-filtered)");
+        if (first && search.value.trim()) first.click();
+      } else if (e.key === "Escape") { search.value = ""; filter(); }
     });
-    row.addEventListener("mouseover", function (e) {
+    filters.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-filter]"); if (!b) return;
+      active = b.getAttribute("data-filter"); filter();
+    });
+    shelf.querySelector(".cd-empty button").onclick = function () { search.value = ""; active = "all"; filter(); search.focus(); };
+    filter();
+    function preview(e) {
       var el = e.target.closest(".tile, .mini"); if (!el) return;
       var i = items.findIndex(function (it) { return it.el === el; });
       if (i >= 0 && i !== sel) select(i, false);
-    });
-    shelf.querySelector(".l").onclick = function () { glideBy(row, -Math.max(320, row.clientWidth * 0.6)); };
-    shelf.querySelector(".r").onclick = function () { glideBy(row, Math.max(320, row.clientWidth * 0.6)); };
+    }
+    row.addEventListener("mouseover", preview);
+    row.addEventListener("focusin", preview);
     document.addEventListener("keydown", function (e) {
       if (games.classList.contains("hidden") || !ov.hidden) return;
       var t = e.target; if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
-      if (e.key === "ArrowRight") { e.preventDefault(); select(Math.min(items.length - 1, sel + 1), true); }
-      else if (e.key === "ArrowLeft") { e.preventDefault(); select(Math.max(0, sel - 1), true); }
-      else if (e.key === "Enter" && sel >= 0 && !(t && t.closest && t.closest("a,button"))) { items[sel].el.click(); }
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        e.preventDefault();
+        var visible = [].slice.call(row.querySelectorAll(".cd-grid > a:not(.cd-filtered)")).map(function (el) { return items.findIndex(function (it) { return it.el === el; }); });
+        if (!visible.length) return;
+        var pos = visible.indexOf(sel);
+        pos = pos < 0 ? 0 : Math.max(0, Math.min(visible.length - 1, pos + (e.key === "ArrowRight" ? 1 : -1)));
+        select(visible[pos], true);
+      } else if (e.key === "Enter" && sel >= 0 && !(t && t.closest && t.closest("a,button"))) {
+        if (!items[sel].el.classList.contains("cd-filtered")) items[sel].el.click();
+      }
     });
     setupNav();
     var c = items.findIndex(function (it) { return it.el.getAttribute("data-gid") === "city-sim"; });
@@ -129,28 +248,126 @@
 
 
   /* v2.4.29 XP Shop overlay */
-  var shopCat = "account";
+  var shopCat = "new";
   function renderShop(body) {
     var S = window.GrokShop;
-    body.innerHTML = '<div class="gs-shop"><div class="gs-cats"></div><div class="gs-msg"></div><div class="gs-grid"></div></div>';
+    body.innerHTML = '<div class="gs-shop gs-expanded"><div class="gs-top"><div><h2>XP Shop</h2><p>Spend your season XP on items for your profile, the hub, and your games. Buying an item subtracts its price from your XP.</p></div><span class="gs-bal"></span></div>' +
+      '<div class="gs-next" aria-label="Next shop reward"></div><div class="gs-layout"><aside class="gs-cats" aria-label="Shop categories"></aside><div class="gs-main"><div class="gs-tools"><input type="search" class="gs-search" placeholder="Search all shop items" aria-label="Search all shop items"><label><input type="checkbox" class="gs-owned"> Owned only</label><span class="gs-count" aria-live="polite"></span></div><div class="gs-msg" role="status"></div><div class="gs-grid"></div></div></div></div>';
     if (!S) { body.querySelector(".gs-msg").textContent = "Shop is loading, try again in a moment."; return; }
-    var cats = [["account", "Account"], ["casino", "Casino"], ["citysim", "City Sim"], ["hillio", "Hill.io"], ["tankio", "Tank.io"], ["toursim", "Tour Sim"]];
+    var sections = [
+      ["Browse", [["new", "New items"], ["all", "All items"], ["owned", "My items"]]],
+      ["Profile & hub", [["account", "Account & hub"]]],
+      ["Arcade & .io", [["slitherio", "Slither.io"], ["deeeepio", "Deeeep.io"], ["holeio", "Hole.io"], ["tankio", "Tank.io"], ["hillio", "Hill.io"], ["pong", "Pong"], ["groksnake", "Grok Snake"]]],
+      ["Cards, board & puzzles", [["casino", "Casino"], ["chess", "Chess"], ["uno", "Live Uno"], ["puzzles", "2048"], ["blast", "Grok Blast"], ["contexto", "Contexto"]]],
+      ["Worlds & sports", [["citysim", "City Sim"], ["toursim", "Tour Sim"]]]
+    ];
+    var names = {};
+    sections.forEach(function (sec) { sec[1].forEach(function (c) { names[c[0]] = c[1]; }); });
+    var slotNames = {
+      name:"Name colors", title:"Titles", accent:"Hub accent colors", frame:"Profile frames", avatar:"Avatar pictures", avcolor:"Avatar backgrounds",
+      hubbg:"Hub backgrounds", hubcards:"Hub game cards", cursor:"Hub cursors", chatbubble:"Message bubbles",
+      felt:"Table felt", back:"Card backs", tankskin:"Tank skins", tanktrail:"Bullet colors",
+      hillaura:"Auras", hillko:"KO bursts", hillfighter:"Fighters", cityweapon:"Weapons", carpaint:"Car paints", tourtrail:"Trails",
+      slitherskin:"Snake skins", slitherhat:"Snake hats", deepskin:"Animal skins", deephat:"Animal hats", holeskin:"Hole skins",
+      pongball:"Balls", pongcourt:"Courts", snakeskin:"Snake skins", snakefood:"Food", snakeboard:"Boards",
+      chesspieces:"Chess pieces", chessboard:"Chessboards", unoback:"Card backs", unoface:"Card faces", unotable:"Tables",
+      tilepuzzle:"Tiles", boardpuzzle:"Boards", blastgems:"Blocks", blastboard:"Boards", contextotheme:"Themes"
+    };
     var catsEl = body.querySelector(".gs-cats"), grid = body.querySelector(".gs-grid"), msg = body.querySelector(".gs-msg");
-    var xpNow = function () { var p = document.getElementById("gg-xp-pill"); var m = p && /[\d,]+/.exec(p.textContent || ""); return m ? m[0] + " XP" : ""; };
+    var search = body.querySelector(".gs-search"), ownedOnly = body.querySelector(".gs-owned");
+    var xpNow = function () {
+      var badge = document.querySelector(".cd-xp");
+      if (badge && /[\d,]+/.test(badge.textContent || "")) return badge.textContent;
+      var p = document.getElementById("gg-xp-pill"); var m = p && /[\d,]+/.exec(p.textContent || ""); return m ? m[0] + " XP" : "";
+    };
+    function card(it, st) {
+      var owned = S.owns(it.id), eq = it.unlock ? owned : (st.eq[it.slot] === it.id || (it.free && !st.eq[it.slot]));
+      var sw = it.c ? (it.c === "rainbow" ? "background:linear-gradient(135deg,#ff4d4d,#ffd24a,#3ddc84,#4fc3f7,#b26bff)" : "background:" + it.c) : "background:linear-gradient(135deg,#1e293b,#0f172a)";
+      if (it.c === "rainbow") sw = "background:linear-gradient(135deg,#ff4d4d,#ffd24a,#3ddc84,#4fc3f7,#b26bff)";
+      var label = it.icon || it.label || (it.slot === "name" ? "Aa" : "");
+      var btn = eq ? '<button type="button" disabled>Equipped</button>' : owned && it.unlock ? '<button type="button" disabled>Unlocked</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
+      if (eq && it.slot !== "accent" && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
+      return '<div class="gs-item' + (eq ? " eq" : "") + '"><div class="gs-sw" style="' + esc(sw) + '">' + esc(label) + '</div><b>' + esc(it.name) + '</b>' +
+        (it.desc ? '<p class="gs-desc">' + esc(it.desc) + '</p>' : '') +
+        '<span class="gs-price">' + (it.price ? it.price.toLocaleString() + " XP" : "Free") + "</span>" + btn + "</div>";
+    }
+    var nextBox = body.querySelector(".gs-next");
+    function drawNext() {
+      if (!body.contains(nextBox)) return;
+      var GA = window.GrokAuth, balanceText = xpNow();
+      var signed = GA && GA.currentUid && GA.currentUid();
+      var html = "";
+      if (!signed) html = '<div><b>Next shop reward</b><p>Sign in to see how close you are to your next item.</p></div>';
+      else if (!balanceText) html = '<div><b>Next shop reward</b><p>Loading your XP…</p></div>';
+      else {
+        var balance = Number((balanceText.match(/[\d,]+/) || ["0"])[0].replace(/,/g, "")) || 0;
+        var remaining = S.ITEMS.filter(function (it) { return it.price > 0 && !S.owns(it.id); }).slice().sort(function (a, b) { return a.price - b.price; });
+        var next = remaining.filter(function (it) { return it.price > balance; })[0] || remaining[0];
+        if (!next) html = '<div><b>Next shop reward</b><p>You own every item in the Shop!</p></div>';
+        else {
+          var affordable = balance >= next.price;
+          var available = remaining.filter(function (it) { return it.price <= balance; }).length;
+          var icon = next.icon || next.label || "🎁";
+          var color = next.c && next.c !== "rainbow" ? next.c : "linear-gradient(135deg,#6d28d9,#0369a1)";
+          html = '<div class="gs-next-icon" style="' + esc("background:" + color) + '">' + esc(icon) + '</div>' +
+            '<div class="gs-next-info"><div class="gs-next-kicker">Next shop reward</div><b>' + esc(next.name) + '</b>' +
+            '<p>' + esc(next.desc || ((names[next.cat] || next.cat) + " · " + (slotNames[next.slot] || next.slot))) + '</p></div>' +
+            '<div class="gs-next-progress"><b>' + (affordable ? "You can buy this now" : (next.price - balance).toLocaleString() + " XP to go") + '</b>' +
+            '<div class="gs-next-bar" role="progressbar" aria-label="Progress to next shop reward" aria-valuemin="0" aria-valuemax="' + next.price + '" aria-valuenow="' + Math.min(balance, next.price) + '"><i style="width:' + Math.min(100, balance / next.price * 100) + '%"></i></div>' +
+            '<p>' + balance.toLocaleString() + ' / ' + next.price.toLocaleString() + ' XP' + (available && !affordable ? ' · ' + available + ' other unowned item' + (available === 1 ? '' : 's') + ' you can buy now' : '') + '</p></div>' +
+            '<button type="button" data-next-item="' + esc(next.id) + '">View item</button>';
+        }
+      }
+      if (nextBox.__html !== html) { nextBox.innerHTML = html; nextBox.__html = html; }
+    }
+    nextBox.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-next-item]"); if (!b) return;
+      var it = S.item(b.getAttribute("data-next-item")); if (!it) return;
+      ownedOnly.checked = false; search.value = it.name; draw(); grid.scrollTop = 0;
+    });
+    var nextTimer = setInterval(function () {
+      if (!body.contains(nextBox)) { clearInterval(nextTimer); return; }
+      drawNext();
+    }, 1500);
     function draw() {
       if (!body.contains(grid)) return;
-      catsEl.innerHTML = cats.map(function (c) { return '<button type="button" data-cat="' + c[0] + '"' + (c[0] === shopCat ? ' class="on"' : "") + '>' + c[1] + "</button>"; }).join("") + '<span class="gs-bal">' + xpNow() + "</span>";
-      var st = S.get();
-      grid.innerHTML = S.ITEMS.filter(function (it) { return it.cat === shopCat; }).map(function (it) {
-        var owned = S.owns(it.id), eq = it.unlock ? owned : (st.eq[it.slot] === it.id || (it.free && !st.eq[it.slot]));
-        var sw = it.c ? (it.c === "rainbow" ? "background:linear-gradient(135deg,#ff4d4d,#ffd24a,#3ddc84,#4fc3f7,#b26bff)" : "background:" + it.c) : "background:linear-gradient(135deg,#1e293b,#0f172a)";
-        var label = it.label || (it.slot === "name" ? "Aa" : "");
-        var btn = eq ? '<button type="button" disabled>Equipped</button>' : owned && it.unlock ? '<button type="button" disabled>Unlocked</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
-        if (eq && it.slot !== "accent" && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
-        return '<div class="gs-item' + (eq ? " eq" : "") + '"><div class="gs-sw" style="' + sw + '">' + esc(label) + '</div><b>' + esc(it.name) + '</b><span class="gs-price">' + (it.price ? it.price.toLocaleString() + " XP" : "Free") + "</span>" + btn + "</div>";
+      var q = search.value.trim().toLowerCase();
+      catsEl.innerHTML = sections.map(function (sec) {
+        return '<div class="gs-catgroup"><span>' + esc(sec[0]) + '</span>' + sec[1].map(function (c) {
+          var count = S.ITEMS.filter(function (it) {
+            if (c[0] === "all") return true;
+            if (c[0] === "new") return !!it.extra;
+            if (c[0] === "owned") return S.owns(it.id);
+            return it.cat === c[0];
+          }).length;
+          return '<button type="button" data-cat="' + c[0] + '"' + (c[0] === shopCat && !q ? ' class="on"' : "") + '><span>' + esc(c[1]) + '</span><small>' + count + '</small></button>';
+        }).join("") + "</div>";
       }).join("");
+      body.querySelector(".gs-bal").textContent = xpNow() ? "You have " + xpNow() : "";
+      drawNext();
+      var st = S.get();
+      var list = S.ITEMS.filter(function (it) {
+        if (ownedOnly.checked && !S.owns(it.id)) return false;
+        if (q) return (it.name + " " + (it.desc || "") + " " + (names[it.cat] || "") + " " + (slotNames[it.slot] || it.slot)).toLowerCase().indexOf(q) >= 0;
+        if (shopCat === "all") return true;
+        if (shopCat === "new") return !!it.extra;
+        if (shopCat === "owned") return S.owns(it.id);
+        return it.cat === shopCat;
+      });
+      var groups = [], lookup = {};
+      list.forEach(function (it) {
+        var key = it.cat + ":" + it.slot;
+        if (!lookup[key]) { lookup[key] = { title: (names[it.cat] || it.cat) + " · " + (slotNames[it.slot] || it.slot), items: [] }; groups.push(lookup[key]); }
+        lookup[key].items.push(it);
+      });
+      body.querySelector(".gs-count").textContent = list.length + (list.length === 1 ? " item" : " items");
+      grid.innerHTML = groups.length ? groups.map(function (g) {
+        return '<section class="gs-section"><h3>' + esc(g.title) + '</h3><div class="gs-section-grid">' + g.items.map(function (it) { return card(it, st); }).join("") + "</div></section>";
+      }).join("") : '<p class="gs-none">No items found. Try another search or category.</p>';
     }
-    catsEl.addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { shopCat = b.getAttribute("data-cat"); msg.textContent = ""; draw(); } });
+    catsEl.addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { shopCat = b.getAttribute("data-cat"); search.value = ""; msg.textContent = ""; draw(); grid.scrollTop = 0; } });
+    search.addEventListener("input", draw);
+    ownedOnly.addEventListener("change", draw);
     grid.addEventListener("click", async function (e) {
       var b = e.target.closest("button"); if (!b || b.disabled) return;
       msg.style.color = "#fca5a5"; msg.textContent = "";
@@ -249,8 +466,14 @@
     var bar = document.getElementById("userbar"), live = null, adj = 0, subbed = false;
     var tick = function () {
       var card = bar && bar.querySelector(".mcard");
-      if (!card) return;
       var GA = window.GrokAuth;
+      if (!card) {
+        if (GA && GA.currentUid && GA.currentUid()) return;
+        var offline = GA && GA.passInfo && GA.passInfo();
+        if (offline && GA.etSeason) updateProgress(offline.season === GA.etSeason() ? Math.max(0, Math.floor(Number(offline.xp) || 0)) : 0);
+        else updateProgress(null);
+        return;
+      }
       if (!subbed && GA && GA.currentUid && GA.currentUid() && GA.firestore && GA.firestore()) {
         subbed = true;
         var uid = GA.currentUid();
@@ -264,6 +487,7 @@
       if (p && GA) { sx = p.season === GA.etSeason() ? Math.max(0, Math.floor(Number(p.xp) || 0)) : 0; txt = Math.max(0, Math.floor(sx + adj)).toLocaleString(); }
       else { var pb = document.querySelector("#gg-xp-pill b"); if (pb && /\d/.test(pb.textContent || "")) txt = pb.textContent.trim(); }
       if (txt === null) { if (!b.textContent) b.style.display = "none"; return; }
+      updateProgress(Number(String(txt).replace(/,/g, "")));
       b.textContent = txt + " XP";
       b.style.display = "";
       var chip = document.getElementById("pass-chip");
