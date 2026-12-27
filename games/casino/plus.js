@@ -1,4 +1,5 @@
 /* Grok Casino overhaul (v2.4.26): theme, Casino Floor, fast games, sounds, ticker, daily spin, poker extras. */
+try {
 (function () {
   "use strict";
   if (window.CasinoPlus) return;
@@ -657,7 +658,8 @@ input,select,textarea{background:#0b1220!important;color:#f1f5f9!important;borde
   window.CasinoPlus = { renderFloor, Sfx, evalHand };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
 })();
-
+} finally {
+// Always apply shop cosmetics, even if the earlier casino extras fail to initialize.
 /* v2.4.29 XP Shop: table felt and card back cosmetics */
 (function () {
   var FELT = { "cf-purple": ["#581c87","#3e145f","#230b36"], "cf-ocean": ["#115e59","#0c423e","#072624"], "cf-black": ["#333333","#242424","#141414"], "cf-forest": ["#365314","#263a0e","#162108"],  "cf-navy": ["#142a55", "#0d1d3d", "#071024"], "cf-crimson": ["#6e1424", "#4c0d19", "#2a060d"], "cf-gold": ["#7a5a16", "#57400e", "#2e2106"] };
@@ -673,3 +675,4 @@ input,select,textarea{background:#0b1220!important;color:#f1f5f9!important;borde
   }
   var n = 0, iv = setInterval(function () { if (window.GrokShop) { clearInterval(iv); GrokShop.on(apply); } else if (++n > 40) clearInterval(iv); }, 250);
 })();
+}
