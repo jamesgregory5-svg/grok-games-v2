@@ -695,7 +695,7 @@ function targetsFor(owner) {
   if (owner !== my && !my.dead && started) out.push({ id: me, x: my.x, y: my.y, r: my.rad(), t: my });
   for (var b in bots) if (bots[b] !== owner && !bots[b].dead) out.push({ id: b, x: bots[b].x, y: bots[b].y, r: bots[b].rad(), t: bots[b] });
   for (var u in remotes) { var R = remotes[u]; if (R.alive && !R.dead && !R.sh && !(myParty && R.pc === myParty)) out.push({ id: u, x: R.rx, y: R.ry, r: R.lvlR || 24, t: null }); }
-  if (!isHost) for (var q in rbots) { var B = rbots[q]; if (B.alive && !B.dead) out.push({ id: q, x: B.rx, y: B.ry, r: B.lvlR || 24, t: null }); }
+  if (!isHost) for (var q in rbots) { var B = rbots[q]; if (B.snaps.length && !B.dead) out.push({ id: q, x: B.rx, y: B.ry, r: B.lvlR || 24, t: null }); }
   return out;
 }
 function segDist(x1, y1, x2, y2, px, py) {
@@ -795,7 +795,7 @@ var hitBudget = {}; // shooter -> {t, d}
 function applyHit(victim, h, vid) {
   if (!h || typeof h.d !== "number" || !(h.d > 0)) return;
   var k = String(h.k || h.f), src = remotes[h.f];
-  if (src && myParty && src.pc === myParty) return;
+  if (!victim.bot && src && myParty && src.pc === myParty) return; // party members still damage bots
   // sanity: shooter must be live and nearby; bot hits come from the current bot host
   var sx, sy;
   if (/^bot/.test(k)) { var B = rbots[k] || bots[k]; if (!B) return; sx = B.rx !== undefined ? B.rx : B.x; sy = B.ry !== undefined ? B.ry : B.y; }
