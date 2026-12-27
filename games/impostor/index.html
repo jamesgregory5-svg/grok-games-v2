@@ -456,7 +456,7 @@ function startGame() {
   S.word = wd.w; S.cat = wd.cat;
   const nImp = Math.min(st.impostors || 1, ps.length >= 7 ? 2 : 1, ps.length - 2);
   S.imps = shuffle(S.order).slice(0, Math.max(1, nImp));
-  S.clueRound = 1; S.turnIdx = 0; S.clues = []; S.votes = {}; S.elim = null; S.eliminated = []; S.result = null; S.guess = null; S.voteRound = 1;
+  S.clueRound = 1; S.turnIdx = 0; S.clues = []; S.votes = {}; S.elim = null; S.eliminated = []; S.result = null; S.guess = null; S.voteRound = 1; S.opinions = {};
   addChat("", "Round " + S.round + " started · Category: " + S.cat, true);
   setPhase("reveal", 12);
   ps.forEach(p => { if (p.bot) botPlan[p.id] = { at: now() + 1500 + Math.random() * 3000, fn: () => { p.ready = true; } }; });
@@ -628,7 +628,6 @@ function botClue(id) {
       WORDS.filter(w => w.cat === S.cat).forEach(w => w.clues.forEach(c => { const k = norm(c); shared[k] = (shared[k] || 0) + 1; }));
       cands = cands.concat(Object.keys(shared).filter(k => shared[k] >= 2));
     }
-    if (pers === "dumbass" && Math.random() < 0.35) cands = cands.concat(["um", "thingy", "idk something"]);
     cands = cands.filter(c => !used.includes(norm(c)) && !mentionsWord(c, S.word));
     text = cands.length ? pick(cands) : "related";
   } else {
@@ -637,11 +636,7 @@ function botClue(id) {
     if (S.clueRound > 1 && pool.length > 3) pool = pool.slice(2); // later rounds: less obvious, still related
     if (d === "hard" && pers !== "dumbass" && pool.length > 2) pool = pool.slice(1); // harder crew gives less obvious real hints
     text = pool.length ? pick(pool) : (real.length ? pick(real) : "");
-    if (pers === "dumbass" && Math.random() < 0.4) {
-      // dumbass crew: sillier but still about the word
-      const base = text || pick(info.clues) || "thing";
-      text = pick([base + " lol", "uh " + base, base + "??", "i think " + base]);
-    } else if (d === "easy" && pers !== "dumbass" && Math.random() < 0.12 && real.length) {
+    if (d === "easy" && pers !== "dumbass" && Math.random() < 0.12 && real.length) {
       text = pick(real);
     }
     if (!text) text = pick(info.clues) || (CAT_VAGUE[S.cat] || GENERIC)[0];
@@ -698,7 +693,40 @@ function nearSame(a, b) {
   return ta.some(x => tb.includes(x) && x.length >= 4) || lev(a, b) <= 1;
 }
 // v2.4.95: judge one clue -> { bad, kind, clue }
-function judgeClue(c, idx, all, info) {
+// v2.4.102: hints that relate to the secret word, plus one hop through a hint that is itself a word
+// (Zebra lists "horse", and Horse lists "ride", so "ride" counts as a zebra hint).
+function expandedHints(info) {
+  const base = [S.word].concat(info.clues || []);
+  const out = base.slice();
+  base.forEach(k => {
+    const kk = norm(k);
+    if (!kk) return;
+    WORDS.forEach(w => {
+      if (norm(w.w) === kk && norm(w.w) !== norm(S.word)) {
+        out.push(w.w);
+        w.clues.forEach(c => out.push(c));
+      }
+    });
+  });
+  return out;
+}
+function categoryTerms() {
+  const out = (CAT_VAGUE[S.cat] || []).slice();
+  WORDS.filter(w => w.cat === S.cat).forEach(w => { out.push(w.w); w.clues.forEach(c => out.push(c)); });
+  return out;
+}
+function clueFitsWord(text, info) {
+  return relatesTo(text, expandedHints(info)) || relatesTo(text, [S.word]);
+}
+function matchesOtherClue(raw, idx, all, pred) {
+  return all.some((e, j) => {
+    if (j === idx || e.skip || !e.text) return false;
+    if (pred && !pred(e, j)) return false;
+    return nearSame(e.text, raw) ? false : (relatesTo(raw, [e.text]) || relatesTo(e.text, [raw]) || nearSame(e.text, raw));
+  });
+}
+// viewerKnows: crew bots know the word; impostor bots judge from the other clues and the category.
+function judgeClue(c, idx, all, info, viewerKnows) {
   const raw = String(c.text || "");
   const t = norm(raw);
   if (c.skip || t === "no clue") return { bad: 3.2, kind: "skip" };
@@ -709,17 +737,37 @@ function judgeClue(c, idx, all, info) {
   const earlier = all.slice(0, idx).filter(e => !e.skip);
   const copy = earlier.find(e => nearSame(e.text, raw));
   if (copy) return { bad: copy.by === c.by ? 2.2 : 2.6, kind: "copy", copyOf: copy.by };
-  if (relatesTo(raw, known) || relatesTo(raw, [S.word])) return { bad: -1.2, kind: "good" };
+  if (viewerKnows !== false) {
+    if (clueFitsWord(raw, info)) return { bad: -1.2, kind: "good" };
+    // matches another clue that itself fits the word
+    if (all.some((e, j) => j !== idx && !e.skip && e.text && clueFitsWord(e.text, info) && (relatesTo(raw, [e.text]) || relatesTo(e.text, [raw])))) return { bad: -1.0, kind: "good" };
+  } else {
+    // impostor bot: no word knowledge. A clue that lines up with the other clues, or belongs to this category, is not off-topic.
+    const others = all.filter((e, j) => j !== idx && !e.skip && e.text);
+    const linked = others.slice();
+    others.forEach(e => {
+      const w = WORDS.find(x => norm(x.w) === norm(e.text));
+      if (w) w.clues.forEach(c => linked.push({ text: c }));
+    });
+    const selfW = WORDS.find(x => norm(x.w) === norm(raw));
+    if (linked.some(e => relatesTo(raw, [e.text]) || relatesTo(e.text, [raw]))) return { bad: -0.6, kind: "good" };
+    if (selfW && others.some(e => relatesTo(e.text, selfW.clues.concat([selfW.w])))) return { bad: -0.6, kind: "good" };
+    if (relatesTo(raw, categoryTerms())) return { bad: 0.1, kind: "unknown" };
+  }
   const letters = raw.replace(/[^a-z]/gi, "");
   if (!letters || t.replace(/ /g, "").length <= 2) return { bad: 3.0, kind: "gibberish" };
   if (vague.includes(t) || t.split(" ").every(w => vague.includes(w) || FILLER.includes(w))) return { bad: 2.0, kind: "vague" };
   if (isMash(t)) return { bad: 3.0, kind: "gibberish" };
-  // off-topic: clue belongs to a different word in the bank
+  // off-topic: clue belongs to a different word in the bank, and (for an impostor viewer) not to this category
   const owners = clueIdx()[t];
-  if (owners && !owners.has(S.word)) return { bad: 2.3, kind: "offtopic" };
+  if (owners && !owners.has(S.word)) {
+    if (viewerKnows === false && relatesTo(raw, categoryTerms())) return { bad: 0.2, kind: "unknown" };
+    return { bad: 2.3, kind: "offtopic" };
+  }
   const tt = t.split(" ");
   const otherWord = WORDS.find(w => w.w !== S.word && w.clues.some(k => { const kk = norm(k); return kk.length >= 4 && (kk === t || tt.some(x => x === kk || (stemOf(x) === stemOf(kk) && stemOf(x).length >= 4) || (x.length >= 5 && kk.length >= 5 && (x.includes(kk) || kk.includes(x))))); }));
   if (otherWord) {
+    if (viewerKnows === false && relatesTo(raw, categoryTerms())) return { bad: 0.2, kind: "unknown" };
     // shared-ish terms: only call off-topic if the term isn't loosely tied to this category's vague list
     return { bad: 1.6, kind: "offtopic" };
   }
@@ -728,27 +776,31 @@ function judgeClue(c, idx, all, info) {
   return { bad: strong >= 2 ? 0.6 : 0.15, kind: "unknown" };
 }
 let susCache = { key: "", res: null };
-function clueAnalysis() {
+function clueAnalysis(viewerId) {
   const all = S.clues || [];
-  const key = S.round + "|" + S.word + "|" + all.length + "|" + (S.eliminated || []).length;
+  const knows = viewerId ? !isImp(viewerId) : true;
+  const key = S.round + "|" + S.word + "|" + all.length + "|" + (S.eliminated || []).length + "|" + (knows ? "k" : "i") + "|" + JSON.stringify(S.opinions || {});
   if (susCache.key === key && susCache.res) return susCache.res;
   const info = wordInfo(), scores = {}, worst = {};
   alive().forEach(id => { scores[id] = 0; });
   all.forEach((c, i) => {
     if (!(c.by in scores)) return;
-    const j = judgeClue(c, i, all, info);
+    const j = judgeClue(c, i, all, info, knows);
     scores[c.by] += j.bad;
     if (j.bad >= 1.5 && (!worst[c.by] || j.bad > worst[c.by].bad)) worst[c.by] = Object.assign({ clue: c.skip ? "" : c.text }, j);
   });
+  if (viewerId && S.opinions && S.opinions[viewerId]) {
+    Object.keys(S.opinions[viewerId]).forEach(t => { if (t in scores) scores[t] += S.opinions[viewerId][t]; });
+  }
   susCache = { key, res: { scores, worst } };
   return susCache.res;
 }
 function suspicion(voter) {
-  // score each alive player by how "off" their clues look (clue quality only — no role knowledge)
-  return clueAnalysis().scores;
+  // score each alive player by how "off" their clues look, from this voter's point of view, plus opinion changes from explanations
+  return clueAnalysis(voter).scores;
 }
-function badClueCallout(targetId) {
-  const w = clueAnalysis().worst[targetId];
+function badClueCallout(targetId, viewerId) {
+  const w = clueAnalysis(viewerId).worst[targetId];
   if (!w) return null;
   const n = P(targetId).name, q = "'" + String(w.clue || "").slice(0, 30) + "'";
   if (w.kind === "skip") return pick(["@" + n + " didn't even give a clue 🤨", "@" + n + " skipped their clue… super sus", "why did @" + n + " not say anything?"]);
@@ -792,6 +844,123 @@ function playerLastClue(id) {
   const cs = (S.clues || []).filter(c => c.by === id && !c.skip && c.text);
   return cs.length ? cs[cs.length - 1].text : "";
 }
+
+/* v2.4.102: clue explanations in chat */
+function explainedClue(senderId, text) {
+  const low = String(text || "").toLowerCase();
+  const clues = (S.clues || []).filter(c => !c.skip && c.text);
+  const hit = clues.filter(c => low.includes(String(c.text).toLowerCase()));
+  if (hit.length) return hit.find(c => c.by === senderId) || hit[hit.length - 1];
+  const own = clues.filter(c => c.by === senderId);
+  return own.length ? own[own.length - 1] : null;
+}
+function explainReason(text) {
+  const m = String(text || "").match(/\b(?:because|bc|cuz|cus|cause|since|about|meant|means|meaning)\b[:\s,]+(.+)$/i);
+  return m ? m[1].replace(/[.!?]+$/, "").trim().slice(0, 40) : "";
+}
+function isExplainMsg(text) {
+  const low = String(text || "").toLowerCase();
+  if (/\b(because|bc|cuz|cus)\b/.test(low) && /\b(said|hint|clue|meant|picked|chose|wrote)\b/.test(low)) return true;
+  if (/\b(i said|i meant|my clue|my hint|that hint|that clue|the hint|the clue)\b/.test(low) && /\b(because|bc|cuz|about|meant|means)\b/.test(low)) return true;
+  if (/\b(not off[- ]?topic|isn't off|isnt off|does fit|it fits|makes sense|related to|goes with)\b/.test(low)) return true;
+  return false;
+}
+function asksBotExplain(text) {
+  const low = String(text || "").toLowerCase();
+  return /\b(why did (you|u)|why'd (you|u)|explain (your|ur|that|the)|what did (you|u) mean|why that (clue|hint))\b/.test(low);
+}
+function reasonConnects(reason, clueText, viewerId) {
+  if (!reason) return false;
+  const info = wordInfo();
+  const all = S.clues || [];
+  if (!isImp(viewerId)) {
+    if (relatesTo(reason, expandedHints(info)) || mentionsWord(reason, S.word)) return true;
+  }
+  if (all.some(e => !e.skip && e.text && norm(e.text) !== norm(clueText) && (relatesTo(reason, [e.text]) || relatesTo(e.text, [reason])))) return true;
+  if (isImp(viewerId) && relatesTo(reason, categoryTerms())) return true;
+  const rw = WORDS.find(w => norm(w.w) === norm(reason));
+  if (rw && relatesTo(clueText, rw.clues.concat([rw.w]))) {
+    if (!isImp(viewerId)) return clueFitsWord(rw.w, info) || clueFitsWord(reason, info) || norm(rw.w) === norm(S.word);
+    return true;
+  }
+  return false;
+}
+function explainReply(pers, good, clue, reason) {
+  const c = "'" + String(clue || "that").slice(0, 30) + "'";
+  const r = reason ? "'" + String(reason).slice(0, 30) + "'" : "that";
+  if (good) {
+    if (pers === "asshole") return pick(["fine, " + c + " makes sense now. still watching u tho", "ok ok, " + r + " does connect to " + c + ". i'll allow it", "ugh fine, i get " + c + " now"]);
+    if (pers === "goodboy") return pick(["ohh ok, that makes sense! " + c + " fits", "thanks for explaining, " + c + " makes sense now!", "got it, " + c + " is about " + r + ". nice"]);
+    if (pers === "dumbass") return pick(["ohhh wait i get it now, " + c + " is about " + r, "ooooh ok that makes sense lol", "wait yeah " + c + " fits now"]);
+    return pick(["ok that makes sense, " + c + " fits", "alright, " + r + " connects " + c, "got it, " + c + " makes sense now"]);
+  }
+  if (pers === "asshole") return pick(["that doesn't explain " + c + " at all lol", r + " has nothing to do with " + c, "nice try, still sus"]);
+  if (pers === "goodboy") return pick(["hmm i'm not sure that explains " + c, "i don't really see how that connects to " + c + ", sorry", "maybe, but " + c + " still seems off to me"]);
+  if (pers === "dumbass") return pick(["wait how does that explain " + c + "?? i'm confused", "huh?? that doesn't help me get " + c, "i still don't get " + c + " lol"]);
+  return pick(["idk, that doesn't really explain " + c, "that doesn't connect " + c + " for me", "still seems off, " + c + " doesn't fit"]);
+}
+function botOwnExplain(botId, clueText) {
+  const pers = impPers(botId);
+  const c = "'" + String(clueText || "that").slice(0, 30) + "'";
+  if (!isImp(botId)) {
+    const info = wordInfo();
+    const other = (info.clues || []).find(h => norm(h) !== norm(clueText) && !mentionsWord(h, S.word));
+    const link = other || "the other hints";
+    if (pers === "dumbass") return "i said " + c + " cuz it goes with " + link + " lol";
+    if (pers === "asshole") return "i said " + c + " because it points to " + link + ", obviously";
+    if (pers === "goodboy") return "i said " + c + " because it relates to " + link + "!";
+    return "i said " + c + " because it connects to " + link;
+  }
+  const board = (S.clues || []).filter(e => !e.skip && e.by !== botId && e.text).map(e => e.text);
+  const link = board.length ? "'" + board[0] + "'" : "the category";
+  return "i said " + c + " because it goes with " + link;
+}
+function applyExplanation(senderId, rawText) {
+  const clue = explainedClue(senderId, rawText);
+  const clueText = clue ? clue.text : playerLastClue(senderId);
+  if (!clueText) return false;
+  const target = clue ? clue.by : senderId;
+  const reason = explainReason(rawText);
+  const all = S.clues || [];
+  const idx = clue ? all.indexOf(clue) : -1;
+  const info = wordInfo();
+  const living = S.status === "playing" ? alive() : plist().map(p => p.id);
+  const bots = living.filter(id => P(id).bot && id !== senderId);
+  if (!bots.length) return false;
+  S.opinions = S.opinions || {};
+  const replies = [];
+  bots.forEach(b => {
+    const j = judgeClue({ text: clueText, by: target }, idx, all, info, !isImp(b));
+    const fits = j.kind === "good";
+    const connects = reasonConnects(reason, clueText, b);
+    const good = fits || connects;
+    const pers = impPers(b);
+    let delta = 0;
+    if (good) delta = pers === "asshole" ? -1.5 : -2.4;
+    else delta = pers === "asshole" ? 0.9 : 0.6;
+    S.opinions[b] = S.opinions[b] || {};
+    S.opinions[b][target] = (S.opinions[b][target] || 0) + delta;
+    replies.push({ b, msg: explainReply(pers, good, clueText, reason) });
+  });
+  susCache = { key: "", res: null };
+  const first = replies[Math.floor(Math.random() * replies.length)];
+  const tNow = now();
+  botPlan["chat_ex" + Math.random().toString(36).slice(2, 6)] = { at: tNow + 900 + Math.random() * 600, fn: () => {
+    if (!S || !S.players[first.b]) return;
+    addChat(P(first.b).name, first.msg); publish();
+  } };
+  const rest = replies.filter(x => x !== first);
+  if (rest.length && Math.random() < 0.55) {
+    const second = rest[Math.floor(Math.random() * rest.length)];
+    botPlan["chat_ex2" + Math.random().toString(36).slice(2, 6)] = { at: tNow + 2200 + Math.random() * 700, fn: () => {
+      if (!S || !S.players[second.b]) return;
+      addChat(P(second.b).name, second.msg); publish();
+    } };
+  }
+  impLastBotChat = tNow;
+  return true;
+}
+
 function scheduleBotReplies(senderId, rawText) {
   const tNow = now();
   if (tNow - lastBotReplyAt < 1100) return;
@@ -810,6 +979,24 @@ function scheduleBotReplies(senderId, rawText) {
     const msg = GrokBotChat.clapback("impostor", { me: sName });
     botPlan[key] = { at: tNow + 800 + Math.random() * 600, fn: () => { if (!S || !S.players[cb]) return; addChat(P(cb).name, msg); publish(); } };
     return;
+  }
+
+  // v2.4.102: explanations of a clue, and asking a bot why it gave its hint
+  if (S.status === "playing" && isExplainMsg(rawText)) {
+    if (applyExplanation(senderId, rawText)) return;
+  }
+  if (S.status === "playing" && asksBotExplain(rawText)) {
+    const named = bots.find(id => (P(id).name || "").length > 1 && low.includes(P(id).name.toLowerCase()));
+    const clueHit = (S.clues || []).find(c => !c.skip && c.text && low.includes(String(c.text).toLowerCase()) && P(c.by) && P(c.by).bot);
+    const b = named || (clueHit && bots.includes(clueHit.by) ? clueHit.by : null);
+    if (b) {
+      const mc = playerLastClue(b);
+      const key = "chat_" + b + "_exq" + Math.random().toString(36).slice(2, 6);
+      const msg = botOwnExplain(b, mc);
+      botPlan[key] = { at: tNow + 900 + Math.random() * 600, fn: () => { if (!S || !S.players[b]) return; addChat(P(b).name, msg); publish(); } };
+      impLastBotChat = tNow;
+      return;
+    }
   }
 
   // Find mentioned player(s)
@@ -939,10 +1126,9 @@ function scheduleBotReplies(senderId, rawText) {
 
   if (mentionedClue && P(mentionedClue.by).bot && bots.includes(mentionedClue.by)) {
     const b = mentionedClue.by;
-    const msg = pick([
+    const msg = Math.random() < 0.75 ? botOwnExplain(b, mentionedClue.text) : pick([
       "hey '" + mentionedClue.text + "' was a solid clue! didn't want to make it too obvious",
-      "wait what's wrong with '" + mentionedClue.text + "' " + sName + "?",
-      "I said '" + mentionedClue.text + "' so the impostor wouldn't guess the word"
+      "wait what's wrong with '" + mentionedClue.text + "' " + sName + "?"
     ]);
     queueReply(b, 900 + Math.random() * 600, msg);
     return;
@@ -1034,7 +1220,7 @@ function botChat(id) {
   let msg;
   const sc = suspicion(id); const others = alive().filter(a => a !== id).sort((a, b) => (sc[b] || 0) - (sc[a] || 0));
   const top = others[0];
-  const callout = top && (sc[top] || 0) >= 1.3 ? badClueCallout(top) : null;
+  const callout = top && (sc[top] || 0) >= 1.3 ? badClueCallout(top, id) : null;
   if (isImp(id)) {
     // impostor blends in: sometimes piles onto whoever gave a bad clue
     msg = callout && Math.random() < 0.6 ? callout : pick(["hmm hard to tell", "those clues seemed normal to me", "not me lol", "who sounded vague?", "i think it's someone else", "tough one"]);

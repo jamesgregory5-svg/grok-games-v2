@@ -175,7 +175,7 @@
     impostor: {
       whoimp: {
         asshole: ["not me. probably u tho", "look in the mirror lol", "idk but ur asking a lot of questions"],
-        dumbass: ["wait there's an impostor??", "idk!! is it me? no wait", "who?? i forgot lol", "ummm everyone?"],
+        dumbass: ["wait there's an impostor??", "idk!! let me look at the clues", "who?? i forgot lol", "ummm everyone?"],
         goodboy: ["not sure yet! let's look at the clues", "good question, who seemed vague?", "hmm let's think together"],
         average: ["idk yet", "hard to tell", "let's see the clues", "not sure tbh"]
       },
@@ -256,7 +256,7 @@
     },
     impostor: {
       asshole: ["someone here is lying lol", "i already know who it is", "yall are bad at hiding"],
-      dumbass: ["wait am i the impostor??", "what's the category again", "who goes first lol"],
+      dumbass: ["wait whose turn is it lol", "what's the category again", "who goes first lol"],
       goodboy: ["good luck everyone!", "let's find the impostor together", "gl hf yall"],
       average: ["anyone played this before?", "who's sus?", "this round is intense lol", "yall ready?"]
     },
@@ -595,7 +595,7 @@
       idle: { asshole: ["hurry up", "ur turn, don't overthink lol"], dumbass: ["is it my turn", "wait whose turn"], goodboy: ["take ur time!", "no rush"], average: ["ur move", "go ahead"] }
     },
     uno: { idle: { asshole: ["hurry up lol", "play something"], dumbass: ["wait is it my turn", "what color"], goodboy: ["take ur time!", "ur turn :)"], average: ["ur turn", "go"] } },
-    impostor: { idle: { asshole: ["someone talk", "yall quiet lol"], dumbass: ["wait what are we doing", "i forgot the word lol"], goodboy: ["anyone have thoughts?", "let's figure this out!"], average: ["thoughts?", "who we voting"] } },
+    impostor: { idle: { asshole: ["someone talk", "yall quiet lol"], dumbass: ["wait what are we doing", "whose turn is it lol"], goodboy: ["anyone have thoughts?", "let's figure this out!"], average: ["thoughts?", "who we voting"] } },
     duel: { idle: { asshole: ["hit ready already", "scared?"], dumbass: ["is it starting??", "wait"], goodboy: ["ready when u are!", "gl!"], average: ["ready?", "let's go"] } },
     golf: { idle: { asshole: ["u practicing or what", "see u on the course"], dumbass: ["what hole", "i lost a ball lol"], goodboy: ["good luck this week!", "have fun out there"], average: ["see u out there", "good luck"] } }
   };
