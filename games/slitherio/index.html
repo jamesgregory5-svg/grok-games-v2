@@ -252,7 +252,7 @@ var myName = "Player", myUid = null;
 
 function startGame() {
   online = ONLINE_OK;
-  snakes = []; remotes = {};
+  snakes = []; remotes = {}; netSnakes = {}; // drop saved remote snakes so syncRemotes re-adds players already in the arena
   foods = []; foodHash.clear(); fillFood();
   var p = randInArena(600);
   me = new Snake("me", ($("nick").value || myName || "Player").slice(0, 16), skinSel, false);
@@ -502,10 +502,24 @@ function hud(dt) {
   lbArr.length = 0;
   for (var i = 0; i < snakes.length; i++) if (!snakes[i].dead) lbArr.push(snakes[i]);
   lbArr.sort(function (a, b) { return b.len - a.len; });
-  var rank = lbArr.indexOf(me) + 1; if (rank > 0 && rank < peakRank) peakRank = rank;
+  // Multiplayer leaderboard: real players only (you + remote players), ranked by the shared
+  // network lengths. Bots are simulated locally on each client, so including them made every
+  // player see a different leaderboard. Offline, the board still includes the local bots.
+  var board = lbArr;
+  if (online) {
+    board = [];
+    for (var bi = 0; bi < lbArr.length; bi++) if (!lbArr[bi].bot) board.push(lbArr[bi]);
+    board.sort(function (a, b) {
+      var d = Math.round(b.len) - Math.round(a.len);
+      if (d) return d;
+      var ak = a === me ? String(myUid) : String(a.id), bk = b === me ? String(myUid) : String(b.id);
+      return ak < bk ? -1 : ak > bk ? 1 : 0;
+    });
+  }
+  var rank = board.indexOf(me) + 1; if (rank > 0 && rank < peakRank) peakRank = rank;
   var h = "", meShown = false;
-  for (var k = 0; k < Math.min(5, lbArr.length); k++) { var s = lbArr[k]; if (s === me) meShown = true; h += '<div class="row' + (s === me ? " me" : "") + '"><span class="r">#' + (k + 1) + '</span><b>' + esc(s.name) + "</b><span>" + Math.floor(s.len) + "</span></div>"; }
-  if (!meShown && rank > 0 && !me.dead) { h += '<div class="row me sep"><span class="r">#' + rank + '</span><b>' + esc(me.name) + "</b><span>" + Math.floor(me.len) + "</span></div>"; }
+  for (var k = 0; k < Math.min(5, board.length); k++) { var s = board[k]; if (s === me) meShown = true; h += '<div class="row' + (s === me ? " me" : "") + '"><span class="r">#' + (k + 1) + '</span><b>' + esc(s.name) + "</b><span>" + (online ? Math.round(s.len) : Math.floor(s.len)) + "</span></div>"; }
+  if (!meShown && rank > 0 && !me.dead) { h += '<div class="row me sep"><span class="r">#' + rank + '</span><b>' + esc(me.name) + "</b><span>" + (online ? Math.round(me.len) : Math.floor(me.len)) + "</span></div>"; }
   $("lbl").innerHTML = h;
   $("lenV").textContent = Math.floor(me.len); $("killV").textContent = kills;
   drawMini();
@@ -563,7 +577,8 @@ function syncRemotes(all) {
     var v = all[id]; if (!v) continue;
     if (v.t && now - v.t > 15000) continue;
     var s = netSnakes[id];
-    if (!s) { s = new Snake(id, "Player", 0, false); s.remote = true; netSnakes[id] = s; snakes.push(s); }
+    if (!s) { s = new Snake(id, "Player", 0, false); s.remote = true; netSnakes[id] = s; }
+    if (snakes.indexOf(s) < 0) snakes.push(s); // re-attach if the snake list was rebuilt (Play Again)
     s.name = String(v.n || "Player").slice(0, 16); s.skin = (v.k | 0) % SKINS.length;
     s.netDead = !!v.d; s.netAt = v.t || now;
     if (v.d) { if (!s.dead) { s.dead = true; } continue; }
