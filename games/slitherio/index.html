@@ -95,7 +95,6 @@ var CELL = 180;
 var BASE_SPEED = 165, BOOST_SPEED = 365;
 var BOT_COUNT = 22; // v2.4.96: 13 -> 22
 var FOOD_TARGET = 2070; // v2.4.96: 650 -> 2070 (same density on ~3.2x area)
-var FOOD_MAX = 3500; // v2.4.96: 1100 -> 3500
 
 // ---------------- canvas ----------------
 var cv = $("c"), ctx = cv.getContext("2d", { alpha: false });
@@ -147,6 +146,24 @@ function glowSprite(color, size, core) {
   return c;
 }
 var foodSprites = FOOD_COLORS.map(function (c) { return glowSprite(c, 48); });
+var deathSprites = SKINS.map(function (sk) {
+  return sk.c.map(function (col) {
+    var n = parseInt(col.slice(1), 16), r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+    var max = Math.max(r, g, b);
+    if (max < 110) col = sk.c[0];
+    else if (max < 235) {
+      var k = 255 / max;
+      col = "#" + [r, g, b].map(function (v) { return Math.min(255, Math.round(v * k)).toString(16).padStart(2, "0"); }).join("");
+    }
+    var c = mkCanvas(64, 64), x = c.getContext("2d");
+    var grd = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grd.addColorStop(0, "#ffffff"); grd.addColorStop(0.2, "#ffffff");
+    grd.addColorStop(0.32, col); grd.addColorStop(0.48, col + "ee");
+    grd.addColorStop(0.68, col + "66"); grd.addColorStop(1, col + "00");
+    x.fillStyle = grd; x.fillRect(0, 0, 64, 64);
+    return c;
+  });
+});
 var haloSprites = {};
 function halo(color) { if (!haloSprites[color]) haloSprites[color] = glowSprite(color, 96, 0.4); return haloSprites[color]; }
 var bodySprites = SKINS.map(function (s) {
@@ -190,20 +207,20 @@ var foodHash = new Hash(), bodyHash = new Hash(), qbuf = [], qbuf2 = [];
 var foods = [];
 var foodPool = [];
 function spawnFood(x, y, v, col, glow) {
-  if (foods.length >= FOOD_MAX) return null;
   var d = Math.hypot(x, y), lim = ARENA - 45;
   if (d > lim && d > 0) { var sc = lim / d; x *= sc; y *= sc; }
   var f = foodPool.pop() || {};
   f.x = x; f.y = y; f.v = v; f.c = col == null ? (Math.random() * FOOD_COLORS.length) | 0 : col; f.dead = false; f.ph = Math.random() * TAU; f.big = !!glow;
-  f.exp = glow ? (performance.now() + 25000) : 0;
+  f.loot = false; f.lootSprite = null;
   f.born = glow ? performance.now() : 0; // dropped loot fades in instead of popping in
   foods.push(f); foodHash.add(x, y, f);
   return f;
 }
 function randInArena(margin) { var a = Math.random() * TAU, r = Math.sqrt(Math.random()) * (ARENA - (margin || 60)); return [Math.cos(a) * r, Math.sin(a) * r]; }
-function fillFood() { var alive = 0; for (var i = 0; i < foods.length; i++) if (!foods[i].dead) alive++; for (var k = alive; k < FOOD_TARGET; k++) { var p = randInArena(); spawnFood(p[0], p[1], 1); } }
+function fillFood() { var alive = 0; for (var i = 0; i < foods.length; i++) if (!foods[i].dead && !foods[i].big) alive++; for (var k = alive; k < FOOD_TARGET; k++) { var p = randInArena(); spawnFood(p[0], p[1], 1); } }
 function rebuildFoodHash() { foodHash.clear(); for (var i = 0; i < foods.length; i++) if (!foods[i].dead) foodHash.add(foods[i].x, foods[i].y, foods[i]); }
-function compactFood() { var now = performance.now(), w = 0; for (var i = 0; i < foods.length; i++) { var f = foods[i]; if (f.dead || (f.exp && now > f.exp)) { f.dead = true; foodPool.push(f); continue; } foods[w++] = f; } foods.length = w; }
+// Food stays on the map until a snake eats it.
+function compactFood() { var w = 0; for (var i = 0; i < foods.length; i++) { var f = foods[i]; if (f.dead) { foodPool.push(f); continue; } foods[w++] = f; } foods.length = w; }
 
 // ---------------- snakes ----------------
 var PATH_MAX = 6000;
@@ -255,9 +272,9 @@ var BOTNAMES = ["Viper", "Ziggy", "Noodle", "Pixel", "Mochi", "Fang", "Turbo", "
 
 function spawnBot(b) {
   var len;
-  if (b.tier === "elite") len = 360 + Math.random() * 80;
-  else if (b.tier === "weak") len = 11 + Math.random() * 14;
-  else if (b.tier === "average") len = 40 + Math.random() * 80;
+  if (b.tier === "elite") len = 300 + Math.random() * 350;
+  else if (b.tier === "weak") len = 11 + Math.random() * 19;
+  else if (b.tier === "average") len = 30 + Math.pow(Math.random(), 1.3) * 190;
   else len = 12 + Math.random() * Math.random() * 140;
   var p = randInArena(400), a = Math.random() * TAU;
   if (b.tier === "elite") {
@@ -300,7 +317,10 @@ function spawnBot(b) {
 function makeBots() {
   for (var i = snakes.length - 1; i >= 0; i--) if (snakes[i].bot) snakes.splice(i, 1);
   var tiers = [];
-  for (var n = 0; n < BOT_COUNT; n++) tiers.push(n === 0 ? "elite" : n <= 8 ? "weak" : "average");
+  // each game randomly has no huge snakes, one, or several
+  var roll = Math.random();
+  var huge = roll < 0.25 ? 0 : roll < 0.6 ? 1 : roll < 0.85 ? 2 : 3;
+  for (var n = 0; n < BOT_COUNT; n++) tiers.push(n < huge ? "elite" : Math.random() < 0.4 ? "weak" : "average");
   for (var m = tiers.length - 1; m > 0; m--) {
     var z = (Math.random() * (m + 1)) | 0, tmp = tiers[m]; tiers[m] = tiers[z]; tiers[z] = tmp;
   }
@@ -344,18 +364,29 @@ function checkMilestones() {
 var toastT = 0;
 function toast(t) { var e = $("toast"); e.textContent = t; e.style.opacity = 1; clearTimeout(toastT); toastT = setTimeout(function () { e.style.opacity = 0; }, 1800); }
 
+function dropLoot(s) {
+  // bright orbs along the body, in the dead snake's colors
+  var n = s.drawn || 1;
+  var drops = Math.max(1, Math.min(70, Math.ceil(n / 2)));
+  var growth = Math.max(s.len * 1.1, drops * 2.5);
+  var v = growth / drops / 0.9;
+  var skin = (s.skin || 0) % SKINS.length, colors = SKINS[skin].c.length;
+  for (var j = 0; j < drops; j++) {
+    var i = Math.floor(j * n / drops);
+    var bx = s.segs[i * 2], by = s.segs[i * 2 + 1];
+    if (bx === undefined || by === undefined) { bx = s.x; by = s.y; }
+    var x = bx + (Math.random() - 0.5) * 14, y = by + (Math.random() - 0.5) * 14;
+    var ci = colors === 2 ? ((i >> 2) & 1) : (Math.floor(i / 2) % colors);
+    var f = spawnFood(x, y, v, skin % FOOD_COLORS.length, true);
+    f.loot = true;
+    f.lootSprite = deathSprites[skin][ci];
+  }
+}
 function killSnake(s, killer) {
   if (s.dead) return;
   s.dead = true;
   s.deathAt = performance.now();
-  // drop loot along body (spaced out + capped so map stays clean)
-  var n = s.drawn || 1, step = Math.max(2, Math.ceil(n / 45));
-  var drops = Math.max(1, Math.ceil(n / step));
-  var v = Math.min(8, Math.max(1.8, (s.len * 0.65) / drops + 0.8));
-  for (var i = 0; i < n; i += step) {
-    var x = s.segs[i * 2] + (Math.random() - 0.5) * 10, y = s.segs[i * 2 + 1] + (Math.random() - 0.5) * 10;
-    spawnFood(x, y, v, s.skin % FOOD_COLORS.length, true);
-  }
+  dropLoot(s);
   if (killer && killer !== s) {
     killer.kills++;
     if (killer === me) { kills++; award(10); toast("Eliminated " + s.name + "! +10 XP"); }
@@ -575,7 +606,7 @@ function update(dt) {
       if (!s.dead) updateRemote(s, dt);
       continue;
     }
-    if (s.bot && s.dead) { if (s.respawnAt && now > s.respawnAt) { spawnBot(s); } continue; }
+    if (s.bot && s.dead) { if (s.respawnAt && now > s.respawnAt) { var rr = Math.random(); s.tier = rr < 0.06 ? "elite" : rr < 0.44 ? "weak" : "average"; spawnBot(s); } continue; }
     if (s.remote) { updateRemote(s, dt); continue; }
     if (s.bot) botThink(s, dt);
     updateSnake(s, dt);
@@ -597,6 +628,31 @@ var compactTick = 0;
 
 // ---------------- render ----------------
 var time = 0;
+function drawFood(lootPass, x0, x1, y0, y1) {
+  var g = ctx, now = performance.now();
+  for (var cx = x0; cx <= x1; cx++) for (var cy = y0; cy <= y1; cy++) {
+    var arr = foodHash.m.get(foodHash.key(cx, cy)); if (!arr) continue;
+    for (var i = 0; i < arr.length; i++) {
+      var f = arr[i]; if (f.dead || !!f.loot !== lootPass) continue;
+      var pulse = 1 + Math.sin(time * 3 + f.ph) * 0.08;
+      var sz = f.loot ? (50 + Math.min(22, Math.sqrt(f.v) * 5)) * pulse : ((f.big ? 16 : 11) + Math.sqrt(f.v) * 3.2) * pulse * 2.2;
+      var sprite = f.loot ? f.lootSprite : foodSprites[f.c];
+      if (f.born) {
+        var fa = (now - f.born) / (f.loot ? 220 : 520);
+        if (fa < 1) {
+          if (fa < 0) fa = 0;
+          fa = fa * fa * (3 - 2 * fa);
+          g.globalAlpha = f.loot ? 0.45 + 0.55 * fa : fa;
+          sz *= f.loot ? 0.65 + 0.35 * fa : 0.35 + 0.65 * fa;
+          g.drawImage(sprite, f.x - sz / 2, f.y - sz / 2, sz, sz);
+          g.globalAlpha = 1;
+          continue;
+        }
+      }
+      g.drawImage(sprite, f.x - sz / 2, f.y - sz / 2, sz, sz);
+    }
+  }
+}
 function render() {
   var g = ctx;
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -616,29 +672,13 @@ function render() {
   g.strokeStyle = "#ff3b55"; g.lineWidth = 6; g.beginPath(); g.arc(0, 0, ARENA, 0, TAU); g.stroke();
   // food (culled via hash)
   var x0 = Math.floor(vx0 / CELL), x1 = Math.floor(vx1 / CELL), y0 = Math.floor(vy0 / CELL), y1 = Math.floor(vy1 / CELL);
-  for (var cx = x0; cx <= x1; cx++) for (var cy = y0; cy <= y1; cy++) {
-    var arr = foodHash.m.get(foodHash.key(cx, cy)); if (!arr) continue;
-    for (var i = 0; i < arr.length; i++) {
-      var f = arr[i]; if (f.dead) continue;
-      var sz = (f.big ? 16 : 11) + Math.sqrt(f.v) * 3.2, pulse = 1 + Math.sin(time * 3 + f.ph) * 0.08;
-      sz *= pulse * 2.2;
-      if (f.born) {
-        var fa = (performance.now() - f.born) / 520;
-        if (fa < 1) {
-          if (fa < 0) fa = 0;
-          fa = fa * fa * (3 - 2 * fa);
-          g.globalAlpha = fa;
-          sz *= 0.35 + 0.65 * fa;
-          g.drawImage(foodSprites[f.c], f.x - sz / 2, f.y - sz / 2, sz, sz);
-          g.globalAlpha = 1;
-          continue;
-        }
-      }
-      g.drawImage(foodSprites[f.c], f.x - sz / 2, f.y - sz / 2, sz, sz);
-    }
-  }
-  // snakes
-  for (var si = 0; si < snakes.length; si++) drawSnake(g, snakes[si], vx0, vy0, vx1, vy1);
+  drawFood(false, x0, x1, y0, y1);
+  // dying snakes dissolve beneath the bright orbs they leave behind
+  var si;
+  for (si = 0; si < snakes.length; si++) if (snakes[si].dead) drawSnake(g, snakes[si], vx0, vy0, vx1, vy1);
+  drawFood(true, x0, x1, y0, y1);
+  // living snakes
+  for (si = 0; si < snakes.length; si++) if (!snakes[si].dead) drawSnake(g, snakes[si], vx0, vy0, vx1, vy1);
   g.setTransform(DPR, 0, 0, DPR, 0, 0);
 }
 var DEATH_FADE = 1100;
@@ -772,14 +812,14 @@ function applyBotSnap(str) {
   for (var i = 0; i < rows.length; i++) {
     var f = rows[i].split("~"); if (f.length < 10) continue;
     var id = f[0]; seen[id] = 1;
-    var s = findBot(id);
+    var s = findBot(id), knownBot = !!s;
     if (!s) { s = new Snake(id, f[1] || "Bot", f[2] | 0, true); snakes.push(s); }
     s.bot = true; s.shared = true; s.remote = false;
     s.name = String(f[1] || "Bot").slice(0, 16);
     s.skin = (f[2] | 0) % SKINS.length;
     s.len = +f[3] || 10;
     var dead = f[4] === "1";
-    if (dead) { if (!s.dead) { s.dead = true; s.deathAt = performance.now(); } }
+    if (dead) { if (!s.dead) { s.dead = true; s.deathAt = performance.now(); if (knownBot) dropLoot(s); } }
     else if (s.dead) { s.dead = false; s.deathAt = 0; }
     s.tx = +f[5] || 0; s.ty = +f[6] || 0; s.tA = +f[7] || 0; s.boost = f[8] === "1";
     s.netAt = Date.now();
@@ -845,12 +885,12 @@ function syncRemotes(all) {
     if (id === myUid) continue;
     var v = all[id]; if (!v) continue;
     if (v.t && now - v.t > 15000) continue;
-    var s = netSnakes[id];
+    var s = netSnakes[id], knownRemote = !!s;
     if (!s) { s = new Snake(id, "Player", 0, false); s.remote = true; netSnakes[id] = s; }
     if (snakes.indexOf(s) < 0) snakes.push(s); // re-attach if the snake list was rebuilt (Play Again)
     s.name = String(v.n || "Player").slice(0, 16); s.skin = (v.k | 0) % SKINS.length;
     s.netDead = !!v.d; s.netAt = v.t || now;
-    if (v.d) { if (!s.dead) { s.dead = true; s.deathAt = performance.now(); } continue; }
+    if (v.d) { if (!s.dead) { s.dead = true; s.deathAt = performance.now(); if (knownRemote && s.drawn) dropLoot(s); } continue; }
     if (s.dead && !v.d) { s.dead = false; s.deathAt = 0; s.segs = []; }
     s.tx = v.x; s.ty = v.y; s.tA = v.a || 0; s.len = v.l || 10; s.boost = !!v.b;
     if (typeof v.p === "string") s.netPath = v.p;

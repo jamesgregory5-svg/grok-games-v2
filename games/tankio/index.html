@@ -588,7 +588,7 @@ function onTankDeath(t, by) {
   } else if (t.bot) {
     feed("<b>" + esc(t.name) + "</b> was destroyed");
     if (by && by !== "shape") creditKill(by, xp, t.name);
-    setTimeout(function () { if (bots[t.id] === t) { t.reset(); t.shield = 0; botBuild(t, botStartScore(t)); } }, 4000);
+    setTimeout(function () { if (bots[t.id] === t) { t.reset(); t.shield = 0; t.tier = randomBotTier(); t.ai = { tx: t.x, ty: t.y, retarget: 0 }; botBuild(t, botStartScore(t)); } }, 4000);
   }
 }
 function creditKill(by, xp, vname) {
@@ -600,11 +600,15 @@ function creditKill(by, xp, vname) {
 /* ---------- bots ---------- */
 var BOTN = ["Rusty", "Blaster", "Tankette", "Zed", "Grizzly", "Bolt", "Nova", "Kiwi"];
 var BOT_STAT_CAP = 4; // v2.4.22: bots never max out a stat
-// bot0 remains whenever any shared bots exist, so every player sees the same standout
+// each bot independently rolls its strength; a game may have no strong bots, one, or several
+function randomBotTier() {
+  var r = Math.random();
+  return r < .25 ? "elite" : r < .6 ? "weak" : "average";
+}
 function botStartScore(t) {
-  if (t.tier === "elite") return lvlScore(30 + Math.floor(Math.random() * 3));
-  if (t.tier === "weak") return Math.random() * 100;
-  if (t.tier === "average") return 300 + Math.random() * 1000;
+  if (t.tier === "elite") return lvlScore(28 + Math.floor(Math.random() * 13));
+  if (t.tier === "weak") return Math.random() * lvlScore(8);
+  if (t.tier === "average") return lvlScore(8) + Math.random() * (lvlScore(23) - lvlScore(8));
   return Math.random() * 1500;
 }
 function botUpgrade(t) {
@@ -628,8 +632,8 @@ function syncBots(humans) {
     var id = "bot" + i;
     if (i < want && !bots[id]) {
       var t = new Tank(id, BOTN[i] + " [BOT]", true), src = rbots[id]; t.shield = 0;
-      t.tier = i === 0 ? "elite" : i === 2 ? "weak" : i === 3 ? (Math.random() < .5 ? "weak" : "average") : "average";
-      if (src && !src.dead && src.snaps.length) { var l = src.snaps[src.snaps.length - 1]; t.x = l.x; t.y = l.y; botBuild(t, t.tier === "elite" ? src.score : src.score * .6); t.cls = src.cls; t.hp = t.maxHp() * (src.hp || 1); t.shield = 0; }
+      t.tier = randomBotTier();
+      if (src && !src.dead && src.snaps.length) { var l = src.snaps[src.snaps.length - 1]; var inheritedLevel = levelFor(src.score || 0); t.tier = inheritedLevel >= 28 ? "elite" : inheritedLevel < 8 ? "weak" : "average"; t.x = l.x; t.y = l.y; botBuild(t, src.score); t.cls = src.cls; t.hp = t.maxHp() * (src.hp || 1); t.shield = 0; }
       else botBuild(t, botStartScore(t));
       t.ai = { tx: t.x, ty: t.y, retarget: 0 }; bots[id] = t;
     } else if (i >= want && bots[id]) delete bots[id];
