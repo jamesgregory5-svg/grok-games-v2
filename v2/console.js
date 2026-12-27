@@ -259,14 +259,20 @@
           if (p && p.daily && Array.isArray(p.daily.games)) ids = p.daily.games.slice().reverse();
         } catch (e) {}
       }
-      var chosen = [];
+      // Grok always occupies the first slot under the search box.
+      var pinned = byId["fake-grok"];
+      var chosen = pinned ? [pinned] : [];
+      var isRecent = false;
       ids.forEach(function (id) {
         if (id === "g2048") id = "2048";
-        if (byId[id] && chosen.indexOf(byId[id]) < 0 && chosen.length < 5) chosen.push(byId[id]);
+        if (!byId[id]) return;
+        isRecent = true;
+        if (chosen.indexOf(byId[id]) < 0 && chosen.length < 5) chosen.push(byId[id]);
       });
-      var isRecent = chosen.length > 0;
       if (!isRecent) {
-        ["city-sim", "tour-sim", "deeeepio", "slitherio", "tankio"].forEach(function (id) { if (byId[id]) chosen.push(byId[id]); });
+        ["city-sim", "tour-sim", "deeeepio", "slitherio", "tankio"].forEach(function (id) {
+          if (byId[id] && chosen.indexOf(byId[id]) < 0 && chosen.length < 5) chosen.push(byId[id]);
+        });
         if (!chosen.length) chosen = items.slice(0, 5);
       }
       var sig = (isRecent ? "recent:" : "default:") + chosen.map(function (it) { return it.gid; }).join(",");
