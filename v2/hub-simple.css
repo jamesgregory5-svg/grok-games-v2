@@ -56,22 +56,22 @@ html body.cd.hs.cd-leaving #hs-home { opacity:0; }
 }
 
 /* Grok: a separate, permanent card to the left of search and recent games. */
-html body.cd.hs #hs-home .hs-layout { display:flex; align-items:center; justify-content:center; gap:56px; width:100%; max-width:1000px; margin:0 auto; transform:translateY(-12px); }
+html body.cd.hs #hs-home .hs-layout { display:flex; align-items:center; justify-content:center; gap:40px; width:100%; max-width:1280px; margin:0 auto; transform:translateY(-12px); }
 html body.cd.hs #hs-home .hs-layout .hs-center { flex:1 1 720px; width:auto; min-width:0; margin:0; transform:none; }
-html body.cd.hs #hs-home #hs-grok { box-sizing:border-box; flex:0 0 224px; width:224px; height:292px; justify-content:center; gap:18px; padding:22px; border-radius:22px; background:var(--ggt-input,#1c0c10) !important; border:1px solid rgba(var(--ggt-accent-rgb,220,38,70),.48) !important; box-shadow:0 12px 40px rgba(0,0,0,.18) !important; transition:border-color .16s; }
-html body.cd.hs #hs-home #hs-grok .hs-pic { width:176px; height:176px; border-radius:20px; }
-html body.cd.hs #hs-home #hs-grok .hs-name { font-size:26px; font-weight:650; line-height:1.2; color:#fff5f6 !important; }
-html body.cd.hs #hs-home #hs-grok:hover, html body.cd.hs #hs-home #hs-grok:focus-visible { border-color:var(--ggt-pink,#e54865) !important; }
-html body.cd.hs #hs-home #hs-grok:focus-visible { outline:3px solid #fff5f6; outline-offset:3px; }
+html body.cd.hs #hs-home #hs-grok, html body.cd.hs #hs-home #hs-casino { box-sizing:border-box; flex:0 0 224px; width:224px; height:292px; justify-content:center; gap:18px; padding:22px; border-radius:22px; background:var(--ggt-input,#1c0c10) !important; border:1px solid rgba(var(--ggt-accent-rgb,220,38,70),.48) !important; box-shadow:0 12px 40px rgba(0,0,0,.18) !important; transition:border-color .16s; }
+html body.cd.hs #hs-home #hs-grok .hs-pic, html body.cd.hs #hs-home #hs-casino .hs-pic { width:176px; height:176px; border-radius:20px; }
+html body.cd.hs #hs-home #hs-grok .hs-name, html body.cd.hs #hs-home #hs-casino .hs-name { font-size:26px; font-weight:650; line-height:1.2; color:#fff5f6 !important; }
+html body.cd.hs #hs-home #hs-grok:hover, html body.cd.hs #hs-home #hs-grok:focus-visible, html body.cd.hs #hs-home #hs-casino:hover, html body.cd.hs #hs-home #hs-casino:focus-visible { border-color:var(--ggt-pink,#e54865) !important; }
+html body.cd.hs #hs-home #hs-grok:focus-visible, html body.cd.hs #hs-home #hs-casino:focus-visible { outline:3px solid #fff5f6; outline-offset:3px; }
 html body.cd.hs.hs-searching #hs-home .hs-layout { transform:none; }
-html body.cd.hs.hs-searching #hs-home #hs-grok { flex-basis:160px; width:160px; height:76px; flex-direction:row; gap:12px; padding:8px 16px; border-radius:18px; }
-html body.cd.hs.hs-searching #hs-home #hs-grok .hs-pic { width:56px; height:56px; border-radius:12px; }
-html body.cd.hs.hs-searching #hs-home #hs-grok .hs-name { font-size:20px; }
+html body.cd.hs.hs-searching #hs-home #hs-grok, html body.cd.hs.hs-searching #hs-home #hs-casino { flex-basis:160px; width:160px; height:76px; flex-direction:row; gap:12px; padding:8px 16px; border-radius:18px; }
+html body.cd.hs.hs-searching #hs-home #hs-grok .hs-pic, html body.cd.hs.hs-searching #hs-home #hs-casino .hs-pic { width:56px; height:56px; border-radius:12px; }
+html body.cd.hs.hs-searching #hs-home #hs-grok .hs-name, html body.cd.hs.hs-searching #hs-home #hs-casino .hs-name { font-size:20px; }
 
 @media (min-width:821px) and (max-width:1100px) {
   html body.cd.hs #hs-home .hs-layout { gap:28px; }
-  html body.cd.hs #hs-home #hs-grok { flex-basis:164px; width:164px; padding:16px; }
-  html body.cd.hs #hs-home #hs-grok .hs-pic { width:130px; height:130px; }
+  html body.cd.hs #hs-home #hs-grok, html body.cd.hs #hs-home #hs-casino { flex-basis:164px; width:164px; padding:16px; }
+  html body.cd.hs #hs-home #hs-grok .hs-pic, html body.cd.hs #hs-home #hs-casino .hs-pic { width:130px; height:130px; }
   html body.cd.hs #hs-home .hs-recent-row { gap:12px; }
   html body.cd.hs #hs-home .hs-recent .hs-game { width:88px; }
   html body.cd.hs #hs-home .hs-recent .hs-pic { width:88px; height:88px; }
@@ -80,8 +80,34 @@ html body.cd.hs.hs-searching #hs-home #hs-grok .hs-name { font-size:20px; }
   html body.cd.hs #hs-home .hs-layout { flex-direction:column; align-items:flex-start; gap:24px; transform:none; }
   html body.cd.hs #hs-home .hs-layout .hs-center { flex:none; width:100%; }
   html body.cd.hs #hs-home #hs-grok,
-  html body.cd.hs.hs-searching #hs-home #hs-grok { flex:none; flex-direction:row; width:auto; height:auto; gap:12px; padding:8px 20px 8px 8px; border-radius:16px; }
+  html body.cd.hs #hs-home #hs-casino,
+  html body.cd.hs.hs-searching #hs-home #hs-grok, html body.cd.hs.hs-searching #hs-home #hs-casino { flex:none; flex-direction:row; width:auto; height:auto; gap:12px; padding:8px 20px 8px 8px; border-radius:16px; }
   html body.cd.hs #hs-home #hs-grok .hs-pic,
-  html body.cd.hs.hs-searching #hs-home #hs-grok .hs-pic { width:48px; height:48px; border-radius:10px; }
-  html body.cd.hs #hs-home #hs-grok .hs-name { font-size:20px; }
+  html body.cd.hs #hs-home #hs-casino .hs-pic,
+  html body.cd.hs.hs-searching #hs-home #hs-grok .hs-pic, html body.cd.hs.hs-searching #hs-home #hs-casino .hs-pic { width:48px; height:48px; border-radius:10px; }
+html body.cd.hs #hs-home #hs-grok .hs-name, html body.cd.hs #hs-home #hs-casino .hs-name { font-size:20px; }
+}
+
+/* Casino: a matching permanent card on the right of search and recent games. */
+@media (min-width:1101px) and (max-width:1279px) {
+  html body.cd.hs #hs-home .hs-layout { gap:24px; }
+  html body.cd.hs #hs-home #hs-grok, html body.cd.hs #hs-home #hs-casino { flex-basis:176px; width:176px; padding:16px; }
+  html body.cd.hs #hs-home #hs-grok .hs-pic, html body.cd.hs #hs-home #hs-casino .hs-pic { width:142px; height:142px; }
+  html body.cd.hs.hs-searching #hs-home #hs-grok, html body.cd.hs.hs-searching #hs-home #hs-casino { flex-basis:160px; width:160px; padding:8px 16px; }
+  html body.cd.hs.hs-searching #hs-home #hs-grok .hs-pic, html body.cd.hs.hs-searching #hs-home #hs-casino .hs-pic { width:56px; height:56px; }
+}
+@media (min-width:821px) and (max-width:1100px) {
+  html body.cd.hs #hs-home .hs-layout { gap:20px; }
+}
+@media (min-width:821px) and (max-width:960px) {
+  html body.cd.hs #hs-home .hs-layout { gap:16px; }
+  html body.cd.hs #hs-home #hs-grok, html body.cd.hs #hs-home #hs-casino { flex-basis:140px; width:140px; padding:12px; }
+  html body.cd.hs #hs-home #hs-grok .hs-pic, html body.cd.hs #hs-home #hs-casino .hs-pic { width:114px; height:114px; }
+  html body.cd.hs #hs-home #hs-grok .hs-name, html body.cd.hs #hs-home #hs-casino .hs-name { font-size:22px; }
+  html body.cd.hs #hs-home .hs-recent-row { gap:10px; }
+  html body.cd.hs #hs-home .hs-recent .hs-game { width:76px; }
+  html body.cd.hs #hs-home .hs-recent .hs-pic { width:76px; height:76px; }
+  html body.cd.hs.hs-searching #hs-home #hs-grok, html body.cd.hs.hs-searching #hs-home #hs-casino { flex-basis:140px; width:140px; padding:8px 10px; gap:8px; }
+  html body.cd.hs.hs-searching #hs-home #hs-grok .hs-pic, html body.cd.hs.hs-searching #hs-home #hs-casino .hs-pic { width:40px; height:40px; }
+  html body.cd.hs.hs-searching #hs-home #hs-grok .hs-name, html body.cd.hs.hs-searching #hs-home #hs-casino .hs-name { font-size:18px; }
 }

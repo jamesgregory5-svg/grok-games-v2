@@ -2586,7 +2586,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.130";
+    var LOADED = "2.4.131";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -2735,7 +2735,7 @@
       var progressScript = document.createElement("script"); progressScript.src = b + "v2/progress.js?v=2.4.121";
       (document.head || document.documentElement).appendChild(progressScript);
     }
-    var s = document.createElement("script"); s.src = b + "v2/shop.js?v=2.4.130"; s.defer = true;
+    var s = document.createElement("script"); s.src = b + "v2/shop.js?v=2.4.131"; s.defer = true;
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}
 })();

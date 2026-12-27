@@ -266,13 +266,13 @@
       var chosen = [];
       ids.forEach(function (id) {
         if (id === "g2048") id = "2048";
-        if (id === "fake-grok") return; // Grok has its own place beside the recent games.
+        if (id === "fake-grok" || id === "casino") return; // Grok and Casino have their own cards beside the recent games.
         if (byId[id] && chosen.indexOf(byId[id]) < 0 && chosen.length < 5) chosen.push(byId[id]);
       });
       var isRecent = chosen.length > 0;
       if (!isRecent) {
         ["city-sim", "tour-sim", "deeeepio", "slitherio", "tankio"].forEach(function (id) { if (byId[id]) chosen.push(byId[id]); });
-        if (!chosen.length) chosen = items.filter(function (it) { return it.gid !== "fake-grok"; }).slice(0, 5);
+        if (!chosen.length) chosen = items.filter(function (it) { return it.gid !== "fake-grok" && it.gid !== "casino"; }).slice(0, 5);
       }
       var sig = (isRecent ? "recent:" : "default:") + chosen.map(function (it) { return it.gid; }).join(",");
       if (sig === recentSignature) return;
@@ -303,6 +303,14 @@
         label.textContent = it.name;
         a.appendChild(pic); a.appendChild(label);
         return a;
+    }
+    var sideCasino = items.filter(function (it) { return it.gid === "casino"; })[0];
+    if (sideCasino) {
+      var casinoCard = simpleGame(sideCasino);
+      casinoCard.id = "hs-casino";
+      casinoCard.querySelector(".hs-name").textContent = "Casino";
+      casinoCard.setAttribute("aria-label", "Open Casino");
+      sideLayout.appendChild(casinoCard);
     }
     var sideGrok = items.filter(function (it) { return it.gid === "fake-grok"; })[0];
     if (sideGrok) {
