@@ -673,6 +673,7 @@ input,select,textarea{background:#0b1220!important;color:#f1f5f9!important;borde
     if (BACK[b]) css += ".card.back{background:" + BACK[b] + "!important}";
     st.textContent = css;
   }
+  window.addEventListener("grok-game-shop-change", apply);
   var n = 0, iv = setInterval(function () { if (window.GrokShop) { clearInterval(iv); GrokShop.on(apply); } else if (++n > 40) clearInterval(iv); }, 250);
 })();
 }

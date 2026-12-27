@@ -473,6 +473,8 @@ if(cosmeticBall){
 
   /* boot */
   draw(performance.now());
+  window.addEventListener("grok-game-shop-change", function () { if (!running) draw(performance.now()); });
+  (function () { var n = 0, iv = setInterval(function () { if (window.GrokShop) { clearInterval(iv); GrokShop.on(function () { if (!running) draw(performance.now()); }); } else if (++n > 40) clearInterval(iv); }, 250); })();
   GrokAuth.whenReady().then(function () {
     myName = (GrokAuth.currentUser && GrokAuth.currentUser()) || "Player";
     me = GrokAuth.currentUid && GrokAuth.currentUid();

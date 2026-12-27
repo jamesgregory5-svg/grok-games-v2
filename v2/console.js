@@ -508,12 +508,16 @@
       var p = document.getElementById("gg-xp-pill"); var m = p && /[\d,]+/.exec(p.textContent || ""); return m ? m[0] + " XP" : "";
     };
     function card(it, st) {
-      var owned = S.owns(it.id), eq = it.unlock ? owned : (st.eq[it.slot] === it.id || (it.free && !st.eq[it.slot]));
+      var owned = S.owns(it.id), eq = it.unlock ? false : (st.eq[it.slot] === it.id || (it.free && !st.eq[it.slot]));
       var sw = it.c ? (it.c === "rainbow" ? "background:linear-gradient(135deg,#ff4d4d,#ffd24a,#3ddc84,#4fc3f7,#b26bff)" : "background:" + it.c) : "background:linear-gradient(135deg,#1e293b,#0f172a)";
       if (it.c === "rainbow") sw = "background:linear-gradient(135deg,#ff4d4d,#ffd24a,#3ddc84,#4fc3f7,#b26bff)";
+      if (it.slot === "hubbg" && !it.elite && window.GGTheme && window.GGTheme.backgrounds && window.GGTheme.backgrounds[it.id]) {
+        var bgSpec = window.GGTheme.backgrounds[it.id];
+        sw = "background-image:" + bgSpec.image + ";background-size:" + (bgSpec.size || "cover");
+      }
       var label = it.icon || it.label || (it.slot === "name" ? "Aa" : "");
-      var btn = eq ? '<button type="button" disabled>Equipped</button>' : owned && it.unlock ? '<button type="button" disabled>Unlocked</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
-      if (eq && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
+      var btn = owned && it.unlock ? '<button type="button" disabled>Unlocked</button>' : eq ? '<button type="button" disabled>Equipped</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
+      if (eq && !it.unlock && !it.free && st.eq[it.slot] === it.id && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
       if (it.slot === "accent") {
         var previewColor = it.c;
         var rgbPreview = [1,3,5].map(function (i) { return parseInt(previewColor.slice(i,i+2),16)/255; }).map(function (v) { return v <= .04045 ? v/12.92 : Math.pow((v+.055)/1.055,2.4); });
@@ -656,12 +660,30 @@
       var b = e.target.closest("button"); if (!b || b.disabled) return;
       msg.style.color = "#fca5a5"; msg.textContent = "";
       try {
-        if (b.hasAttribute("data-buy")) { b.disabled = true; b.textContent = "Buying..."; await S.buy(b.getAttribute("data-buy")); msg.style.color = "#6ee7a8"; msg.textContent = "Purchased and equipped."; }
-        else if (b.hasAttribute("data-eq")) await S.equip(S.item(b.getAttribute("data-eq")).slot, b.getAttribute("data-eq"));
-        else if (b.hasAttribute("data-uneq")) await S.equip(b.getAttribute("data-uneq"), null);
+        if (b.hasAttribute("data-buy")) {
+          var buyId = b.getAttribute("data-buy"), buyIt = S.item(buyId);
+          b.disabled = true; b.textContent = "Buying...";
+          await S.buy(buyId);
+          msg.style.color = "#6ee7a8";
+          msg.textContent = (buyIt && buyIt.unlock) ? "Unlocked!" : "Purchased and equipped!";
+        } else if (b.hasAttribute("data-eq")) {
+          var eqId = b.getAttribute("data-eq"), eqIt = S.item(eqId);
+          b.disabled = true; b.textContent = "Equipping...";
+          var okEq = await S.equip(eqIt.slot, eqId);
+          if (!okEq) throw new Error("Could not equip that item.");
+          msg.style.color = "#6ee7a8"; msg.textContent = "Equipped.";
+        } else if (b.hasAttribute("data-uneq")) {
+          b.disabled = true; b.textContent = "Updating...";
+          var okUn = await S.equip(b.getAttribute("data-uneq"), null);
+          if (!okUn) throw new Error("Could not unequip that item.");
+          msg.style.color = "#6ee7a8"; msg.textContent = "Unequipped.";
+        }
       } catch (err) { msg.textContent = (err && err.message) || "Could not complete that."; }
-      setTimeout(draw, 300);
+      draw();
+      setTimeout(draw, 150);
     });
+    var onBal = function () { if (!body.contains(grid)) { window.removeEventListener("grok-shop-balance-change", onBal); return; } draw(); };
+    window.addEventListener("grok-shop-balance-change", onBal);
     S.on(function () { draw(); });
     S.ready().then(draw);
   }
@@ -951,6 +973,13 @@
     };
     tick(); setInterval(tick, 1500);
     if (window.GrokAuth && GrokAuth.onPass) GrokAuth.onPass(tick);
+    window.addEventListener("grok-shop-balance-change", function (ev) {
+      if (ev && ev.detail && typeof ev.detail.xp === "number") {
+        if (live) live = Object.assign({}, live, { xp: ev.detail.xp });
+        adj = 0;
+      }
+      tick();
+    });
   }
   new MutationObserver(build).observe(tiles, { childList: true });
   build();

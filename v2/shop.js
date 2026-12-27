@@ -103,10 +103,10 @@
     {"cat":"account","slot":"hubbg","id":"hb-stars","name":"Starry Night","price":700,"icon":"🌌","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"radial-gradient(1.5px 1.5px at 12% 18%,#fff 98%,transparent),radial-gradient(1px 1px at 32% 65%,#fff 98%,transparent),radial-gradient(2px 2px at 72% 28%,#dbeafe 98%,transparent),radial-gradient(1px 1px at 88% 78%,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 52% 42%,#fff 98%,transparent),linear-gradient(160deg,#080d24,#172554 55%,#090714)","extra":true},
     {"cat":"account","slot":"hubbg","id":"hb-ocean","name":"Underwater","price":700,"icon":"🐠","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"radial-gradient(circle at 15% 20%,rgba(125,211,252,.16) 0 3%,transparent 3.2%),radial-gradient(circle at 80% 35%,rgba(125,211,252,.13) 0 5%,transparent 5.2%),radial-gradient(circle at 65% 80%,rgba(125,211,252,.12) 0 2%,transparent 2.2%),linear-gradient(180deg,#075985 0%,#0c4a6e 35%,#082f49 70%,#041c2c 100%)","extra":true},
     {"cat":"account","slot":"hubbg","id":"hb-sunset","name":"Retro Sunset","price":800,"icon":"🌇","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"linear-gradient(rgba(251,146,60,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(251,146,60,.12) 1px,transparent 1px),radial-gradient(circle at 50% 0%,#9a3412 0%,transparent 45%),linear-gradient(180deg,#431407,#3b0764 55%,#1e1035)","extra":true},
-    {"cat":"account","slot":"hubcards","id":"hc-pixel","name":"Pixel Game Cards","price":500,"icon":"🕹️","desc":"Turns hub game cards into chunky, square arcade cards.","c":"#6d4aa8","extra":true,"rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini{border-radius:0!important;border:3px solid #e2e8f0!important;background:#172554!important;box-shadow:4px 4px 0 #000!important;}body.cd .cd-row .cd-grid .tile .art,body.cd .cd-row .cd-grid .mini .ic{border-radius:0!important;}body.cd .cd-row .cd-grid .tile::after,body.cd .cd-row .cd-grid .mini b{font-family:monospace;}","page":"hub"},
-    {"cat":"account","slot":"hubcards","id":"hc-glass","name":"Frosted Glass Cards","price":500,"icon":"🫧","desc":"Makes hub game cards look like translucent frosted glass.","c":"#6d4aa8","extra":true,"rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini{border-radius:22px!important;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.06))!important;border:1px solid rgba(255,255,255,.4)!important;backdrop-filter:blur(12px);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)!important;}","page":"hub"},
+    {"cat":"account","slot":"hubcards","id":"hc-pixel","name":"Pixel Game Cards","price":500,"icon":"🕹️","desc":"Turns hub game cards into chunky, square arcade cards.","c":"#6d4aa8","extra":true,"rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd.hs #hs-home #hs-grok,body.cd.hs #hs-home #hs-casino{border-radius:0!important;border:3px solid #e2e8f0!important;background:#172554!important;box-shadow:4px 4px 0 #000!important;}body.cd .cd-row .cd-grid .tile .art,body.cd .cd-row .cd-grid .mini .ic,body.cd.hs #hs-home .hs-pic{border-radius:0!important;border:3px solid #e2e8f0!important;box-shadow:4px 4px 0 #000!important;}body.cd .cd-row .cd-grid .tile::after,body.cd .cd-row .cd-grid .mini b,body.cd.hs #hs-home .hs-name{font-family:monospace!important;}","page":"hub"},
+    {"cat":"account","slot":"hubcards","id":"hc-glass","name":"Frosted Glass Cards","price":500,"icon":"🫧","desc":"Makes hub game cards look like translucent frosted glass.","c":"#6d4aa8","extra":true,"rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd.hs #hs-home #hs-grok,body.cd.hs #hs-home #hs-casino{border-radius:22px!important;background:linear-gradient(135deg,rgba(255,255,255,.22),rgba(255,255,255,.06))!important;border:1px solid rgba(255,255,255,.4)!important;backdrop-filter:blur(12px)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.3)!important;}body.cd.hs #hs-home .hs-pic{border-radius:22px!important;border:1px solid rgba(255,255,255,.45)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 20px rgba(0,0,0,.22)!important;}","page":"hub"},
     {"cat":"account","slot":"cursor","id":"cu-star","name":"Magic Star Cursor","price":300,"icon":"⭐","desc":"Changes your mouse pointer on the hub to a golden star.","c":"#6d4aa8","extra":true,"rules":"body.cd,body.cd *{cursor:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cpath%20d%3D%22M14%203%20L17.06%2010.79%20L25.41%2011.29%20L18.95%2016.61%20L21.05%2024.71%20L14%2020.2%20L6.95%2024.71%20L9.05%2016.61%20L2.59%2011.29%20L10.94%2010.79%20Z%22%20fill%3D%22%23fde047%22%20stroke%3D%22%23422006%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E\") 14 3, auto!important;}","page":"hub"},
-    {"cat":"account","slot":"cursor","id":"cu-heart","name":"Heart Cursor","price":300,"icon":"💗","desc":"Changes your mouse pointer on the hub to a pink heart.","c":"#6d4aa8","extra":true,"rules":"body.cd,body.cd *{cursor:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cpath%20d%3D%22M4%204c-5%207%205%2015%2011%2021%208-8%2013-14%209-20-3-4-7-2-9%201-3-4-7-5-11-2z%22%20fill%3D%22%23f472b6%22%20stroke%3D%22%23500724%22%20stroke-width%3D%222%22%2F%3E%3C%2Fsvg%3E\") 3 3, auto!important;}","page":"hub"},
+    {"cat":"account","slot":"cursor","id":"cu-heart","name":"Heart Cursor","price":300,"icon":"💗","desc":"Changes your mouse pointer on the hub to a pink heart.","c":"#6d4aa8","extra":true,"rules":"body.cd,body.cd *{cursor:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cpath%20d%3D%22M14%2025C14%2025%203%2017.5%203%2010.2C3%206.2%206.1%203.5%209.6%203.5C11.8%203.5%2013.4%204.7%2014%206.2C14.6%204.7%2016.2%203.5%2018.4%203.5C21.9%203.5%2025%206.2%2025%2010.2C25%2017.5%2014%2025%2014%2025Z%22%20fill%3D%22%23f472b6%22%20stroke%3D%22%23500724%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E\") 3 3, auto!important;}","page":"hub"},
     {"cat":"account","slot":"chatbubble","id":"cb-comic","name":"Comic Chat Bubbles","price":350,"icon":"💬","desc":"Makes your sent messages look like comic speech bubbles.","c":"#6d4aa8","extra":true,"rules":".b.me{background:#fff7cc!important;color:#111!important;border:2px solid #111!important;border-radius:4px!important;box-shadow:3px 3px 0 #111!important;font-family:'Comic Sans MS','Comic Sans',sans-serif!important;}","page":"messages"},
     {"cat":"account","slot":"chatbubble","id":"cb-galaxy","name":"Galaxy Chat Bubbles","price":450,"icon":"🌠","desc":"Gives your sent messages a starry galaxy background.","c":"#6d4aa8","extra":true,"rules":".b.me{background:radial-gradient(circle at 15% 25%,#fff 0 1px,transparent 2px),radial-gradient(circle at 80% 70%,#fff 0 1px,transparent 2px),linear-gradient(120deg,#312e81,#701a75)!important;color:#fff!important;border:1px solid #c084fc!important;}","page":"messages"},
     {"cat":"slitherio","slot":"slitherskin","id":"sl-dragon","name":"Dragon Scales","price":750,"icon":"🐉","desc":"Gives your Slither.io snake green scales and back spikes.","c":"#6d4aa8","extra":true},
@@ -144,7 +144,7 @@
     {"cat":"uno","slot":"unoback","id":"ub-space","name":"Space UNO Cards","price":400,"icon":"🚀","desc":"Changes UNO card backs to a starry space design.","c":"#6d4aa8","extra":true,"rules":".card.back .face{background:radial-gradient(circle at 20% 20%,#fff 0 1px,transparent 2px),radial-gradient(circle at 75% 35%,#fff 0 1.5px,transparent 2.5px),radial-gradient(circle at 40% 80%,#fff 0 1px,transparent 2px),linear-gradient(160deg,#172554,#4c1d95)!important;}.card.back .ov{background:transparent!important;box-shadow:none!important;}.card.back .sym{color:#fff!important;text-shadow:0 0 8px #818cf8!important;}","page":"uno"},
     {"cat":"uno","slot":"unoback","id":"ub-pirate","name":"Pirate UNO Cards","price":450,"icon":"🏴‍☠️","desc":"Changes UNO card backs to a black and gold pirate design.","c":"#6d4aa8","extra":true,"rules":".card.back .face{background:repeating-linear-gradient(45deg,#18181b 0 8px,#27272a 8px 16px)!important;border-color:#d4a017!important;}.card.back .ov{background:#111!important;border:2px solid #d4a017;}.card.back .sym{color:#facc15!important;text-shadow:none!important;font-size:0!important;}.card.back .sym::after{content:'☠';font-size:calc(var(--cw,84px)*.48);}","page":"uno"},
     {"cat":"uno","slot":"unoback","id":"ub-floral","name":"Floral UNO Cards","price":400,"icon":"🌺","desc":"Changes UNO card backs to a pink floral design.","c":"#6d4aa8","extra":true,"rules":".card.back .face{background:radial-gradient(circle at 25% 25%,#fbcfe8 0 12%,transparent 13%),radial-gradient(circle at 75% 70%,#fbcfe8 0 12%,transparent 13%),#be185d!important;background-size:28px 28px!important;}.card.back .ov{background:#fff1f2!important;}.card.back .sym{color:#be185d!important;text-shadow:none!important;}","page":"uno"},
-    {"cat":"uno","slot":"unoface","id":"uf-retro","name":"Retro UNO Card Faces","price":450,"icon":"🃏","desc":"Changes the shape and lettering of face-up UNO cards while keeping their game colors.","c":"#6d4aa8","extra":true,"rules":".card:not(.back) .ov{border-radius:4px;transform:rotate(0);left:15%;top:20%;width:70%;height:60%;}.card:not(.back) .sym{font-family:'Courier New',monospace;font-style:normal;transform:none;}.card:not(.back){border-radius:2px;background:#fef3c7;}","page":"uno"},
+    {"cat":"uno","slot":"unoface","id":"uf-retro","name":"Retro UNO Card Faces","price":450,"icon":"🃏","desc":"Changes the shape and lettering of face-up UNO cards while keeping their game colors.","c":"#6d4aa8","extra":true,"rules":".card:not(.back) .ov{border-radius:4px!important;transform:rotate(0)!important;left:15%!important;top:20%!important;width:70%!important;height:60%!important;}.card:not(.back) .sym{font-family:'Courier New',monospace!important;font-style:normal!important;transform:none!important;}.card:not(.back){border-radius:2px!important;background:#fef3c7!important;}","page":"uno"},
     {"cat":"uno","slot":"unotable","id":"ut-space","name":"Space UNO Table","price":550,"icon":"🪐","desc":"Changes the UNO table to a starry space scene.","c":"#6d4aa8","extra":true,"rules":"#game{background:radial-gradient(1px 1px at 20px 30px,#fff 98%,transparent),radial-gradient(1.5px 1.5px at 90px 100px,#fff 98%,transparent),radial-gradient(ellipse at center,#312e81,#0f172a 75%)!important;background-size:140px 140px,180px 180px,100% 100%!important;}","page":"uno"},
     {"cat":"uno","slot":"unotable","id":"ut-wood","name":"Wooden UNO Table","price":450,"icon":"🪵","desc":"Changes the UNO table to warm wooden planks.","c":"#6d4aa8","extra":true,"rules":"#game{background:repeating-linear-gradient(0deg,transparent 0 78px,rgba(30,15,5,.5) 78px 81px),repeating-linear-gradient(90deg,#784421 0 160px,#6b3c1d 160px 320px)!important;}","page":"uno"},
     {"cat":"puzzles","slot":"tilepuzzle","id":"t2-candy","name":"Candy 2048 Tiles","price":450,"icon":"🍬","desc":"Turns 2048 tiles into round, glossy candy pieces.","c":"#6d4aa8","extra":true,"rules":".tile{border-radius:50%!important;box-shadow:inset 0 5px 8px rgba(255,255,255,.65),inset 0 -5px 8px rgba(0,0,0,.18),0 3px 6px rgba(0,0,0,.2)!important;}","page":"2048"},
@@ -223,10 +223,10 @@
     {"cat":"account","slot":"hubbg","id":"hb-aurora","name":"Northern Lights","price":1000,"icon":"🌌","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"radial-gradient(ellipse at 20% 10%,rgba(45,212,191,.35),transparent 45%),radial-gradient(ellipse at 75% 25%,rgba(139,92,246,.35),transparent 50%),linear-gradient(180deg,#071426,#090817)","extra":true,"latest":true},
     {"cat":"account","slot":"hubbg","id":"hb-carbon","name":"Carbon Fiber","price":600,"icon":"⬛","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"repeating-linear-gradient(45deg,#1c1c20 0 8px,#111114 8px 16px)","extra":true,"latest":true},
     {"cat":"account","slot":"hubbg","id":"hb-arcade","name":"Crimson Arcade Grid","price":850,"icon":"🕹️","desc":"Optional scenery for the hub, shop, settings, messages, and game menus. Combines with your theme color.","c":"linear-gradient(rgba(244,63,94,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(244,63,94,.16) 1px,transparent 1px),linear-gradient(180deg,#240611,#100308)","extra":true,"latest":true},
-    {"cat":"account","slot":"hubcards","id":"hc-crimson","name":"Crimson Velvet Cards","price":550,"icon":"🌹","desc":"Gives your hub game cards the Crimson Velvet Cards style.","c":"linear-gradient(145deg,#5b1025,#2a0812)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd #hs-home #hs-grok,body.cd #hs-home #hs-casino{border-radius:16px!important;background:linear-gradient(145deg,#5b1025,#2a0812)!important;border:2px solid #e11d48!important;box-shadow:0 0 16px rgba(225,29,72,.3)!important;}body.cd #hs-home .hs-pic{border:2px solid #e11d48!important;border-radius:16px!important;box-shadow:0 0 16px rgba(225,29,72,.3)!important;}"},
-    {"cat":"account","slot":"hubcards","id":"hc-gold","name":"Gilded Cards","price":800,"icon":"✨","desc":"Gives your hub game cards the Gilded Cards style.","c":"linear-gradient(145deg,#3f2d0b,#1c1306)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd #hs-home #hs-grok,body.cd #hs-home #hs-casino{border-radius:12px!important;background:linear-gradient(145deg,#3f2d0b,#1c1306)!important;border:2px solid #d4a72c!important;box-shadow:0 0 12px rgba(212,167,44,.3)!important;}body.cd #hs-home .hs-pic{border:2px solid #d4a72c!important;border-radius:12px!important;box-shadow:0 0 12px rgba(212,167,44,.3)!important;}"},
-    {"cat":"account","slot":"hubcards","id":"hc-neon","name":"Neon Violet Cards","price":650,"icon":"💜","desc":"Gives your hub game cards the Neon Violet Cards style.","c":"linear-gradient(145deg,#2e1065,#150a2e)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd #hs-home #hs-grok,body.cd #hs-home #hs-casino{border-radius:18px!important;background:linear-gradient(145deg,#2e1065,#150a2e)!important;border:2px solid #a855f7!important;box-shadow:0 0 16px rgba(168,85,247,.45)!important;}body.cd #hs-home .hs-pic{border:2px solid #a855f7!important;border-radius:18px!important;box-shadow:0 0 16px rgba(168,85,247,.45)!important;}"},
-    {"cat":"account","slot":"hubcards","id":"hc-ice","name":"Frosted Ice Cards","price":600,"icon":"❄️","desc":"Gives your hub game cards the Frosted Ice Cards style.","c":"linear-gradient(145deg,#164e63,#0c2433)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd #hs-home #hs-grok,body.cd #hs-home #hs-casino{border-radius:20px!important;background:linear-gradient(145deg,#164e63,#0c2433)!important;border:2px solid #67e8f9!important;box-shadow:inset 0 0 14px rgba(103,232,249,.25)!important;}body.cd #hs-home .hs-pic{border:2px solid #67e8f9!important;border-radius:20px!important;box-shadow:inset 0 0 14px rgba(103,232,249,.25)!important;}"},
+    {"cat":"account","slot":"hubcards","id":"hc-crimson","name":"Crimson Velvet Cards","price":550,"icon":"🌹","desc":"Gives your hub game cards the Crimson Velvet Cards style.","c":"linear-gradient(145deg,#5b1025,#2a0812)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd.hs #hs-home #hs-grok,body.cd.hs #hs-home #hs-casino{border-radius:16px!important;background:linear-gradient(145deg,#5b1025,#2a0812)!important;border:2px solid #e11d48!important;box-shadow:0 0 16px rgba(225,29,72,.3)!important;}body.cd.hs #hs-home .hs-pic{border:2px solid #e11d48!important;border-radius:16px!important;box-shadow:0 0 16px rgba(225,29,72,.3)!important;}"},
+    {"cat":"account","slot":"hubcards","id":"hc-gold","name":"Gilded Cards","price":800,"icon":"✨","desc":"Gives your hub game cards the Gilded Cards style.","c":"linear-gradient(145deg,#3f2d0b,#1c1306)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd.hs #hs-home #hs-grok,body.cd.hs #hs-home #hs-casino{border-radius:12px!important;background:linear-gradient(145deg,#3f2d0b,#1c1306)!important;border:2px solid #d4a72c!important;box-shadow:0 0 12px rgba(212,167,44,.3)!important;}body.cd.hs #hs-home .hs-pic{border:2px solid #d4a72c!important;border-radius:12px!important;box-shadow:0 0 12px rgba(212,167,44,.3)!important;}"},
+    {"cat":"account","slot":"hubcards","id":"hc-neon","name":"Neon Violet Cards","price":650,"icon":"💜","desc":"Gives your hub game cards the Neon Violet Cards style.","c":"linear-gradient(145deg,#2e1065,#150a2e)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd.hs #hs-home #hs-grok,body.cd.hs #hs-home #hs-casino{border-radius:18px!important;background:linear-gradient(145deg,#2e1065,#150a2e)!important;border:2px solid #a855f7!important;box-shadow:0 0 16px rgba(168,85,247,.45)!important;}body.cd.hs #hs-home .hs-pic{border:2px solid #a855f7!important;border-radius:18px!important;box-shadow:0 0 16px rgba(168,85,247,.45)!important;}"},
+    {"cat":"account","slot":"hubcards","id":"hc-ice","name":"Frosted Ice Cards","price":600,"icon":"❄️","desc":"Gives your hub game cards the Frosted Ice Cards style.","c":"linear-gradient(145deg,#164e63,#0c2433)","extra":true,"latest":true,"page":"hub","rules":"body.cd .cd-row .cd-grid .tile,body.cd .cd-row .cd-grid .mini,body.cd.hs #hs-home #hs-grok,body.cd.hs #hs-home #hs-casino{border-radius:20px!important;background:linear-gradient(145deg,#164e63,#0c2433)!important;border:2px solid #67e8f9!important;box-shadow:inset 0 0 14px rgba(103,232,249,.25)!important;}body.cd.hs #hs-home .hs-pic{border:2px solid #67e8f9!important;border-radius:20px!important;box-shadow:inset 0 0 14px rgba(103,232,249,.25)!important;}"},
     {"cat":"account","slot":"cursor","id":"cu-crimson","name":"Crimson Arrow Cursor","price":300,"icon":"❤️","desc":"Changes your cursor on the hub.","c":"linear-gradient(135deg,#83202a,#481217)","extra":true,"latest":true,"page":"hub","rules":"body.cd,body.cd *{cursor:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cpath%20d%3D%22M3%202l3%2023%206-7%205%208%204-2-5-8%2010-1z%22%20fill%3D%22%23ef3b4c%22%20stroke%3D%22%23fff1f2%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E\") 3 3, auto!important;}"},
     {"cat":"account","slot":"cursor","id":"cu-gold","name":"Golden Arrow Cursor","price":400,"icon":"✨","desc":"Changes your cursor on the hub.","c":"linear-gradient(135deg,#8a700c,#4b3d06)","extra":true,"latest":true,"page":"hub","rules":"body.cd,body.cd *{cursor:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cpath%20d%3D%22M3%202l3%2023%206-7%205%208%204-2-5-8%2010-1z%22%20fill%3D%22%23facc15%22%20stroke%3D%22%23422006%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E\") 3 3, auto!important;}"},
     {"cat":"account","slot":"cursor","id":"cu-lightning","name":"Lightning Cursor","price":350,"icon":"⚡","desc":"Changes your cursor on the hub.","c":"linear-gradient(135deg,#398089,#1f464b)","extra":true,"latest":true,"page":"hub","rules":"body.cd,body.cd *{cursor:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2028%2028%22%3E%3Cpath%20d%3D%22M5%202l17%200-10%2010%2012%200-19%2014%207-12-7%200z%22%20fill%3D%22%2367e8f9%22%20stroke%3D%22%23172554%22%20stroke-width%3D%222%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E\") 3 3, auto!important;}"},
@@ -399,38 +399,97 @@
   function owns(id) { var it = byId[id]; return !!it && (it.free || !!state.owned[id]); }
   function equipped(slot) { var id = state.eq[slot]; return id && owns(id) ? byId[id] : null; }
 
+  var buying = {};
+  function notifyBalance(xp) {
+    try { window.dispatchEvent(new CustomEvent("grok-shop-balance-change", { detail: { xp: xp } })); } catch (e) {}
+  }
   async function buy(id) {
     var it = byId[id]; if (!it) throw new Error("Unknown item");
     var r = await ready(); if (!r || !uid) throw new Error("Sign in on the online site to use the shop");
     if (owns(id)) return true;
-    var GA = window.GrokAuth, fdb = GA.firestore && GA.firestore(); if (!fdb) throw new Error("Shop unavailable");
-    var ref = fdb.collection("pass").doc(uid);
-    await fdb.runTransaction(async function (tx) {
-      var snap = await tx.get(ref);
-      if (!snap.exists) throw new Error("Play once to start your Season XP");
-      var o = snap.data(), cur = Math.floor(Number(o.xp) || 0);
-      if (o.season !== GA.etSeason()) throw new Error("Season is rolling over, try again soon");
-      if (cur < it.price) throw new Error("Not enough XP");
-      var n = Object.assign({}, o, { xp: Math.max(0, cur - it.price), updatedAt: Date.now() });
-      tx.set(ref, n);
-    });
-    await db.ref("shop/" + uid + "/owned/" + id).set(true);
-    if (!it.unlock) await db.ref("shop/" + uid + "/eq/" + it.slot).set(id);
-    if (it.slot === "accent" || it.slot === "hubbg") {
-      state.owned[id] = true; state.eq[it.slot] = id; themeLoaded = true; emit();
-    }
-    return true;
+    if (buying[id]) return buying[id];
+    buying[id] = (async function () {
+      var finalXp = null;
+      if (!it.free && it.price > 0) {
+        var GA = window.GrokAuth, fdb = GA.firestore && GA.firestore(); if (!fdb) throw new Error("Shop unavailable");
+        var ref = fdb.collection("pass").doc(uid);
+        var today = GA.etDay ? GA.etDay() : Math.floor((Date.now() - 18000000) / 86400000);
+        var curSeason = GA.etSeason ? GA.etSeason() : "";
+        var curName = (GA.currentUsername && GA.currentUsername()) || "";
+        var adj = 0;
+        try { adj = Math.floor(Number((await db.ref("casinoplay/" + uid + "/adj").get()).val()) || 0); } catch (e) { adj = 0; }
+        try {
+          var pre = await ref.get();
+          if (pre.exists) {
+            var po = pre.data();
+            if (curName && po.name !== curName) {
+              try { await ref.update({ name: curName, updatedAt: Date.now() }); } catch (e) {}
+            }
+            if (typeof po.day === "number" && po.day < today) {
+              await fdb.runTransaction(async function (tx) {
+                var s0 = await tx.get(ref); if (!s0.exists) return;
+                var o0 = s0.data(); if (typeof o0.day !== "number" || o0.day >= today) return;
+                var sameSeason = !curSeason || o0.season === curSeason;
+                var nextN = o0.day === today - 1 ? (Number(o0.n) || 0) + 1 : 1;
+                var nextBest = Math.max(Number(o0.best) || 0, nextN);
+                var nextDays = sameSeason ? (Number(o0.days) || 0) + 1 : 1;
+                var nextXp0 = sameSeason ? Math.max(0, Math.floor(Number(o0.xp) || 0)) : 0;
+                var nextTop0 = Math.max(Number(o0.top) || 0, nextXp0);
+                tx.set(ref, Object.assign({}, o0, {
+                  name: curName || o0.name,
+                  season: curSeason || o0.season,
+                  day: today,
+                  days: nextDays,
+                  dayXp: 0,
+                  xp: nextXp0,
+                  top: nextTop0,
+                  n: nextN,
+                  best: nextBest,
+                  updatedAt: Date.now()
+                }));
+              });
+            }
+          }
+        } catch (e) {}
+        var appliedAdj = 0;
+        await fdb.runTransaction(async function (tx) {
+          var snap = await tx.get(ref);
+          if (!snap.exists) throw new Error("Play once to start your Season XP");
+          var o = snap.data(), cur = Math.floor(Number(o.xp) || 0);
+          if (curSeason && o.season !== curSeason) throw new Error("Season is rolling over, try again soon");
+          var effective = Math.max(0, cur + adj);
+          if (effective < it.price) throw new Error("Not enough XP (" + (it.price - effective).toLocaleString() + " more needed)");
+          var nextXp = Math.max(0, effective - it.price);
+          var nextTop = Math.max(Number(o.top) || 0, nextXp);
+          var n = Object.assign({}, o, { name: curName || o.name, xp: nextXp, top: nextTop, updatedAt: Date.now() });
+          tx.set(ref, n);
+          appliedAdj = adj;
+          finalXp = nextXp;
+        });
+        if (appliedAdj) {
+          try { await db.ref("casinoplay/" + uid + "/adj").transaction(function (v) { return (Number(v) || 0) - appliedAdj; }); } catch (e) {}
+        }
+      }
+      await db.ref("shop/" + uid + "/owned/" + id).set(true);
+      if (!it.unlock) await db.ref("shop/" + uid + "/eq/" + it.slot).set(id);
+      state.owned[id] = true;
+      if (!it.unlock) state.eq[it.slot] = id;
+      themeLoaded = true;
+      emit();
+      if (finalXp !== null) notifyBalance(finalXp);
+      return true;
+    })().finally(function () { delete buying[id]; });
+    return buying[id];
   }
   async function equip(slot, id) {
     var r = await ready(); if (!r || !uid) return false;
     if (id && !owns(id)) return false;
-    if (id && byId[id].slot !== slot) return false;
+    if (id && (!byId[id] || byId[id].slot !== slot)) return false;
     if (id) await db.ref("shop/" + uid + "/eq/" + slot).set(id);
     else await db.ref("shop/" + uid + "/eq/" + slot).remove();
-    if (slot === "accent" || slot === "hubbg") {
-      if (id) state.eq[slot] = id; else delete state.eq[slot];
-      themeLoaded = true; emit();
-    }
+    if (id) state.eq[slot] = id; else delete state.eq[slot];
+    themeLoaded = true;
+    emit();
     return true;
   }
 
@@ -611,7 +670,7 @@
     decorate();
   }
   function styleOf(u) {
-    var v = all && all[u]; if (!v) return null;
+    var v = (u && u === uid) ? state : (all && all[u]); if (!v) return null;
     var eq = v.eq || {}, owned = v.owned || {};
     var nm = byId[eq.name], tt = byId[eq.title];
     return { name: nm && (nm.free || owned[nm.id]) ? nm : null, title: tt && (tt.free || owned[tt.id]) ? tt : null };
@@ -630,10 +689,10 @@
   function decorate() {
     decorateAvatars();
     applyChessAnimals();
-    if (!all) return;
     injectCss();
     var me = document.querySelector(".mc-name");
     if (me && uid) paint(me, styleOf(uid), "me");
+    if (!all) return;
     document.querySelectorAll('a.row[href*="u="]').forEach(function (a) {
       var m = /[?&]u=([^&]+)/.exec(a.getAttribute("href") || ""); if (!m) return;
       var u = decodeURIComponent(m[1]); paint(a.querySelector(".nm"), styleOf(u), u);

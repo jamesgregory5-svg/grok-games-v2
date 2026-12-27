@@ -39826,12 +39826,15 @@ void main() {
   function shopCarPaint(c, on) {
     if (!c || !c.root) return;
     if (!on) {
-      if (c._shopPaint) { c.root.traverse((o) => { if (o.isMesh && o._shopOrig) { o.material = o._shopOrig; delete o._shopOrig; } }); c._shopPaint = false; }
+      if (c._shopPaint) { c.root.traverse((o) => { if (o.isMesh && o._shopOrig) { o.material = o._shopOrig; delete o._shopOrig; } }); c._shopPaint = false; c._shopPaintId = null; }
       return;
     }
     let id = null; try { id = window.GrokShop ? GrokShop.equippedId("carpaint") : null; } catch (e) {}
     const P = SHOP_PAINT[id];
-    if (!P || c.gold || c._shopPaint) return;
+    if (c.gold) return;
+    if (!P) { if (c._shopPaint) shopCarPaint(c, false); return; }
+    if (c._shopPaint && c._shopPaintId === id) return;
+    if (c._shopPaint) shopCarPaint(c, false);
     let hit = false;
     c.root.traverse((o) => {
       if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
@@ -39841,7 +39844,7 @@ void main() {
         o._shopOrig = o.material; o.material = m; hit = true;
       }
     });
-    if (hit === true) c._shopPaint = true;
+    if (hit === true) { c._shopPaint = true; c._shopPaintId = id; }
   }
   function enterCar(c, pawn, lookObj) {
     pawn = pawn || player;
