@@ -1084,7 +1084,7 @@ function update(dt) {
     }
     if (s.bot && s.dead) { if (s.respawnAt && now > s.respawnAt) { var rr = Math.random(); s.tier = rr < 0.06 ? "elite" : rr < 0.44 ? "weak" : "average"; spawnBot(s); } continue; }
     if (s.remote) { updateRemote(s, dt); continue; }
-    if (s.bot) botThink(s, dt);
+    if (s.bot) { botThink(s, dt); if (window.gpSlither) gpSlither(s); }
     updateSnake(s, dt);
   }
   rebuildBodyHash();

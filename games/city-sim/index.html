@@ -43873,6 +43873,7 @@ void main() {
   function duelSkillNow() {
     const d = duelDiff(), pers = duelCpuPers();
     let k = d === "easy" ? 0.55 : d === "hard" ? 1.7 : 1;
+    if (window.gpDuel) { const a = gpDuel(); if (a === "attack") k *= 1.35; else if (a === "defend") k *= 1.15; }
     if (pers === "dumbass") k *= 0.65;
     if (pers === "asshole") k *= 1.15;
     if (pers === "goodboy") k *= 0.95;
@@ -43934,7 +43935,7 @@ void main() {
     DUEL.chatN = (DUEL.chatN || 0) + 1;
     duelChatAdd(0, text);
     if (NET) NET.send({ k: "m", t: text });
-    else setTimeout(() => { if (duelActive()) duelChatAdd(1, duelCpuReply(text)); }, 900 + Math.random() * 600);
+    else setTimeout(() => { if (!duelActive()) return; const base = duelCpuReply(text); if (window.GrokPremium && GrokPremium.botsOn()) GrokPremium.chatReply("city sim duel", text, { bot: (DUEL.names && DUEL.names[1]) || "CPU" }).then((api) => { if (duelActive()) duelChatAdd(1, api || base); }); else duelChatAdd(1, base); }, 900 + Math.random() * 600);
   }
   function duelHidePre() {
     const pg = $("duelPre");

@@ -853,7 +853,7 @@ function update(dt) {
     var a = animals[i];
     if (a.dead) { if (a.bot && a.respawnAt && time > a.respawnAt) respawnBot(a); continue; }
     if (a.remote) { updateRemote(a, dt); continue; }
-    if (a.bot) botAI(a, dt);
+    if (a.bot) { botAI(a, dt); if (window.gpDeep) gpDeep(a); }
     updateAnimal(a, dt);
   }
   biteCheck(dt);

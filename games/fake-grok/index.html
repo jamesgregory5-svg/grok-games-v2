@@ -3869,11 +3869,12 @@ function checkRelay() {
 }
 function askRelay(history, imageDataUrl, timeoutMs) {
   var reqId = "r_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
-  var body = { messages: history, mode: ctx.mode || "grok", userName: ctx.name || "", clientId: relayClientId(), ts: Date.now() };
+  var body = { messages: history, mode: ctx.mode || "grok", userName: ctx.name || "", clientId: relayClientId(), ts: Date.now(), kind: "chat", uid: (window.GrokPremium && GrokPremium.uid()) || "" };
   if (imageDataUrl) body.imageDataUrl = imageDataUrl;
   var respUrl = RELAY_DB + "/responses/" + reqId + ".json";
   var deadline = Date.now() + timeoutMs;
-  return fetchT(RELAY_DB + "/requests/" + reqId + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 20000)
+  return grokChatToken().then(function (tok) {
+  return fetchT(RELAY_DB + "/requests/" + reqId + ".json" + (tok ? "?auth=" + encodeURIComponent(tok) : ""), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 20000); })
     .then(function (r) { if (!r.ok) throw new Error("relay put " + r.status); })
     .then(function () {
       return new Promise(function (resolve, reject) {
@@ -3903,7 +3904,8 @@ function liveHistory() {
   return h.slice(-16);
 }
 function askWorker(body, timeoutMs) {
-  return fetchT(LIVE_AI_URL + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, timeoutMs)
+  return grokChatToken().then(function (tok) {
+  return fetchT(LIVE_AI_URL + "/chat", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + (tok || "") }, body: JSON.stringify(Object.assign({ kind: "chat" }, body)) }, timeoutMs); })
     .then(function (r) { if (!r.ok) throw new Error("live http " + r.status); return r.json(); })
     .then(function (j) { if (!j || !j.ok || !j.reply || !String(j.reply).trim()) throw new Error("live empty"); return String(j.reply).trim(); });
 }
@@ -3936,9 +3938,18 @@ function liveImageData(src) {
   });
   setInterval(function () { if (document.visibilityState !== "hidden") checkRelay().then(function (a) { if (a) setLiveStatus("live"); }); }, 30000);
 })();
+function grokChatToken() {
+  try { if (window.GrokPremium && GrokPremium.idToken) return GrokPremium.idToken(); } catch (e) {}
+  return Promise.resolve(null);
+}
+function grokChatAllowed() {
+  var GP = window.GrokPremium;
+  return !!(GP && GP.known() && GP.isPremium());
+}
 function send(text) {
   text = String(text || "").trim();
   if (busy) return;
+  if (!grokChatAllowed()) return;
   if (pending) { sendImage(text); return; }
   if (!text) return;
   addMsg("user", text);
@@ -4138,6 +4149,7 @@ function combineCaption(caption, ocr) {
   return c + "\n" + whole;
 }
 function sendImage(caption) {
+  if (!grokChatAllowed()) return;
   var img = pending; clearPending();
   var ud = document.createElement("div"); ud.className = "msg user";
   ud.innerHTML = '<div class="bubble"><img class="shot" src="' + esc(img.full) + '" alt="Screenshot">' + (caption ? '<div class="cap">' + esc(caption) + "</div>" : "") + "</div>";

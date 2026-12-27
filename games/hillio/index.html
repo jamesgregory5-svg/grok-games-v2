@@ -1898,6 +1898,7 @@ function updateBot(f, dt) {
   else if (!inZone && target && bd < 2.6) want = "fight";
   else if (inZone) want = "hold";
   if (ai.mode === "flee" && f.hp < 35 && target && bd < 6) want = "flee";
+  if (window.gpHill) { gpHill(f); if (ai.gpMode === "attack" && target && f.hp >= 20) want = "fight"; else if (ai.gpMode === "defend" && inZone && want !== "flee") want = target && bd < 3 ? "fight" : "hold"; else if (ai.gpMode === "flee" && f.hp < 45 && target) want = "flee"; }
   if (want !== ai.mode && (ai.modeT <= 0 || want === "flee")) { ai.mode = want; ai.modeT = want === "flee" ? 1.5 : 0.9; }
   if (ai.mode === "fight" && (!target || bd > 8)) ai.mode = inZone ? "hold" : "hill";
   if (target && (f.spCd || 0) <= 0 && ai.mode !== "flee" && !f.attackT && bd < (BOT_SP_R[f.def.id] || 5) && Math.random() < dt * 0.9) { f.yaw = Math.atan2(target.pos.x - f.pos.x, target.pos.z - f.pos.z); startSpecial(f); }

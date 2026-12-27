@@ -283,6 +283,18 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
 
     var titles = have.filter(function (r) { return r.type === "title"; });
     var frames = have.filter(function (r) { return r.type === "frame" || r.frame; }).map(function (r) { return r.frame || r.v; });
+    (function () {
+      var GP = window.GrokPremium, prem = !!(GP && GP.isPremium());
+      var items = GP ? GP.COSMETICS.filter(function (c) { return c.pass; }) : [];
+      var pt = Math.max(top, peak) / TIER_XP;
+      h += '<div class="trackhead" id="premium-track"><h2>👑 Premium track</h2><span class="cnt">' + (prem ? 'Premium active' : 'Premium only · $5 one-time') + '</span></div>';
+      h += '<div class="track">' + items.map(function (c) {
+        var got = pt >= c.pass;
+        return '<div class="tier' + (prem && got ? ' got' : '') + '" style="border-color:#f5c542"><div class="n">TIER ' + c.pass + ' · PREMIUM</div><div class="r">' + c.icon + ' ' + esc(c.name) + '</div><div class="lock">' + (!prem ? '🔒 Needs Premium' : got ? 'Unlocked · equip on the Premium page' : 'Reach tier ' + c.pass) + '</div></div>';
+      }).join("") + '</div>';
+      if (!prem) h += '<p style="margin:8px 16px"><a class="btn" href="../premium/index.html">Get Premium to unlock the Premium track</a></p>';
+      else h += '<p style="margin:8px 16px"><a class="btn" href="../premium/index.html">Equip Premium rewards</a></p>';
+    })();
     h += '<h2>Show off</h2><div class="equip"><div class="preview" id="preview"></div>' +
       '<label>Title<select id="eq-title"><option value="">None</option>' + titles.map(function (r) { return '<option' + (prof.title === r.v ? " selected" : "") + '>' + esc(r.v) + '</option>'; }).join("") + '</select></label>' +
       '<label>Avatar frame<select id="eq-frame"><option value="">None</option>' + frames.map(function (f) { return '<option value="' + f + '"' + (prof.frame === f ? " selected" : "") + '>' + esc(f.charAt(0).toUpperCase() + f.slice(1)) + '</option>'; }).join("") + '</select></label>' +
@@ -334,6 +346,7 @@ if (location.protocol === "file:") location.replace("https://grok-games-v2.web.a
   });
   S.init().then(function (ok) {
     if (!ok) { $("body").innerHTML = '<div class="empty">The Season Pass works on the online site after you sign in.</div>'; return; }
+    window.addEventListener("grok-premium-change", function () { if (window.__passReady) render(); });
     S.db().collection("pass").doc(S.me()).get().then(function (s) { if (s.exists) pass = s.data(); render(); window.__passReady = true; loadPlace(); }).catch(function () { render(); });
     GrokAuth.onPass(function (p) { pass = p; if (window.__passReady) { render(); loadPlace(); } });
     S.db().collection("pass").doc(S.me()).onSnapshot(function (s) { if (s.exists) { pass = s.data(); if (window.__passReady) { render(); loadPlace(); } } });

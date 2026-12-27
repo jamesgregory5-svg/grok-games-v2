@@ -262,7 +262,7 @@ function checkRelay() {
 }
 function askRelay(messages, timeoutMs) {
   var reqId = "r_" + Date.now() + "_" + Math.random().toString(36).slice(2, 10);
-  var body = { messages: messages, mode: "grok", userName: "", clientId: relayClientId(), ts: Date.now() };
+  var body = { messages: messages, mode: "grok", userName: "", clientId: relayClientId(), ts: Date.now(), kind: "roast" };
   var respUrl = RELAY_DB + "/responses/" + reqId + ".json";
   var deadline = Date.now() + timeoutMs;
   return fetchT(RELAY_DB + "/requests/" + reqId + ".json", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }, 20000)
@@ -285,7 +285,7 @@ function askRelay(messages, timeoutMs) {
     });
 }
 function askWorker(messages, timeoutMs) {
-  return fetchT(LIVE_AI_URL + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: messages, mode: "grok", userName: "" }) }, timeoutMs)
+  return fetchT(LIVE_AI_URL + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: messages, mode: "grok", userName: "", kind: "roast" }) }, timeoutMs)
     .then(function (r) { if (!r.ok) throw new Error("live http " + r.status); return r.json(); })
     .then(function (j) { if (!j || !j.ok || !j.reply || !String(j.reply).trim()) throw new Error("live empty"); return String(j.reply).trim(); });
 }

@@ -146,7 +146,8 @@
       var t = (RX - G.x) / G.vx, py = G.y + G.vy * t, span = H - 2 * BR;
       py = ((py - BR) % (2 * span) + 2 * span) % (2 * span); if (py > span) py = 2 * span - py; target = py + BR;
     }
-    target += G.cpuErr;
+    target += G.cpuErr * (window.gpPong ? gpPong(G) : 1);
+    if (window.gpPong && G.gpAim === "attack" && G.vx > 0) target += (G.y < H / 2 ? 1 : -1) * 26;
     var d = clamp(target - G.py2, -lvl.sp * dt, lvl.sp * dt);
     G.py2 = clamp(G.py2 + d, PH / 2, H - PH / 2);
   }

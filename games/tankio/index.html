@@ -1366,7 +1366,7 @@ function frame(now) {
     my.step(dt, { mx: (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0), my: (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0), a: a, fire: fire, manual: manual, wx: wx, wy: wy });
   } else my.step(dt, { mx: 0, my: 0, a: my.a, fire: false });
   if (my.glow > 0) my.glow -= dt * 1.4;
-  if (isHost) for (var b = 0; b < MAXBOTS; b++) { var t = bots["bot" + b]; if (t) { t.step(dt, t.dead ? { mx: 0, my: 0, a: t.a } : botThink(t, dt)); } }
+  if (isHost) for (var b = 0; b < MAXBOTS; b++) { var t = bots["bot" + b]; if (t) { t.step(dt, t.dead ? { mx: 0, my: 0, a: t.a } : (window.gpTank ? gpTank(t, botThink(t, dt)) : botThink(t, dt))); } }
   physics(dt);
   for (var u in remotes) remoteView(remotes[u], now);
   for (var q in rbots) remoteView(rbots[q], now);

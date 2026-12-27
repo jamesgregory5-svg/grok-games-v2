@@ -423,9 +423,22 @@
     awardForGame();
     render();
   }
+  var gpChessBusy = false;
   function botMove() {
     if (!G || G.over || G.mode !== "bot" || G.st.turn !== G.botColor) return;
     var m = E.chooseMove ? E.chooseMove(G.st, G.level || "medium") : E.bestMove(G.st, 3);
+    if (window.GrokPremium && GrokPremium.botsOn() && window.gpChessMove && !gpChessBusy) {
+      gpChessBusy = true;
+      var stAt = G.st, fallback = m;
+      gpChessMove(G, E).then(function (api) {
+        gpChessBusy = false;
+        if (!G || G.over || G.st !== stAt || G.st.turn !== G.botColor) return;
+        var mv = api || fallback;
+        if (!mv) { checkEnd(); return; }
+        applyLocal(E.play(G.st, mv.from, mv.to, mv.promo)); checkEnd(); render();
+      }, function () { gpChessBusy = false; });
+      return;
+    }
     if (!m) { checkEnd(); return; }
     var r = E.play(G.st, m.from, m.to, m.promo);
     applyLocal(r); checkEnd(); render();

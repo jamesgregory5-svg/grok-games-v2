@@ -1,70 +1,70 @@
 {
   "rules": {
-   "contexto": {
-    ".read": "auth != null",
-    "daily": {
-     "$day": {
-      ".indexOn": [
-       "guesses"
-      ],
-      "$uid": {
-       ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
-       ".validate": "newData.hasChildren(['name','guesses','points','at','day']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('at').val() === now && newData.child('guesses').isNumber() && newData.child('guesses').val() % 1 === 0 && newData.child('guesses').val() >= 1 && newData.child('guesses').val() <= 30000 && $day.matches(/^[0-9]{5}$/) && newData.child('day').isNumber() && newData.child('day').val() % 1 === 0 && newData.child('day').val() >= 0 && (newData.child('day').val() + '' === $day) && (newData.child('day').val() * 86400000 <= now - 14400000) && ((newData.child('day').val() + 2) * 86400000 > now - 18000000) && newData.child('points').val() === (newData.child('guesses').val() >= 181 ? 100 : 1000 - 5 * (newData.child('guesses').val() - 1)) && newData.parent().parent().parent().child('all/' + $uid + '/lastDay').val() === newData.child('day').val()",
-       "name": {
-        ".validate": true
-       },
-       "guesses": {
-        ".validate": true
-       },
-       "points": {
-        ".validate": true
-       },
-       "at": {
-        ".validate": true
-       },
-       "day": {
-        ".validate": true
-       },
-       "$other": {
-        ".validate": false
-       }
+    "contexto": {
+      ".read": "auth != null",
+      "daily": {
+        "$day": {
+          ".indexOn": [
+            "guesses"
+          ],
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['name','guesses','points','at','day']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('at').val() === now && newData.child('guesses').isNumber() && newData.child('guesses').val() % 1 === 0 && newData.child('guesses').val() >= 1 && newData.child('guesses').val() <= 30000 && $day.matches(/^[0-9]{5}$/) && newData.child('day').isNumber() && newData.child('day').val() % 1 === 0 && newData.child('day').val() >= 0 && (newData.child('day').val() + '' === $day) && (newData.child('day').val() * 86400000 <= now - 14400000) && ((newData.child('day').val() + 2) * 86400000 > now - 18000000) && newData.child('points').val() === (newData.child('guesses').val() >= 181 ? 100 : 1000 - 5 * (newData.child('guesses').val() - 1)) && newData.parent().parent().parent().child('all/' + $uid + '/lastDay').val() === newData.child('day').val()",
+            "name": {
+              ".validate": true
+            },
+            "guesses": {
+              ".validate": true
+            },
+            "points": {
+              ".validate": true
+            },
+            "at": {
+              ".validate": true
+            },
+            "day": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      },
+      "all": {
+        ".indexOn": [
+          "points"
+        ],
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists()",
+          ".validate": "newData.hasChildren(['name','points','solved','guesses','best','lastDay','at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('at').val() === now && newData.child('points').isNumber() && newData.child('points').val() % 1 === 0 && newData.child('points').val() >= 100 && newData.child('solved').isNumber() && newData.child('solved').val() % 1 === 0 && newData.child('solved').val() >= 1 && newData.child('guesses').isNumber() && newData.child('guesses').val() % 1 === 0 && newData.child('guesses').val() >= 1 && newData.child('best').isNumber() && newData.child('best').val() % 1 === 0 && newData.child('best').val() >= 1 && newData.child('best').val() <= 30000 && newData.child('lastDay').isNumber() && newData.child('lastDay').val() % 1 === 0 && newData.child('lastDay').val() >= 0 && newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid).exists() && !root.child('contexto/daily/' + newData.child('lastDay').val() + '/' + $uid).exists() && (!data.exists() ? (newData.child('solved').val() === 1 && newData.child('points').val() === newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid + '/points').val() && newData.child('guesses').val() === newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid + '/guesses').val() && newData.child('best').val() === newData.child('guesses').val()) : (newData.child('solved').val() === data.child('solved').val() + 1 && newData.child('points').val() === data.child('points').val() + newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid + '/points').val() && newData.child('guesses').val() === data.child('guesses').val() + newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid + '/guesses').val() && newData.child('best').val() <= data.child('best').val()))",
+          "name": {
+            ".validate": true
+          },
+          "points": {
+            ".validate": true
+          },
+          "solved": {
+            ".validate": true
+          },
+          "guesses": {
+            ".validate": true
+          },
+          "best": {
+            ".validate": true
+          },
+          "lastDay": {
+            ".validate": true
+          },
+          "at": {
+            ".validate": true
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
-     }
     },
-    "all": {
-     ".indexOn": [
-      "points"
-     ],
-     "$uid": {
-      ".write": "auth != null && auth.uid === $uid && newData.exists()",
-      ".validate": "newData.hasChildren(['name','points','solved','guesses','best','lastDay','at']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 24 && newData.child('at').val() === now && newData.child('points').isNumber() && newData.child('points').val() % 1 === 0 && newData.child('points').val() >= 100 && newData.child('solved').isNumber() && newData.child('solved').val() % 1 === 0 && newData.child('solved').val() >= 1 && newData.child('guesses').isNumber() && newData.child('guesses').val() % 1 === 0 && newData.child('guesses').val() >= 1 && newData.child('best').isNumber() && newData.child('best').val() % 1 === 0 && newData.child('best').val() >= 1 && newData.child('best').val() <= 30000 && newData.child('lastDay').isNumber() && newData.child('lastDay').val() % 1 === 0 && newData.child('lastDay').val() >= 0 && newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid).exists() && !root.child('contexto/daily/' + newData.child('lastDay').val() + '/' + $uid).exists() && (!data.exists() ? (newData.child('solved').val() === 1 && newData.child('points').val() === newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid + '/points').val() && newData.child('guesses').val() === newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid + '/guesses').val() && newData.child('best').val() === newData.child('guesses').val()) : (newData.child('solved').val() === data.child('solved').val() + 1 && newData.child('points').val() === data.child('points').val() + newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid + '/points').val() && newData.child('guesses').val() === data.child('guesses').val() + newData.parent().parent().child('daily/' + newData.child('lastDay').val() + '/' + $uid + '/guesses').val() && newData.child('best').val() <= data.child('best').val()))",
-      "name": {
-       ".validate": true
-      },
-      "points": {
-       ".validate": true
-      },
-      "solved": {
-       ".validate": true
-      },
-      "guesses": {
-       ".validate": true
-      },
-      "best": {
-       ".validate": true
-      },
-      "lastDay": {
-       ".validate": true
-      },
-      "at": {
-       ".validate": true
-      },
-      "$other": {
-       ".validate": false
-      }
-     }
-    }
-   },
     ".read": "auth != null && (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || auth.uid === 'OICqpY2gKnNWP7tLKrdo5oBPydC2' || auth.uid === 'BKeKj1pDptdGCmWXz2reyxEQjKm1')",
     ".write": false,
     "citysim": {
@@ -1897,13 +1897,16 @@
         ".write": "auth != null && auth.uid === $uid",
         "owned": {
           "$item": {
-            ".validate": "$item.matches(/^[a-z0-9-]{1,24}$/) && newData.isBoolean()"
+            ".validate": "$item.matches(/^[a-z0-9-]{1,24}$/) && newData.isBoolean() && (!$item.beginsWith('pm-') || !newData.exists() || (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (root.child('premium').child(auth.uid).child('active').exists() && root.child('premium').child(auth.uid).child('active').val() === true)))"
           }
         },
         "eq": {
           "$slot": {
-            ".validate": "$slot.matches(/^[a-z]{1,16}$/) && newData.isString() && newData.val().matches(/^[a-z0-9-]{1,24}$/)"
+            ".validate": "$slot.matches(/^[a-z]{1,16}$/) && newData.isString() && newData.val().matches(/^[a-z0-9-]{1,24}$/) && (!newData.val().beginsWith('pm-') || (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (root.child('premium').child(auth.uid).child('active').exists() && root.child('premium').child(auth.uid).child('active').val() === true)))"
           }
+        },
+        "ctitle": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24 && (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (root.child('premium').child(auth.uid).child('active').exists() && root.child('premium').child(auth.uid).child('active').val() === true))"
         }
       }
     },
@@ -1993,7 +1996,7 @@
         ".read": true,
         "$reqId": {
           ".read": true,
-          ".write": true,
+          ".write": "!newData.exists() || newData.child('kind').val() === 'roast' || ((newData.child('kind').val() === 'chat' || newData.child('kind').val() === 'bot') && auth != null && newData.child('uid').val() === auth.uid && (auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (root.child('premium').child(auth.uid).child('active').exists() && root.child('premium').child(auth.uid).child('active').val() === true)))",
           ".validate": "$reqId.matches(/^[A-Za-z0-9_-]{6,80}$/) && (!newData.exists() || (newData.hasChildren(['ts']) && newData.child('ts').isNumber()))",
           "messages": {
             ".validate": "newData.hasChildren()"
@@ -2015,6 +2018,18 @@
           },
           "$other": {
             ".validate": false
+          },
+          "kind": {
+            ".validate": "newData.isString() && newData.val().length <= 8"
+          },
+          "uid": {
+            ".validate": "newData.isString() && newData.val().length <= 128"
+          },
+          "game": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "prompt": {
+            ".validate": "newData.isString() && newData.val().length <= 3000"
           }
         }
       },
@@ -2200,6 +2215,45 @@
           "$other": {
             ".validate": false
           }
+        }
+      }
+    },
+    "premium": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1'",
+        ".validate": "!newData.exists() || (newData.hasChildren(['active']) && newData.child('active').isBoolean())",
+        "active": {
+          ".validate": "newData.isBoolean()"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "by": {
+          ".validate": "newData.isString() && newData.val().length <= 128"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "premiumReq": {
+      ".read": "auth != null && auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1'",
+      "$uid": {
+        ".read": "auth != null && auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1' || (auth != null && auth.uid === $uid)",
+        ".write": "(auth != null && auth.uid === 'Mv5DlgpDkKdNcAo2ET19icf67ho1') || (auth != null && auth.uid === $uid && newData.exists() && newData.child('status').val() === 'pending')",
+        ".validate": "!newData.exists() || (newData.hasChildren(['status','at']) && (newData.child('status').val() === 'pending' || newData.child('status').val() === 'approved' || newData.child('status').val() === 'denied'))",
+        "status": {
+          ".validate": "newData.isString()"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 24"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     }

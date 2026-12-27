@@ -447,6 +447,7 @@ function apply(g, pi, a, now) {
 }
 
 /* ======================= BOT AI ======================= */
+var gpUnoHostBusy = false;
 function botDecideDiff(g, pi) {
   var p = g.players[pi], list = playableList(g, pi);
   var diff = unoDiff(), pers = unoPers(pi);
@@ -791,7 +792,12 @@ function afterChange() {
     var delay = (G.pending > 0 && !playableList(G, t).length) ? 550 : (G.drawn ? 450 : (800 + Math.random() * 500));
     later(function () {
       if (!G || G.over || G.turn !== t) return;
-      localAct(t, botDecide(G, t));
+      var base = botDecide(G, t);
+      if (window.GrokPremium && GrokPremium.botsOn() && window.gpUnoDecide) {
+        gpUnoDecide(G, t, base).then(function (d) { if (!G || G.over || G.turn !== t) return; localAct(t, d || base); });
+        return;
+      }
+      localAct(t, base);
     }, delay);
   }
   if (G.rules.timer && G.turnEnd) later(function () { if (G && !G.over && G.turn === t) localAct(t, { t: "timeout" }); }, Math.max(0, G.turnEnd - Date.now()) + 50);
@@ -946,7 +952,10 @@ function sendChat(text) {
       } else rep = ["lol"];
       setTimeout(function () {
         if (!G || !G.players[bi]) return;
-        var r = rep[Math.floor(Math.random() * rep.length)]; unoBotSay(bi, r);
+        var r = rep[Math.floor(Math.random() * rep.length)];
+        if (window.GrokPremium && GrokPremium.botsOn()) {
+          GrokPremium.chatReply("uno", text, { bot: G.players[bi] && G.players[bi].name, me: meName }).then(function (api) { if (G && G.players[bi]) unoBotSay(bi, api || r); });
+        } else unoBotSay(bi, r);
         var others = unoBotIdx().filter(function (i) { return i !== bi; });
         if (others.length && window.GrokBotLines && Math.random() < 0.4) {
           var b2 = others[Math.floor(Math.random() * others.length)];
@@ -1147,6 +1156,20 @@ function hostAuto() {
   var timedOut = g.rules.timer && g.turnEnd && now() > g.turnEnd;
   if ((p.bot || p.gone) && !timedOut) {
     var d = botDecide(g, t);
+    if (p.bot && window.GrokPremium && GrokPremium.botsOn() && window.gpUnoDecide && !gpUnoHostBusy) {
+      gpUnoHostBusy = true;
+      var ver = g.v;
+      gpUnoDecide(g, t, d).then(function (dd) {
+        gpUnoHostBusy = false;
+        if (!room || !isHost()) return;
+        var g2 = de(roomData && roomData.game); if (!g2 || g2.over || g2.turn !== t) return;
+        dd = dd || botDecide(g2, t);
+        if (dd.uno && dd.t === "play") apply(g2, t, { t: "uno" }, now());
+        apply(g2, t, dd, now());
+        room.child("game").set(ser(g2)).catch(function () {});
+      }, function () { gpUnoHostBusy = false; });
+      return;
+    }
     if (d.uno && d.t === "play") apply(g, t, { t: "uno" }, now());
     apply(g, t, d, now());
   } else if (timedOut) apply(g, t, { t: "timeout" }, now());

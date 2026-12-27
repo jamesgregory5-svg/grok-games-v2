@@ -3079,7 +3079,7 @@ function tnNew(cid,tee){const seed=(Date.now()^Math.floor(Math.random()*1e9))>>>
   return{v:1,cid,tee,seed,diff:d,skill:sk,mu,day:0,field,me:[],done:false}}
 function tnLoad(){const t=store('ts.tour');return t&&t.v===1&&CID[t.cid]?t:null}
 function tnSave(t){store('ts.tour',t)}
-function tnDayTP(t,day){/* v3.2: per-golfer round to par for a day (deterministic), with the golfer's style */const R=tnRng((t.seed+day*7919)>>>0);return t.field.map(f=>{const st=TN_STYLES[tnStyleI(f.n)];return Math.max(t.car?-14:-12,Math.min(22,Math.round(t.mu+f.o+st.m+tnGauss(R)*2.6*st.sd)))})}
+function tnDayTP(t,day){/* v3.2: per-golfer round to par for a day (deterministic), with the golfer's style */const R=tnRng((t.seed+day*7919)>>>0);return t.field.map(f=>{const st=TN_STYLES[tnStyleI(f.n)];const gp=(window.gpTour&&gpTour())==='attack'?-1:0;return Math.max(t.car?-14:-12,Math.min(22,Math.round(t.mu+f.o+st.m+tnGauss(R)*2.6*st.sd)+gp))})}
 function tnSimDay(t,day){const par=cpar(CID[t.cid],t.tee).reduce((a,b)=>a+b,0);const TP=tnDayTP(t,day);t.field.forEach((f,i)=>{if(f.sc.length>day)return;f.sc.push(par+TP[i])})}
 function tnTable(t){const par=cpar(CID[t.cid],t.tee).reduce((a,b)=>a+b,0);const days=t.me.length;const rows=t.field.map(f=>({n:f.n,sc:f.sc.slice(0,days),me:false}));rows.push({n:ownerName()||'You',sc:t.me.slice(0,days),me:true});
   for(const r of rows){r.tot=r.sc.reduce((a,b)=>a+b,0);r.tp=r.tot-par*days;r.today=r.sc.length?r.sc[r.sc.length-1]-par:0}
@@ -3219,7 +3219,7 @@ function ccStep(dt){const L=CC.L;if(!L)return;CC.t+=dt;if(!CC.go&&CC.t>=0){CC.go
     else{// follower AI (also used by test autopilot)
       const la=(c.idx+Math.max(6,Math.round(c.v*.7)))%L.N;const P=L.P[la],h=L.H[la];const lane=c.me?0:c.lane*Math.cos(CC.t*.25+c.wob);const tx=P[0]-Math.sin(h)*lane,ty=P[1]+Math.cos(h)*lane;
       let d=Math.atan2(ty-c.y,tx-c.x)-c.h;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;st=clamp(d*2.4,-1,1);
-      const vt=Math.min(13.2*CC.S*(c.me?1:c.skill*CC.cpuA*ccRubber(c)),ccCurveV(L,c.idx,Math.round(30*CC.S))*(c.me?1:CC.cpuA));if(c.v<vt)thr=1;else if(c.v>vt+.6)brk=1}
+      const vt=Math.min(13.2*CC.S*(c.me?1:c.skill*CC.cpuA*ccRubber(c)*(window.gpTour&&gpTour()==='attack'?1.04:1)),ccCurveV(L,c.idx,Math.round(30*CC.S))*(c.me?1:CC.cpuA));if(c.v<vt)thr=1;else if(c.v>vt+.6)brk=1}
     const q=ccNear(L,c.x,c.y,c.idx);const on=Math.abs(q.lat)<=CC_W/2+CC_CURB;const Sd=CC.S;const Ac=c.me?1:(CC.cpuA||1);const vmax=(on?14*Sd:5.5*Math.sqrt(Sd))*Ac;
     if(thr&&c.v<vmax)c.v+=7*Sd*dt*(Ac>1?Ac*(c.v<5?1+2*(Ac-1):1):1)*(1-c.v/(vmax+2*Sd));if(c.v>vmax)c.v-=(c.v-vmax)*2.2*dt;if(brk)c.v=c.v>0?Math.max(0,c.v-15*Sd*dt):Math.max(-3,c.v-4*dt);if(!thr&&!brk)c.v*=1-.5*dt;
     const yr=Math.min(1.9*Math.sqrt(Sd)*Ac,CC.gr*Ac/Math.max(1,Math.abs(c.v)))*clamp(Math.abs(c.v)/4,0,1)*Math.sign(c.v||1);c.h+=st*yr*dt;
@@ -4493,7 +4493,9 @@ function rvSendMe(C,to,text){const t=String(text||'').trim().slice(0,160);if(!t|
   const M=rvMsgs(C);M.push({f:C.name,to,t,d:crDay(),r:1,me:1});
   const seed=(Date.now()^t.length*997^to.length*131)>>>0;const pool=RV_REPLY[rvTone(t)]||RV_REPLY.generic;
   let reply;try{reply=rvSmartReply(C,to,t,(C.cur&&C.cur.ev&&C.cur.ev.cid)||(crEvent(C)&&crEvent(C).cid))}catch(e){reply=rvFmt(rvPick(pool,seed),C,(C.cur&&C.cur.ev&&C.cur.ev.cid)||(crEvent(C)&&crEvent(C).cid))}
-  M.push({f:to,t:reply,d:crDay(),r:0,re:1});while(M.length>80)M.shift();crSave(C);return reply}
+  M.push({f:to,t:reply,d:crDay(),r:0,re:1});while(M.length>80)M.shift();crSave(C);
+  if(window.GrokPremium&&GrokPremium.botsOn()){const entry=M[M.length-1];GrokPremium.chatReply('tour sim golf rival',t,{bot:to,me:C.name}).then(api=>{if(api){entry.t=api;crSave(C);try{if(typeof showChat==='function'&&document.getElementById('chIn'))showChat(to)}catch(e){}}})}
+  return reply}
 /* v2.4.78: rivals read what you typed and answer it with career context (rank, cash, next course); curse-back */
 function rvSmartReply(C,rv,t,cid){
   try{

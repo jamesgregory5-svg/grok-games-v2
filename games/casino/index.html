@@ -1748,6 +1748,9 @@ function selfTest() {
     else {
       await delay(PACE.aiMin + randInt(PACE.aiMax - PACE.aiMin));
       act = pkMaybeMistake(p, aiDecide(p));
+      if (window.GrokPremium && GrokPremium.botsOn() && window.gpPokerDecide) {
+        try { const api = await gpPokerDecide(p, act); if (api) act = api; } catch (e) {}
+      }
     }
     act = sanitizeAct(p, act);
     applyAction(p, act);
@@ -2355,8 +2358,10 @@ function selfTest() {
     clearTimeout(pkBotReplyTimer);
     pkBotReplyTimer = setTimeout(() => {
       if (screen !== "playing" || !players.includes(bot)) return;
-      const said = pkBotReply(text, bot);
-      pkChatShow(bot.id, said);
+      let said = pkBotReply(text, bot);
+      if (window.GrokPremium && GrokPremium.botsOn()) {
+        GrokPremium.chatReply("poker", text, { bot: bot.name, info: "street " + pkStreetWord() + ", pot " + money(potSize()) }).then((api) => { pkChatShow(bot.id, api || said); });
+      } else pkChatShow(bot.id, said);
       const others = players.filter((p) => pkIsBot(p) && p !== bot);
       if (others.length && window.GrokBotLines && Math.random() < 0.4) {
         const b2 = others[randInt(others.length)];

@@ -621,6 +621,7 @@ function impEndChat() {
 function wordInfo() { return WORDS.find(w => w.w === S.word) || { clues: [], cat: S.cat }; }
 function usedClues() { return (S.clues || []).map(c => norm(c.text)); }
 function botClue(id) {
+  if (window.GrokPremium && GrokPremium.botsOn() && window.gpImpClue) return gpImpClue(id, () => aiClue(id));
   return aiClue(id);
 }
 let clueIndex = null; // norm clue -> Set of word names that list it
@@ -775,6 +776,7 @@ function badClueCallout(targetId, viewerId) {
   return null;
 }
 function botVote(id) {
+  if (window.GrokPremium && GrokPremium.botsOn() && window.gpImpVote) return gpImpVote(id, () => aiVote(id));
   return aiVote(id);
 }
 
@@ -1495,6 +1497,18 @@ function aiSay(id, text, event) {
     }
   }
   impLastBotChat = now();
+  if (window.GrokPremium && GrokPremium.botsOn() && S.players[id].bot) {
+    const lastHuman = (S.chat || []).slice().reverse().find(c => !c.sys && c.name && c.name !== P(id).name);
+    const phase = S.phase;
+    GrokPremium.chatReply("impostor", (lastHuman && lastHuman.text) || "What do you think?", { bot: P(id).name, info: "phase " + phase + (isImp(id) ? ", you are the Impostor and do not know the word" : ", you are Crew, secret word " + S.word) + ". Clues: " + (S.clues || []).map(c => (P(c.by) ? P(c.by).name : "?") + ": " + c.text).join("; ") }).then(api => {
+      if (!S || !S.players[id]) return;
+      aiSuppressFollow = true;
+      try { addChat(P(id).name, api ? aiSafe(api) : safe); } finally { aiSuppressFollow = false; }
+      publish();
+    });
+    impLastBotChat = now();
+    return;
+  }
   aiSuppressFollow = true;
   try { addChat(P(id).name, safe); } finally { aiSuppressFollow = false; }
   if (event) aiRecord(id, event.type, event.target);

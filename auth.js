@@ -2589,7 +2589,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.143";
+    var LOADED = "2.4.144";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
@@ -2738,6 +2738,8 @@
       var progressScript = document.createElement("script"); progressScript.src = b + "v2/progress.js?v=2.4.121";
       (document.head || document.documentElement).appendChild(progressScript);
     }
+    var prem = document.createElement("script"); prem.src = b + "premium.js?v=2.4.144"; prem.defer = true;
+    (document.head || document.documentElement).appendChild(prem);
     var s = document.createElement("script"); s.src = b + "v2/shop.js?v=2.4.140"; s.defer = true;
     (document.head || document.documentElement).appendChild(s);
     if (/\/games\/[a-z0-9-]+(?:\/|$)/.test(location.pathname) && !document.querySelector('script[src*="v2/game-shop.js"]')) {

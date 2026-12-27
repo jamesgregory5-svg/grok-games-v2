@@ -403,6 +403,7 @@
         <button type="button" class="tab" id="tab-chats" role="tab">All chats</button>
         <button type="button" class="tab" id="tab-reports" role="tab">Reports</button>
         <button type="button" class="tab" id="tab-announce" role="tab">Announcement</button>
+        <button type="button" class="tab" id="tab-premium" role="tab">Premium<span id="prem-badge" class="badge hidden" style="margin-left:6px"></span></button>
         <button type="button" class="tab" id="tab-shared" role="tab">Shared admin<span id="req-badge" class="badge hidden" style="margin-left:6px"></span></button>
       </div>
       <div id="online-view">
@@ -445,6 +446,19 @@
           </div>
           <div class="count" id="ann-msg"></div>
         </form>
+      </div>
+      <div id="premium-view" class="hidden">
+        <div class="toolbar">
+          <div class="count" id="prem-count">Loading Premium requests…</div>
+          <button type="button" class="ghost" id="prem-reload">Refresh</button>
+        </div>
+        <p class="count" id="prem-note"></p>
+        <h3>Pending purchases</h3>
+        <div id="prem-pending"></div>
+        <h3>Premium members</h3>
+        <div id="prem-members"></div>
+        <h3>Grant Premium by username</h3>
+        <p><input id="prem-user" placeholder="Username" style="height:34px"> <button type="button" id="prem-grant">Grant Premium</button> <span class="count" id="prem-msg"></span></p>
       </div>
       <div id="shared-view" class="hidden">
         <div class="toolbar">
@@ -1155,6 +1169,88 @@
       const timeout = new Promise(function (resolve) { setTimeout(resolve, 8000); });
       Promise.race([ready, timeout]).then(bootBoss).catch(function () { bootBoss(); });
     }
+
+    // ---- v2.4.144: Premium approvals. Only the owner account (James G) can approve, grant, or revoke. ----
+    (function () {
+      const tab = document.getElementById("tab-premium");
+      if (!tab) return;
+      const ownerOnly = () => { const u = auth.currentUser; return !!(u && u.uid === ADMIN_UID); };
+      function showPrem() {
+        ["online-view","users-view","chats-view","reports-view","announce-view","shared-view"].forEach(function (id) { const e = document.getElementById(id); if (e) e.classList.add("hidden"); });
+        document.querySelectorAll(".tabs .tab").forEach(function (b) { b.classList.toggle("on", b === tab); });
+        document.getElementById("premium-view").classList.remove("hidden");
+        renderPremium();
+      }
+      tab.addEventListener("click", showPrem);
+      document.querySelectorAll(".tabs .tab").forEach(function (b) { if (b !== tab) b.addEventListener("click", function () { document.getElementById("premium-view").classList.add("hidden"); tab.classList.remove("on"); }); });
+      const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+      async function names() {
+        const out = {};
+        try { const snap = await db.collection("pass").get(); snap.forEach(function (d) { out[d.id] = (d.data() || {}).name || ""; }); } catch (e) {}
+        return out;
+      }
+      async function renderPremium() {
+        const note = document.getElementById("prem-note");
+        const pend = document.getElementById("prem-pending"), mem = document.getElementById("prem-members");
+        if (!ownerOnly()) {
+          note.textContent = "Only James G can approve, grant, or revoke Premium.";
+          pend.innerHTML = ""; mem.innerHTML = "";
+          document.getElementById("prem-grant").disabled = true;
+          document.getElementById("prem-count").textContent = "Premium approvals are owner-only.";
+          return;
+        }
+        note.textContent = "Approve a pending purchase after the player pays you. Approving turns Premium on for that account.";
+        try {
+          const rtdb = firebase.database();
+          const [rq, pr, nm] = await Promise.all([rtdb.ref("premiumReq").get(), rtdb.ref("premium").get(), names()]);
+          const reqs = rq.val() || {}, prem = pr.val() || {};
+          const pending = Object.keys(reqs).filter(function (u) { return reqs[u] && reqs[u].status === "pending" && !(prem[u] && prem[u].active); });
+          document.getElementById("prem-count").textContent = pending.length + " pending Premium purchase" + (pending.length === 1 ? "" : "s");
+          const badge = document.getElementById("prem-badge");
+          badge.textContent = pending.length; badge.classList.toggle("hidden", !pending.length);
+          pend.innerHTML = pending.length ? pending.map(function (u) {
+            const r = reqs[u];
+            return '<div class="card" style="margin:8px 0;display:flex;gap:10px;align-items:center;flex-wrap:wrap"><b>' + esc(r.name || nm[u] || "Player") + '</b><span class="count">' + esc(new Date(r.at || 0).toLocaleString("en-US", { timeZone: ZONE })) + '</span><span style="flex:1"></span><button type="button" data-approve="' + esc(u) + '">Approve</button><button type="button" class="ghost" data-deny="' + esc(u) + '">Deny</button></div>';
+          }).join("") : '<p class="count">No pending purchases.</p>';
+          const members = Object.keys(prem).filter(function (u) { return prem[u] && prem[u].active; });
+          mem.innerHTML = '<div class="card" style="margin:8px 0"><b>James G</b> <span class="count">owner · always Premium</span></div>' + members.filter(function (u) { return u !== ADMIN_UID; }).map(function (u) {
+            return '<div class="card" style="margin:8px 0;display:flex;gap:10px;align-items:center"><b>' + esc(nm[u] || (reqs[u] && reqs[u].name) || u) + '</b><span style="flex:1"></span><button type="button" class="ghost danger" data-revoke="' + esc(u) + '">Revoke</button></div>';
+          }).join("");
+        } catch (e) { document.getElementById("prem-count").textContent = "Could not load Premium requests."; }
+      }
+      document.getElementById("prem-reload").addEventListener("click", renderPremium);
+      document.getElementById("premium-view").addEventListener("click", async function (e) {
+        const b = e.target.closest("button"); if (!b || !ownerOnly()) return;
+        const rtdb = firebase.database();
+        try {
+          if (b.dataset.approve) {
+            await rtdb.ref("premium/" + b.dataset.approve).set({ active: true, at: firebase.database.ServerValue.TIMESTAMP, by: ADMIN_UID });
+            await rtdb.ref("premiumReq/" + b.dataset.approve + "/status").set("approved");
+          } else if (b.dataset.deny) {
+            await rtdb.ref("premiumReq/" + b.dataset.deny + "/status").set("denied");
+          } else if (b.dataset.revoke) {
+            if (!confirm("Revoke Premium for this player?")) return;
+            await rtdb.ref("premium/" + b.dataset.revoke).set({ active: false, at: firebase.database.ServerValue.TIMESTAMP, by: ADMIN_UID });
+          }
+        } catch (err) { alert("Could not update Premium. Only James G can do this."); }
+        renderPremium();
+      });
+      document.getElementById("prem-grant").addEventListener("click", async function () {
+        const msg = document.getElementById("prem-msg");
+        if (!ownerOnly()) { msg.textContent = "Only James G can grant Premium."; return; }
+        const name = document.getElementById("prem-user").value.trim().toLowerCase();
+        if (!name) { msg.textContent = "Type a username."; return; }
+        try {
+          const snap = await db.collection("usernames").doc(name).get();
+          const uid = snap.exists ? (snap.data() || {}).uid : null;
+          if (!uid) { msg.textContent = "No account with that username."; return; }
+          await firebase.database().ref("premium/" + uid).set({ active: true, at: firebase.database.ServerValue.TIMESTAMP, by: ADMIN_UID });
+          msg.textContent = "Premium granted.";
+          renderPremium();
+        } catch (e) { msg.textContent = "Could not grant Premium."; }
+      });
+      auth.onAuthStateChanged(function () { setTimeout(renderPremium, 1500); });
+    })();
     startBoss();
   </script>
 </body>

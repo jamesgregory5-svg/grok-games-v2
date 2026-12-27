@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-ggt="1">
+<head>
+<script src="../../v2/early-theme.js?v=2.4.138"><\/script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grok Games Premium</title>
+<script src="../../auth.js"><\/script>
+<script>if (window.GrokAuth && GrokAuth.requireSession) GrokAuth.requireSession();<\/script>
+<style>
+  body { margin: 0; font-family: system-ui, Segoe UI, Roboto, sans-serif; background: radial-gradient(ellipse at 50% 0%, #3a2a05 0%, transparent 60%), #0a0812; color: #f5f1e6; }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 22px 24px 60px; }
+  .top { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .top a { color: #f5c542; text-decoration: none; font-weight: 700; }
+  .hero { text-align: center; padding: 26px 20px; border-radius: 20px; border: 1px solid rgba(245,197,66,.6); background: linear-gradient(135deg, rgba(59,37,5,.85), rgba(20,12,30,.9)); }
+  .hero .crown { font-size: 56px; line-height: 1; }
+  .hero h1 { margin: 6px 0; font-size: 40px; letter-spacing: .02em; background: linear-gradient(90deg, #fff3b0, #f5c542, #d99a12); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .hero .price { font-size: 22px; font-weight: 800; }
+  .hero .sub { opacity: .85; margin-top: 4px; }
+  .buy { margin-top: 16px; padding: 13px 30px; font-size: 18px; font-weight: 900; border: 0; border-radius: 12px; cursor: pointer; color: #3b2505; background: linear-gradient(135deg, #fff3b0, #f5c542 50%, #d99a12); box-shadow: 0 6px 20px rgba(245,197,66,.35); }
+  .buy[disabled] { opacity: .6; cursor: default; }
+  .status { margin-top: 12px; min-height: 22px; font-weight: 650; }
+  .status.pending { color: #fde68a; }
+  .status.ok { color: #86efac; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; }
+  .perk { border: 1px solid rgba(245,197,66,.35); border-radius: 16px; padding: 16px; background: rgba(255,255,255,.04); }
+  .perk .ic { font-size: 30px; }
+  .perk h3 { margin: 6px 0; color: #ffd966; }
+  .perk p { margin: 0; font-size: 14px; opacity: .9; line-height: 1.45; }
+  h2 { margin: 28px 0 10px; color: #ffd966; }
+  .cos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .ci { border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 10px; background: rgba(255,255,255,.04); display: flex; flex-direction: column; gap: 6px; }
+  .ci .pv { height: 54px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 26px; background: #15101f; }
+  .ci b { font-size: 13px; }
+  .ci small { opacity: .7; font-size: 11px; }
+  .ci button { margin-top: auto; padding: 6px 8px; border-radius: 8px; border: 1px solid #f5c542; background: transparent; color: #f5c542; font-weight: 700; cursor: pointer; }
+  .ci button.on { background: #f5c542; color: #3b2505; }
+  .ci button[disabled] { opacity: .45; cursor: default; }
+  .lock { font-size: 11px; color: #fca5a5; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input[type=text] { padding: 8px 10px; border-radius: 8px; border: 1px solid #f5c542; background: #15101f; color: #fff; }
+  .note { font-size: 13px; opacity: .8; margin-top: 8px; }
+  .pv.pm-bg-galaxy { background: radial-gradient(ellipse at 20% 10%, #3b0764, transparent 55%), radial-gradient(ellipse at 80% 90%, #0c4a6e, transparent 50%), #05030f; }
+  .pv.pm-bg-gold { background: radial-gradient(ellipse at 50% 0%, #3a2a05, transparent 60%), linear-gradient(160deg, #0a0a0a, #1a1406); }
+  .pv.pm-pass-bg { background: radial-gradient(ellipse at 70% 20%, #4a044e, transparent 55%), #070414; }
+  .pv.pm-ban-sunset { background: linear-gradient(120deg, #f97316, #db2777, #7c3aed); }
+  .pv.pm-ban-galaxy { background: radial-gradient(circle at 30% 40%, #a855f7, transparent 40%), radial-gradient(circle at 70% 60%, #22e6ff, transparent 40%), #05030f; }
+  .pv.pm-ban-gold { background: linear-gradient(120deg, #0a0a0a, #7a5a16, #f5c542, #0a0a0a); }
+  .pv.pm-pass-banner { background: linear-gradient(120deg, #4c0519, #fb7185, #fde68a); }
+  .nm-pm-name-aurora { background: linear-gradient(90deg, #22e6ff, #a855f7, #f472b6); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; font-size: 18px; }
+  .nm-pm-name-royal, .nm-pm-pass-name { color: #ffd966; text-shadow: 0 0 6px rgba(245,197,66,.9); font-weight: 800; font-size: 18px; }
+</style>
+<link rel="stylesheet" id="gg-crimson-css" href="../../v2/crimson.css?v=2.4.138">
+<script src="../../v2/crimson.js?v=2.4.141"><\/script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><a href="../../index.html">← Back to Hub</a></div>
+  <div class="hero">
+    <div class="crown">👑</div>
+    <h1>Grok Games Premium</h1>
+    <div class="price">$5 · one-time unlock</div>
+    <div class="sub">Support Grok Games and unlock exclusive perks. Every game stays free to play.</div>
+    <button class="buy" id="buy" type="button">Buy now — $5</button>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="grid">
+    <div class="perk"><div class="ic">👑</div><h3>Supporter badge</h3><p>A gold crown Premium tag next to your name on the hub, leaderboards, and chat, so everyone sees you support Grok Games.</p></div>
+    <div class="perk"><div class="ic">💎</div><h3>Exclusive cosmetics</h3><p>Premium-only frames, backgrounds, cursors, and name colors that can't be bought with XP.</p></div>
+    <div class="perk"><div class="ic">🎟️</div><h3>Premium Season Pass track</h3><p>The free monthly pass stays free. Premium adds a second track with better cosmetics as you climb tiers.</p></div>
+    <div class="perk"><div class="ic">🪪</div><h3>Profile extras</h3><p>Write your own custom title, pick a profile banner, and add extra animated avatar outlines.</p></div>
+    <div class="perk"><div class="ic">💬</div><h3>Grok chat</h3><p>Chat with live Grok for homework help, quizzes, and questions.</p></div>
+    <div class="perk"><div class="ic">🤖</div><h3>API bots in every game</h3><p>Bots powered by Grok's AI talk back and make smarter decisions. Free players keep the regular bots.</p></div>
+  </div>
+
+  <h2>Premium cosmetics</h2>
+  <div class="cos" id="cos"></div>
+  <h2>Profile extras</h2>
+  <div class="row"><label for="ct">Custom title</label><input type="text" id="ct" maxlength="24" placeholder="Up to 24 characters"><button class="buy" style="margin:0;padding:8px 14px;font-size:14px" id="ctsave" type="button">Save title</button><span id="ctmsg" class="note"></span></div>
+  <div class="note">Banners and avatar outlines are in the cosmetics list above. Your banner shows on your profile.</div>
+  <h2>How buying works</h2>
+  <p class="note">Click <b>Buy now</b> and your purchase becomes <b>pending</b>. Pay James $5 to get Premium. James approves your purchase, and Premium turns on for your account. No card details are collected on this site.</p>
+</div>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function P() { return window.GrokPremium; }
+  function renderCos() {
+    var GP = P(); if (!GP) return;
+    var prem = GP.isPremium();
+    var uid = GP.uid();
+    var box = $("cos"); box.innerHTML = "";
+    GP.COSMETICS.forEach(function (c) {
+      var d = document.createElement("div"); d.className = "ci";
+      var pv = c.slot === "name" ? '<div class="pv"><span class="nm-' + c.id + '">YourName</span></div>' : '<div class="pv ' + c.id + '">' + (c.icon || "👑") + '</div>';
+      var eq = GP.premEq(uid, c.slot);
+      var on = eq && eq.id === c.id;
+      d.innerHTML = pv + "<b>" + c.name + "</b><small>" + (c.pass ? "Premium pass · tier " + c.pass : "Premium exclusive") + " · " + c.slot + "</small>" +
+        (prem ? '<button type="button" class="' + (on ? "on" : "") + '">' + (on ? "Equipped" : "Equip") + "</button>" : '<span class="lock">🔒 Premium only</span>');
+      var b = d.querySelector("button");
+      if (b) b.onclick = function () { GP.equipPrem(c.slot, on ? null : c.id).then(function () { setTimeout(renderCos, 300); }, function (e) { alert(e.message || "Could not equip"); }); };
+      box.appendChild(d);
+    });
+    $("ct").disabled = !prem; $("ctsave").disabled = !prem;
+    if (!$("ct").value) $("ct").value = GP.customTitle() || "";
+  }
+  function renderStatus() {
+    var GP = P(); if (!GP) return;
+    var st = $("status"), buy = $("buy");
+    if (!GP.known()) { st.textContent = "Checking your account…"; return; }
+    if (GP.isPremium()) { st.className = "status ok"; st.textContent = "👑 You have Grok Games Premium. Enjoy your perks!"; buy.style.display = "none"; }
+    else if (GP.pending()) { st.className = "status pending"; st.textContent = "⏳ Purchase pending. Pay James to get Premium — he'll approve it and Premium will turn on."; buy.textContent = "Purchase pending"; buy.disabled = true; }
+    else { st.className = "status"; st.textContent = ""; buy.textContent = "Buy now — $5"; buy.disabled = false; }
+    renderCos();
+  }
+  $("buy").onclick = async function () {
+    var GP = P(); if (!GP) return;
+    try {
+      var r = await GP.requestBuy();
+      if (r === "pending") { $("status").className = "status pending"; $("status").textContent = "⏳ Purchase pending. Pay James to get Premium — he'll approve it and Premium will turn on."; }
+    } catch (e) { $("status").textContent = (e && e.message) || "Could not start the purchase. Sign in and try again."; }
+    renderStatus();
+  };
+  $("ctsave").onclick = function () {
+    P().setCustomTitle($("ct").value).then(function () { $("ctmsg").textContent = "Saved."; }, function (e) { $("ctmsg").textContent = e.message || "Could not save."; });
+  };
+  var tries = 0;
+  (function wait() {
+    if (window.GrokPremium) { GrokPremium.ready().then(function () { renderStatus(); GrokPremium.on(renderStatus); setInterval(renderStatus, 3000); }); return; }
+    if (++tries < 80) setTimeout(wait, 150);
+  })();
+})();
+<\/script>
+</body>
+</html>

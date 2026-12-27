@@ -448,6 +448,7 @@ function update(dt) {
     if (h.remote) { updateRemote(h, dt); }
     else if (h.bot) {
       botThink(h, dt);
+      if (window.gpHole) gpHole(h);
       var bx = h.ai.tx - h.x, by = h.ai.ty - h.y, bd = Math.hypot(bx, by);
       if (bd > 4) moveHole(h, bx / bd, by / bd, 1, dt); else moveHole(h, 0, 0, 0, dt);
     }
