@@ -119,7 +119,7 @@
     if (!els.length) return;
     built = true;
     document.body.classList.add("cd");
-    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.135"; var crimsonLink = document.getElementById("gg-crimson-css"); if (crimsonLink && crimsonLink.parentNode === document.head) document.head.insertBefore(link, crimsonLink); else document.head.appendChild(link); var hubReady=function(){ document.documentElement.classList.add("gg-hub-ready"); }; link.addEventListener("load", hubReady); link.addEventListener("error", hubReady); setTimeout(hubReady, 4000);
+    var link = document.createElement("link"); link.rel = "stylesheet"; link.href = "v2/console.css?v=2.4.138"; var crimsonLink = document.getElementById("gg-crimson-css"); if (crimsonLink && crimsonLink.parentNode === document.head) document.head.insertBefore(link, crimsonLink); else document.head.appendChild(link); var hubReady=function(){ document.documentElement.classList.add("gg-hub-ready"); }; link.addEventListener("load", hubReady); link.addEventListener("error", hubReady); setTimeout(hubReady, 4000);
     var main = tiles.parentElement;
     var h = hero(); games.parentElement.insertBefore(h, games);
     var dailyPanel = document.createElement("div"); dailyPanel.id = "cd-daily";
