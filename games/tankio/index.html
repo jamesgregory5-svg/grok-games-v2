@@ -1207,6 +1207,7 @@ function renderSkins() {
   $("sw").innerHTML = SK.map(function (s, i) { return '<button title="' + s.n + '" data-i="' + i + '" class="' + (i === my.skin ? "on" : "") + '" style="background:radial-gradient(circle at 35% 30%,' + shade(s.c, 1.4) + "," + s.c + " 55%," + shade(s.c, .7) + ')"></button>'; }).join("");
 }
 $("sw").addEventListener("click", function (e) { var b = e.target.closest("button[data-i]"); if (!b) return; my.skin = +b.dataset.i; try { localStorage.setItem("gg-tankio-skin-" + UKEY, my.skin); } catch (x) {} renderSkins(); buildGallery(); });
+window.addEventListener("grok-game-shop-change", function () { setTimeout(function () { buildGallery(); }, 0); });
 function buildGallery() {
   $("gal").innerHTML = CLIST.map(function (k) { var C = CLASSES[k]; return '<button data-c="' + k + '" class="' + (pv.cls === k ? "on" : "") + '"><canvas width="108" height="108"></canvas><div><b>' + C.name + "</b><span>" + C.desc + "</span><em>" + (C.tier === 1 ? "START" : C.tier === 2 ? "LEVEL 15" : "LEVEL 30") + "</em></div></button>"; }).join("");
   [].forEach.call($("gal").querySelectorAll("button"), function (b) { var g = b.querySelector("canvas").getContext("2d"), sk = MYSK(); g.scale(2, 2); g.translate(27, 27); drawTank(g, 0, 0, 12, -Math.PI / 4, b.dataset.c, sk.c, sk.o, [], 0, 1, [], null); });

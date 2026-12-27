@@ -983,7 +983,8 @@ var pvT = 0;
 function drawPreview() {
   var c = $("prev"), g = c.getContext("2d");
   g.fillStyle = "#0a0f1c"; g.fillRect(0, 0, 300, 90);
-  var spr = bodySprites[skinSel], L = spr.length;
+  var shopSkin = shopCosmetic('slitherskin');
+  var spr = shopSkin ? GrokShop.slitherSprites(shopSkin) : bodySprites[skinSel], L = spr.length;
   for (var k = 22; k >= 0; k--) {
     var x = 30 + k * 10.5, y = 45 + Math.sin(k * 0.45 + pvT) * 12;
     var ci = L === 2 ? ((k >> 2) & 1) : (Math.floor(k / 2) % L);
@@ -992,6 +993,8 @@ function drawPreview() {
   var hx = 30 + 22 * 10.5 + 6, hy = 45 + Math.sin(22 * 0.45 + pvT) * 12;
   g.drawImage(spr[0], hx - 14, hy - 14, 28, 28);
   g.drawImage(eyeSprite, hx + 2, hy - 12, 11, 11); g.drawImage(eyeSprite, hx + 2, hy + 1, 11, 11);
+  var shopHat = shopCosmetic('slitherhat');
+  if (shopHat) { var hatItem = GrokShop.item(shopHat); if (hatItem && hatItem.icon) GrokShop.emoji(g, hatItem.icon, hx, hy - 25, 25); }
 }
 setInterval(function () { if ($("startOv").classList.contains("show")) { pvT += 0.25; drawPreview(); } }, 60);
 refreshSkins();
