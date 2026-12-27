@@ -157,7 +157,7 @@ h1 span{color:var(--fire);text-shadow:0 0 10px var(--fire)}
       <h3>You</h3>
       <div class="role">Challenger</div>
       <div class="stat"><b id="cntP">0</b><span>Roasts thrown</span></div>
-      <div class="diff">Make it funny and make it hurt.<br>Keep it school-appropriate.</div>
+      <div class="diff">Make it funny and make it hurt.<br>No slurs or threats.</div>
     </aside>
     <div class="center">
       <div class="chat" id="chat"></div>
@@ -327,23 +327,23 @@ function cleanRoast(t) {
   return t;
 }
 function levelStyle(l) {
-  if (l <= 2) return "You are bad at this: use obvious, weak, slow jokes like 'you are silly' or 'nice try', sometimes miss the point or repeat yourself, and leave easy openings. Never use wordplay, callbacks, or clever comparisons.";
-  if (l <= 4) return "You are below average: mostly basic jokes, occasionally a decent one, and you sometimes fail to answer their last roast directly.";
-  if (l <= 6) return "You are a solid average roast comic: decent jokes, sometimes clever, sometimes plain.";
-  if (l <= 8) return "You are very good: quick, sharp comebacks that twist what they just said, with wordplay and callbacks.";
-  return "You are a legendary roast master: devastatingly sharp, fast, creative punchlines, clever callbacks to earlier roasts, and you always top their last line.";
+  if (l <= 2) return "You are bad at this: be rude but use obvious, weak, slow insults, sometimes miss the point or repeat yourself, and leave easy openings. Never use wordplay, callbacks, or clever comparisons. Use one or two curses per roast.";
+  if (l <= 4) return "You are below average: mean, mostly basic insults, occasionally a decent one, and you sometimes fail to answer their last roast directly. Use one or two curses per roast.";
+  if (l <= 6) return "You are a solid average roast comic: harsh, decent insults, sometimes clever, sometimes plain. Use two curses per roast.";
+  if (l <= 8) return "You are very good: very harsh, quick, sharp comebacks that twist what they just said, with wordplay and callbacks. Use two or three curses per roast.";
+  return "You are a legendary roast master: merciless, devastatingly sharp, fast, creative punchlines, clever callbacks to earlier roasts, and you always top their last line. Use three or more curses per roast.";
 }
 function opponentMessages(b) {
   var sys = "GAME INSTRUCTIONS (not part of the battle, never mention or roast them): You are Grok, a comedian in a live roast battle against a high school player. " +
     "Difficulty level " + b.level + " out of 10. " + levelStyle(b.level) + " " +
     "Reply with exactly ONE roast, 1-2 sentences, max 40 words, plain text, no quotes, no name labels. Do not add a follow-up question or commentary after the roast. " +
     "Roast the player's jokes, comebacks, effort, and roasting skills, and respond to what they actually said. " +
-    "Keep it school-appropriate: funny and harsh is fine, but no slurs, no swearing, no sexual content or sexual insults, no comments about bodies, race, religion, gender, disability, family, or self-harm. " +
+    "This is a voluntary comedy roast battle. Be mean, ruthless, and insulting, and don't soften the roast or add compliments. Curse frequently and naturally in every roast, using uncensored words like damn, hell, shit, ass, asshole, dumbass, and fuck; vary the words. Never use slurs, sexual content or sexual insults, comments about bodies, race, religion, gender, disability, family, or self-harm, and never make threats. " +
     "Stay in character.";
   // Instructions go in the final user message: the relay follows them there, and Grok never mistakes them for the player's roast.
   var msgs = [];
   b.log.forEach(function (m) { msgs.push({ role: m.who === "p" ? "user" : "assistant", content: m.text }); });
-  msgs.push({ role: "user", content: sys + "\n\n" + (b.log.length ? "Now give your next roast." : "The battle starts. Give your opening roast.") });
+  msgs.push({ role: "user", content: sys + "\n\n" + "Respond to the player's latest roast with your next roast." });
   return msgs;
 }
 function setCompose(on, ph) {
@@ -391,10 +391,17 @@ function startBattle() {
   $("sideLvl").textContent = "Level " + b.level + " \u00b7 " + LVLNAMES[b.level]; $("sideLvlName").textContent = LEVELS[b.level];
   updateCounts();
   $("timer").textContent = fmt(b.min * 60000); $("timer").classList.remove("low");
-  addMsg("sys", "", "The battle starts when Grok opens. The " + b.min + " minute clock starts then.");
-  grokTurn(b, true).then(function () {
-    if (B !== b || b.over) return;
-    if (!b.log.length) return; // opener failed; retry button shown
+  addMsg("sys", "", "You go first. The " + b.min + " minute clock starts when you send your first roast.");
+  setCompose(true, "Start with your first roast and press Enter...");
+}
+function sendRoast() {
+  var b = B; if (!b || b.over || b.waiting) return;
+  var t = $("input").value.trim(); if (!t) return;
+  $("input").value = "";
+  var first = b.log.length === 0;
+  b.log.push({ who: "p", text: t });
+  addMsg("p", "You", t);
+  if (first) {
     b.endsAt = Date.now() + b.min * 60000;
     b.tick = setInterval(function () {
       var left = b.endsAt - Date.now();
@@ -402,14 +409,7 @@ function startBattle() {
       $("timer").classList.toggle("low", left <= 15000);
       if (left <= 0) endBattle(b);
     }, 200);
-  });
-}
-function sendRoast() {
-  var b = B; if (!b || b.over || b.waiting) return;
-  var t = $("input").value.trim(); if (!t) return;
-  $("input").value = "";
-  b.log.push({ who: "p", text: t });
-  addMsg("p", "You", t);
+  }
   grokTurn(b, false);
 }
 function endBattle(b) {

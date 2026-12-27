@@ -1868,7 +1868,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.105";
+    var LOADED = "2.4.106";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {
