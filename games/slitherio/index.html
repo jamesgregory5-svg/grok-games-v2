@@ -703,6 +703,9 @@ function drawSnake(g, s, vx0, vy0, vx1, vy1) {
     var hs = halo(SKINS[s.skin % SKINS.length].c[0]);
     for (var h = n - 1; h >= 0; h -= 2) { var hx = s.segs[h * 2], hy = s.segs[h * 2 + 1]; if (hx < vx0 || hx > vx1 || hy < vy0 || hy > vy1) continue; g.drawImage(hs, hx - r * 2.2, hy - r * 2.2, r * 4.4, r * 4.4); }
   }
+  var eliteSkin = s === me ? shopCosmetic('slitherskin') : null;
+  var isEliteSkin = (eliteSkin === 'sl-phoenix' || eliteSkin === 'sl-prism') && window.GrokShop && GrokShop.elite;
+  if (isEliteSkin) GrokShop.elite.snakeGlow(g, s, r, n, eliteSkin, vx0, vy0, vx1, vy1);
   var d = r * 2.15;
   for (var k = n - 1; k >= 0; k--) {
     var x = s.segs[k * 2], y = s.segs[k * 2 + 1];
@@ -718,6 +721,7 @@ function drawSnake(g, s, vx0, vy0, vx1, vy1) {
     }
     g.drawImage(spr[ci], x - dd / 2, y - dd / 2, dd, dd);
   }
+  if (isEliteSkin) GrokShop.elite.snakeSparks(g, s, r, n, eliteSkin, vx0, vy0, vx1, vy1);
   // eyes
   var ex = Math.cos(s.a), ey = Math.sin(s.a), px = -ey, py = ex, es = r * 0.62;
   for (var e = -1; e <= 1; e += 2) {

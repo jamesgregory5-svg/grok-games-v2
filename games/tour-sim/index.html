@@ -1458,7 +1458,7 @@ void main(){vec3 N=normalize(vN);if(!gl_FrontFacing)N=-N;vec3 V=normalize(uEye-v
   R.pTr=prog(`
 layout(location=0) in vec4 aP;uniform mat4 uVP;out vec2 vA;void main(){vA=aP.zw;gl_Position=uVP*vec4(aP.xy,0.,1.);}`.replace('vec4(aP.xy,0.,1.)','vec4(aP.xyz,1.)').replace('layout(location=0) in vec4 aP;','layout(location=0) in vec3 aP;layout(location=1) in vec2 aA;').replace('vA=aP.zw;','vA=aA;'),`
 in vec2 vA;out vec4 o;uniform vec3 uTc;uniform float uHead;uniform float uSty;uniform float uDots;
-void main(){float a=abs(vA.y);float glow=exp(-a*a*4.2)*.7;float core=1.-smoothstep(.08,.38,a);if(uSty>.5&&uSty<1.5){if(fract(vA.x*uDots)>.5)discard;}if(uSty>1.5){glow=exp(-a*a*1.8)*1.2;core=1.-smoothstep(.04,.2,a);}float fade=smoothstep(0.,.06,vA.x)*mix(.2,1.,pow(clamp(vA.x/max(uHead,.001),0.,1.),.55));float al=clamp(core+glow*.85,0.,1.);vec3 c=mix(uTc,vec3(1.),.22)*al;o=vec4(c*fade,al*fade);}`);
+void main(){float a=abs(vA.y);float glow=exp(-a*a*4.2)*.7;float core=1.-smoothstep(.08,.38,a);if(uSty>.5&&uSty<1.5){if(fract(vA.x*uDots)>.5)discard;}if(uSty>1.5){glow=exp(-a*a*1.8)*1.2;core=1.-smoothstep(.04,.2,a);}float fade=smoothstep(0.,.06,vA.x)*mix(.2,1.,pow(clamp(vA.x/max(uHead,.001),0.,1.),.55));float al=clamp(core+glow*.85,0.,1.);vec3 c=mix(uTc,vec3(1.),.22)*al;if(uSty>2.5){vec3 aur=.5+.5*cos(6.28318*(vec3(vA.x*.8)+vec3(0.,.33,.67)));c=mix(aur,vec3(1.),core*.45)*al;}o=vec4(c*fade,al*fade);}`);
   // ---------- buffers ----------
   const vao=(attrs,idx)=>{const v=gl.createVertexArray();gl.bindVertexArray(v);for(const a of attrs){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,a.d,a.dyn?gl.DYNAMIC_DRAW:gl.STATIC_DRAW);gl.enableVertexAttribArray(a.loc);gl.vertexAttribPointer(a.loc,a.n,gl.FLOAT,false,0,0);if(a.inst)gl.vertexAttribDivisor(a.loc,1);a.buf=b}
     let ib=null;if(idx){ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW)}gl.bindVertexArray(null);return{v,attrs,ib,n:idx?idx.length:0,it:idx instanceof Uint32Array?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT}};
@@ -3023,12 +3023,12 @@ const TRAIL_COLS={orange:[1,.55,.15],white:[.9,.9,.9],yellow:[1,.85,.2],red:[1,.
 const TRAIL_LEN={short:60,medium:150,full:1e9};
 function custGet(){const v=store('ts.cust');const o=Object.assign({},CUST_DEF,v&&typeof v==='object'?v:{});if(!BALL_COLS[o.ball])o.ball='white';if(!TRAIL_COLS[o.tcol])o.tcol='orange';if(!(o.tlen in TRAIL_LEN))o.tlen='full';if(!TRAIL_STY.includes(o.tsty))o.tsty='solid';o.trail=o.trail?1:0;o.boom=o.boom?1:0;return o}
 function custSet(k,v){const o=custGet();o[k]=v;store('ts.cust',o);G.cust=o}
-function custTrailSty(){const r=G.round;if((r&&r.car)||G.crCh)return 0;return Math.max(0,TRAIL_STY.indexOf(custC().tsty))}
+function custTrailSty(){const r=G.round;if((r&&r.car)||G.crCh)return 0;try{if(window.GrokShop&&GrokShop.equippedId("tourtrail")==="tr-aurora")return 3}catch(e){}return Math.max(0,TRAIL_STY.indexOf(custC().tsty))}
 function custC(){return G.cust||(G.cust=custGet())}
 function custBallRGB(){return BALL_COLS[custC().ball]||[1,1,1]}
 function custTrailOn(){return !!custC().trail}
 function custTrailLen(){return TRAIL_LEN[custC().tlen]||1e9}
-const SHOP_TRAIL={"tr-crimson":[0.96,0.25,0.37],"tr-orange":[0.98,0.57,0.24],"tr-purple":[0.65,0.55,0.98],"tr-white":[0.97,0.98,0.99],"tr-pink":[0.98,0.66,0.83],"tr-cyan":[.13,.9,1],"tr-gold":[.96,.77,.26],"tr-green":[.22,1,.08],"tr-magenta":[1,.17,.84]};/* v2.4.29 XP Shop trail colors */
+const SHOP_TRAIL={"tr-aurora":[0.2,0.95,0.7],"tr-crimson":[0.96,0.25,0.37],"tr-orange":[0.98,0.57,0.24],"tr-purple":[0.65,0.55,0.98],"tr-white":[0.97,0.98,0.99],"tr-pink":[0.98,0.66,0.83],"tr-cyan":[.13,.9,1],"tr-gold":[.96,.77,.26],"tr-green":[.22,1,.08],"tr-magenta":[1,.17,.84]};/* v2.4.29 XP Shop trail colors */
 function custTrailRGB(){try{const id=window.GrokShop&&GrokShop.equippedId("tourtrail");if(id&&SHOP_TRAIL[id])return SHOP_TRAIL[id]}catch(e){}return TRAIL_COLS[custC().tcol]||[1,.55,.15]}
 function showCustom(){const o=custC();const sw=(id,list,cur,fn)=>`<div class="seg" id="${id}" style="flex-wrap:wrap">${list.map(k=>`<button style="flex:1 1 22%" data-v="${k}" class="${k===cur?'sel':''}">${fn?fn(k):k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
   const dot=(c)=>{const v=BALL_COLS[c];return `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #888;background:rgb(${v.map(x=>Math.round(x*255)).join(',')})"></span>${c[0].toUpperCase()+c.slice(1)}`};

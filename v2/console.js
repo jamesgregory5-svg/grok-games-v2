@@ -441,7 +441,7 @@
       '<div class="gs-next" aria-label="Next shop reward"></div><div class="gs-layout"><aside class="gs-cats" aria-label="Shop categories"></aside><div class="gs-main"><div class="gs-tools"><input type="search" class="gs-search" placeholder="Search all shop items" aria-label="Search all shop items"><label><input type="checkbox" class="gs-owned"> Owned only</label><span class="gs-count" aria-live="polite"></span></div><div class="gs-msg" role="status"></div><div class="gs-grid"></div></div></div></div>';
     if (!S) { body.querySelector(".gs-msg").textContent = "Shop is loading, try again in a moment."; return; }
     var sections = [
-      ["Browse", [["new", "New items"], ["all", "All items"], ["owned", "My items"]]],
+      ["Browse", [["elite", "👑 Elite Vault"], ["new", "New items"], ["all", "All items"], ["owned", "My items"]]],
       ["Profile & hub", [["account", "Account & hub"]]],
       ["Arcade & .io", [["slitherio", "Slither.io"], ["deeeepio", "Deeeep.io"], ["holeio", "Hole.io"], ["tankio", "Tank.io"], ["hillio", "Hill.io"], ["pong", "Pong"], ["groksnake", "Grok Snake"]]],
       ["Cards, board & puzzles", [["casino", "Casino"], ["chess", "Chess"], ["uno", "Live Uno"], ["puzzles", "2048"], ["blast", "Grok Blast"], ["contexto", "Contexto"]]],
@@ -473,6 +473,12 @@
       var label = it.icon || it.label || (it.slot === "name" ? "Aa" : "");
       var btn = eq ? '<button type="button" disabled>Equipped</button>' : owned && it.unlock ? '<button type="button" disabled>Unlocked</button>' : owned ? '<button type="button" class="alt" data-eq="' + it.id + '">Equip</button>' : '<button type="button" data-buy="' + it.id + '">Buy</button>';
       if (eq && it.slot !== "felt" && it.slot !== "back" && owned) btn = '<button type="button" class="alt" data-uneq="' + it.slot + '">Equipped · Unequip</button>';
+      if (it.elite) {
+        return '<div class="gs-item gs-elite' + (eq ? " eq" : "") + '" data-ggt-preserve data-elite="' + esc(it.id) + '" style="--elite:' + esc(it.eliteColor) + '">' +
+          '<div class="gs-sw gs-elite-sw"><span class="gs-elite-badge">' + (it.price >= 50000 ? "◆ MYTHIC" : "◆ LEGENDARY") + '</span><canvas data-elite-preview="' + esc(it.id) + '" width="440" height="240" aria-hidden="true"></canvas></div>' +
+          '<span class="gs-elite-type">' + esc((names[it.cat] || it.cat) + " · " + (slotNames[it.slot] || it.slot)) + '</span><b>' + esc(it.name) + '</b>' +
+          '<p class="gs-desc">' + esc(it.desc || "") + '</p><span class="gs-price">' + it.price.toLocaleString() + ' XP</span>' + btn + '</div>';
+      }
       return '<div class="gs-item' + (eq ? " eq" : "") + '"><div class="gs-sw" style="' + esc(sw) + '">' + esc(label) + '</div><b>' + esc(it.name) + '</b>' +
         (it.desc ? '<p class="gs-desc">' + esc(it.desc) + '</p>' : '') +
         '<span class="gs-price">' + (it.price ? it.price.toLocaleString() + " XP" : "Free") + "</span>" + btn + "</div>";
@@ -522,6 +528,7 @@
         return '<div class="gs-catgroup"><span>' + esc(sec[0]) + '</span>' + sec[1].map(function (c) {
           var count = S.ITEMS.filter(function (it) {
             if (c[0] === "all") return true;
+            if (c[0] === "elite") return !!it.elite;
             if (c[0] === "new") return !!it.latest;
             if (c[0] === "owned") return S.owns(it.id);
             return it.cat === c[0];
@@ -534,22 +541,30 @@
       var st = S.get();
       var list = S.ITEMS.filter(function (it) {
         if (ownedOnly.checked && !S.owns(it.id)) return false;
-        if (q) return (it.name + " " + (it.desc || "") + " " + (names[it.cat] || "") + " " + (slotNames[it.slot] || it.slot)).toLowerCase().indexOf(q) >= 0;
+        if (q) return (it.name + " " + (it.desc || "") + " " + (names[it.cat] || "") + " " + (slotNames[it.slot] || it.slot) + (it.elite ? " elite vault " + (it.price >= 50000 ? "mythic" : "legendary") : "")).toLowerCase().indexOf(q) >= 0;
         if (shopCat === "all") return true;
+        if (shopCat === "elite") return !!it.elite;
         if (shopCat === "new") return !!it.latest;
         if (shopCat === "owned") return S.owns(it.id);
         return it.cat === shopCat;
       });
       var groups = [], lookup = {};
+      var eliteList = list.filter(function (it) { return it.elite; }).sort(function (a, b) { return b.price - a.price; });
+      if (eliteList.length) {
+        lookup.elite = { elite: true, title: "👑 Elite Vault · Mythic & Legendary", items: eliteList };
+        groups.push(lookup.elite);
+      }
       list.forEach(function (it) {
+        if (it.elite) return;
         var key = it.cat + ":" + it.slot;
         if (!lookup[key]) { lookup[key] = { title: (names[it.cat] || it.cat) + " · " + (slotNames[it.slot] || it.slot), items: [] }; groups.push(lookup[key]); }
         lookup[key].items.push(it);
       });
       body.querySelector(".gs-count").textContent = list.length + (list.length === 1 ? " item" : " items");
       grid.innerHTML = groups.length ? groups.map(function (g) {
-        return '<section class="gs-section"><h3>' + esc(g.title) + '</h3><div class="gs-section-grid">' + g.items.map(function (it) { return card(it, st); }).join("") + "</div></section>";
+        return '<section class="gs-section' + (g.elite ? ' gs-elite-section' : '') + '"' + (g.elite ? ' data-ggt-preserve' : '') + '><h3>' + esc(g.title) + '</h3>' + (g.elite ? '<p class="gs-elite-intro">The rarest cosmetics in Grok Games. Purely visual rewards, bought with XP.</p>' : '') + '<div class="gs-section-grid">' + g.items.map(function (it) { return card(it, st); }).join("") + "</div></section>";
       }).join("") : '<p class="gs-none">No items found. Try another search or category.</p>';
+      if (S.elite) S.elite.mount(grid);
     }
     catsEl.addEventListener("click", function (e) { var b = e.target.closest("[data-cat]"); if (b) { shopCat = b.getAttribute("data-cat"); search.value = ""; msg.textContent = ""; draw(); grid.scrollTop = 0; } });
     search.addEventListener("input", draw);
