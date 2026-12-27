@@ -378,3 +378,294 @@
   else if(document.readyState==="loading") { document.addEventListener("readystatechange",function(){ if(document.readyState!=="loading") start(); }); document.addEventListener("DOMContentLoaded",start); }
   else start();
 })();
+
+/* Clear Back to Hub controls on screens that need them. */
+(function () {
+  "use strict";
+  if (window.__ggBackHub) return;
+  window.__ggBackHub = true;
+  var script = document.currentScript;
+  var base = script && script.src ? new URL("../", script.src) : new URL("./", location.href);
+  var home = new URL("index.html", base).href;
+  var rel = location.pathname.indexOf(base.pathname) === 0 ? location.pathname.slice(base.pathname.length) : location.pathname.replace(/^\//, "");
+  var m = rel.match(/^games\/([^/]+)/);
+  var page = m ? m[1] : (/^boss(\/|$)/.test(rel) ? "boss" : "hub");
+  if (/^games\/(blackjack|holdem)(\/|$)/.test(rel) || rel === "boss/404.html") return;
+
+  var S = 'html[data-ggt] body [data-gg-hub][data-gg-hub][data-gg-hub]';
+  var css =
+    S + '{display:inline-flex;align-items:center;justify-content:center;gap:8px;box-sizing:border-box!important;' +
+    'width:auto!important;min-width:0!important;max-width:100%;height:auto!important;min-height:40px!important;' +
+    'padding:8px 16px!important;flex:0 0 auto;vertical-align:middle;white-space:nowrap;' +
+    'font:700 15px/1.2 var(--ggt-font,system-ui,sans-serif)!important;letter-spacing:0!important;text-transform:none!important;' +
+    'text-align:center;text-decoration:none!important;text-shadow:none!important;border-radius:9px!important;' +
+    'background:var(--ggt-accent-deep,#b91c3c)!important;color:#fff!important;-webkit-text-fill-color:#fff!important;' +
+    'border:1px solid var(--ggt-accent-soft,#ff6b81)!important;box-shadow:0 2px 10px rgba(0,0,0,.28)!important;' +
+    'cursor:pointer;pointer-events:auto;}' +
+    S + ':hover{' + 'background:var(--ggt-accent,#dc2646)!important;border-color:#fff!important;box-shadow:0 0 0 2px rgba(var(--ggt-accent-rgb,220,38,70),.45)!important;}' +
+    S + ':focus-visible{outline:3px solid #fff!important;outline-offset:3px;}' +
+    S + '[hidden],' + S + '.hidden{display:none;}' +
+    S + '[data-gg-hub-pos="corner"]{position:fixed!important;top:16px!important;left:16px!important;right:auto!important;bottom:auto!important;margin:0!important;z-index:10000!important;}' +
+    S + '[data-gg-hub-pos="screen"]{position:fixed!important;top:16px!important;left:16px!important;right:auto!important;bottom:auto!important;margin:0!important;z-index:20!important;}' +
+    S + '[data-gg-hub-pos="block"]{margin:12px 0 4px!important;}' +
+    S + '[data-gg-hub-pos="after"]{margin-left:8px!important;}' +
+    'html[data-ggt] body .gg-hub-toolbar{display:flex;align-items:center;flex:0 0 auto;width:100%;max-width:1280px;margin:0 auto;padding:4px 20px 12px;box-sizing:border-box;}' +
+    'html[data-ggt] body .gg-hub-toolbar[hidden]{display:none!important;}' +
+    'html[data-ggt] body #top [data-gg-hub-key="plague-game"][data-gg-hub][data-gg-hub]{min-height:34px!important;padding:5px 12px!important;font-size:14px!important;}' +
+    '@media(max-width:600px){' + S + '{min-height:36px!important;padding:7px 11px!important;font-size:14px!important;}}';
+
+  var style = document.createElement("style");
+  style.id = "gg-back-hub-css";
+  style.textContent = css;
+  (document.head || document.documentElement).appendChild(style);
+  try {
+    if ("adoptedStyleSheets" in document && window.CSSStyleSheet) {
+      var adopted = new CSSStyleSheet();
+      adopted.replaceSync(css);
+      document.adoptedStyleSheets = document.adoptedStyleSheets.concat([adopted]);
+    }
+  } catch (e) {}
+
+  function norm(p) { return p.replace(/index\.html$/, ""); }
+  function isHome(e) {
+    if (e.tagName !== "A" || !e.hasAttribute("href")) return false;
+    var h = e.getAttribute("href");
+    if (!h || h.charAt(0) === "#" || /^(javascript:|mailto:)/i.test(h)) return false;
+    try {
+      var u = new URL(h, location.href);
+      return u.protocol === base.protocol && u.host === base.host && norm(u.pathname) === norm(base.pathname);
+    } catch (x) { return false; }
+  }
+  function text(e) { return (e.textContent || "").replace(/\s+/g, " ").trim(); }
+  function label(e) {
+    e.innerHTML = '<span aria-hidden="true">←</span><span>Back to Hub</span>';
+    e.setAttribute("aria-label", "Back to Hub");
+  }
+  function mark(e, pos) {
+    e.setAttribute("data-gg-hub", "1");
+    e.setAttribute("data-ggt-preserve", "");
+    ["data-ggt-ui","data-ggt-text","data-ggt-font","data-ggt-inline"].forEach(function (a) { e.removeAttribute(a); });
+    if (pos) e.setAttribute("data-gg-hub-pos", pos);
+    label(e);
+    return e;
+  }
+  function goHome(ev) {
+    if (ev && (ev.button > 0 || ev.metaKey || ev.ctrlKey || ev.shiftKey || ev.altKey)) return;
+    if (ev) ev.preventDefault();
+    try {
+      if (window.parent !== window) {
+        if (window.parent.document.querySelector(".cd-ov")) {
+          window.parent.postMessage({type:"gg-nav-home"}, "*");
+          return;
+        }
+        window.top.location.href = home;
+        return;
+      }
+    } catch (x) {}
+    location.href = home;
+  }
+  function make(pos) {
+    var a = document.createElement("a");
+    a.href = home;
+    a.setAttribute("data-gg-hub-new", "1");
+    mark(a, pos);
+    a.addEventListener("click", goHome);
+    return a;
+  }
+  function visible(e) {
+    if (!e || !e.isConnected || !e.getClientRects().length) return false;
+    var c = getComputedStyle(e);
+    return c.display !== "none" && c.visibility !== "hidden";
+  }
+  function existing(container) {
+    return container && container.querySelector("[data-gg-hub]");
+  }
+  function hasHome(container) {
+    if (!container) return false;
+    var links = container.querySelectorAll("a[href],[data-gg-hub]");
+    for (var i=0;i<links.length;i++) {
+      var e=links[i];
+      if (e.closest(".v2nav")) continue;
+      if (e.hasAttribute("data-gg-hub") || e.hasAttribute("data-gg-hub-clear") || isHome(e)) return true;
+    }
+    return false;
+  }
+  function upgrade(e) {
+    if (page==="boss" && e && e.id==="gate-hub") return;
+    if (!e || e.hasAttribute("data-gg-hub") || e.hasAttribute("data-gg-hub-clear")) return;
+    if (e.closest(".v2nav,.brand,header.nav") || e.classList.contains("brand")) return;
+    var t=text(e);
+    var aria=e.getAttribute("aria-label") || "";
+    var textual=/^(?:[←‹«<]\s*)?(?:back to (?:the )?(?:hub|grok games)|(?:exit|return|go) to (?:the )?hub)$/i.test(t);
+    if (!isHome(e) && !textual) return;
+    if (e.tagName !== "A" && e.tagName !== "BUTTON") return;
+    if (t.length > 40) return;
+    // Do not turn unrelated links to the hub into back buttons.
+    if (!textual && !/^(?:|←|‹|«|<|back|← back|hub|← hub|grok games|← grok games|go to grok games)$/i.test(t) &&
+        !/back to (?:the )?(?:hub|grok games)/i.test(aria)) return;
+    var c=getComputedStyle(e);
+    var fs=parseFloat(c.fontSize)||0;
+    var pad=(parseFloat(c.paddingTop)||0)+(parseFloat(c.paddingBottom)||0);
+    var bordered=parseFloat(c.borderTopWidth)>0;
+    if (textual && fs>=13 && pad>=12 && bordered) {
+      e.setAttribute("data-gg-hub-clear","1");
+      return;
+    }
+    mark(e);
+  }
+
+  function add(selector, key, mode, pos) {
+    var list=document.querySelectorAll(selector);
+    for (var i=0;i<list.length;i++) {
+      var c=list[i];
+      var container=c;
+      if (mode==="after" || mode==="before") container=c.parentElement;
+      if (!container || hasHome(container)) continue;
+      var a=make(pos);
+      a.setAttribute("data-gg-hub-key",key);
+      if(mode==="prepend") c.insertBefore(a,c.firstChild);
+      else if(mode==="after") c.parentElement.insertBefore(a,c.nextSibling);
+      else if(mode==="before") c.parentElement.insertBefore(a,c);
+      else c.appendChild(a);
+    }
+  }
+
+  function hub() {
+    var ov=document.querySelector(".cd-ov");
+    if(!ov) return;
+    var box=ov.querySelector(".cd-box"), body=box && box.querySelector(".body");
+    if(!box || !body) return;
+    var bar=box.querySelector(".gg-hub-toolbar");
+    if(!bar) {
+      bar=document.createElement("div");
+      bar.className="gg-hub-toolbar";
+      var a=make();
+      a.removeEventListener("click",goHome);
+      a.addEventListener("click",function(e){
+        if(e.button>0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        e.preventDefault();
+        var close=ov.querySelector(".hd .x");
+        if(close) close.click();
+        else location.href=home;
+      });
+      bar.appendChild(a);
+      box.insertBefore(bar,body);
+    }
+    // Embedded pages provide their own upgraded control.
+    var embedded=!!body.querySelector("iframe");
+    if(bar.hidden!==embedded) bar.hidden=embedded;
+  }
+
+  function special() {
+    if(page==="hub") { hub(); return; }
+    if(page==="city-sim") {
+      if(/credits\.html$/.test(location.pathname)) add("main p","credits","after","after");
+      add("#csLoad","city-load","append","corner");
+      add("#duelMenu > .card","city-menu","prepend","block");
+      add("#duelPre .phead","city-pre","prepend");
+      add("#duelEnd .card","city-end","append","block");
+      add("#pause .actions","city-pause","append");
+      add("#menuHome","city-old-menu","append","block");
+    } else if(page==="tour-sim") {
+      add("#ldr","tour-load","append","corner");
+      add("#scMenu,#scSelect,#scSetup,#scRecords","tour-menu","prepend","screen");
+      // Career and other full-screen menu panels created separately.
+      document.querySelectorAll("#crScr,#shopScr,#estScr,#casScr,#trnScr").forEach(function(c){
+        var p=c.parentElement;
+        if(p && !p.closest(".screen") && !hasHome(c)) {
+          var a=make("block"); c.insertBefore(a,c.firstChild);
+        }
+      });
+    } else if(page==="grok-asylum") {
+      add("#resume","asylum-pause","after","after");
+      add("#again","asylum-end","after","after");
+      add("#enter","asylum-intro","after","after");
+    } else if(page==="hillio") {
+      add("#pause .wbtns","hill-pause","append");
+      add("#win .wbtns","hill-win","append");
+      add("#onl .ohead","hill-online","append");
+    } else if(page==="uno") {
+      add("#btnLeaveGame","uno-game","after","after");
+      add("#btnOverLobby","uno-over","after","after");
+    } else if(page==="plague") {
+      add("#top","plague-game","prepend");
+    } else if(page==="casino") {
+      document.querySelectorAll('a.back[href="#lobby"]').forEach(function(e){
+        var p=e.parentElement;
+        if(!p || hasHome(p)) return;
+        var screen=e.closest(".screen") || p;
+        if(hasHome(screen)) return;
+        // A shared casino header may sit beside the screen.
+        var prev=screen.previousElementSibling;
+        if(prev && hasHome(prev)) return;
+        var a=make("after");
+        p.insertBefore(a,e);
+      });
+    } else if(page==="spectate") {
+      var top=document.querySelector("body > .top");
+      if(top && !hasHome(top)) top.insertBefore(make(),top.firstChild);
+    } else if(page==="boss") {
+      if(/set-password/.test(rel)) {
+        var back=document.querySelector('a.back[href="/boss/"]');
+        if(back && !hasHome(back.parentElement)) back.parentElement.insertBefore(make("after"),back.nextSibling);
+      } else {
+        var gate=document.getElementById("gate");
+        if(gate && !gate.querySelector("[data-gg-hub-new]")) gate.appendChild(make("block"));
+        var panel=document.getElementById("panel");
+        if(panel && !hasHome(panel)) {
+          var tabs=panel.querySelector(".tabs");
+          if(tabs) panel.insertBefore(make("block"),tabs);
+        }
+      }
+    }
+  }
+
+  function scan(node) {
+    if(!node || node.nodeType!==1 || page==="hub") return;
+    if(node.matches("a,button")) upgrade(node);
+    if(node.querySelectorAll) {
+      var els=node.querySelectorAll("a[href],button");
+      for(var i=0;i<els.length;i++) upgrade(els[i]);
+    }
+  }
+
+  var started=false;
+  function start() {
+    if(started || !document.body) return;
+    started=true;
+    scan(document.body);
+    special();
+    var needsSpecial=/^(hub|city-sim|tour-sim|grok-asylum|hillio|uno|plague|casino|spectate|boss)$/.test(page);
+    var observer=new MutationObserver(function(records){
+      var changed=false;
+      for(var i=0;i<records.length;i++){
+        var r=records[i];
+        if(r.type==="childList" && r.addedNodes.length){
+          for(var j=0;j<r.addedNodes.length;j++){
+            var n=r.addedNodes[j];
+            if(n.nodeType===1){
+              scan(n);
+              if(!n.hasAttribute("data-gg-hub")) changed=true;
+            }
+          }
+          // Tour Sim replaces screen contents; restore its button even if only removed nodes remain.
+          if(r.removedNodes.length && page==="tour-sim") changed=true;
+        }
+      }
+      if(changed && needsSpecial) special();
+    });
+    observer.observe(document.body,{subtree:true,childList:true});
+  }
+  // Stop game controls from treating a click on the navigation button as gameplay.
+  ["pointerdown","mousedown","touchstart","pointerup","mouseup"].forEach(function(type){
+    document.addEventListener(type,function(e){
+      var t=e.target;
+      if(t && t.closest && t.closest("[data-gg-hub]")) e.stopPropagation();
+    },false);
+  });
+  if(document.body) start();
+  else {
+    document.addEventListener("readystatechange",function(){if(document.readyState!=="loading")start();});
+    document.addEventListener("DOMContentLoaded",start);
+  }
+})();
