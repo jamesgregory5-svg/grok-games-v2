@@ -977,6 +977,7 @@
 
   function enqueueNotice(item) {
     if (!item || !item.id) return;
+    if (item.kind === "message" && global.GrokSettings && global.GrokSettings.get().muteMessages) return;
     if (item.from && presenceState.blocked && presenceState.blocked[item.from]) return;
     if (presenceState.shownAlerts && presenceState.shownAlerts[item.id]) return;
     if (!presenceState.shownAlerts) presenceState.shownAlerts = {};
@@ -1004,6 +1005,11 @@
     while (q.length && presenceState.shownAlerts && presenceState.shownAlerts[q[0].id] === "done") q.shift();
     if (!q.length) return;
     var next = q.shift();
+    if (next.kind === "message" && global.GrokSettings && global.GrokSettings.get().muteMessages) {
+      markNoticeDone(next.id);
+      flushAlertQueue();
+      return;
+    }
     if (next.kind === "message" && window.__msgOpenCid && window.__msgOpenCid === next.cid) {
       markNoticeDone(next.id);
       flushAlertQueue();
@@ -1078,6 +1084,7 @@
         }
         if (!c.lastFrom || at <= (seen[cid] || 0)) return;
         seen[cid] = at;
+        if (global.GrokSettings && global.GrokSettings.get().muteMessages) return;
         if (window.__msgOpenCid && window.__msgOpenCid === cid) return;
         var names = c.names || {};
         var fromName = names[c.lastFrom] || "Someone";
@@ -1677,6 +1684,98 @@
       return u.displayName || u.username || null;
     },
 
+    currentUsername: function () {
+      var u = getUnlock();
+      if (u && u.username) return u.username;
+      if (fbUser && fbUser.email) return String(fbUser.email).split("@")[0];
+      return getLinkedUsername() || null;
+    },
+
+    changeUsername: function (newUsername, password) {
+      if (!fbUser || !fbDb || !fbAuth) {
+        return Promise.reject(fail("UNAVAILABLE", "Sign in on the online site to change your username."));
+      }
+      var uname = "";
+      var newLower = "";
+      var uid = fbUser.uid;
+      var oldLower = "";
+      var userData = null;
+      return validateUsername(newUsername).then(function (u) {
+        uname = u;
+        newLower = usernameLower(uname);
+        if (newLower === "james" && !isAdminUser()) {
+          return Promise.reject(fail("TAKEN", "That name is reserved."));
+        }
+        return fbDb.collection("users").doc(uid).get();
+      }).then(function (snap) {
+        userData = snap.exists ? (snap.data() || {}) : {};
+        oldLower = usernameLower(userData.usernameLower || userData.username || (fbUser.email ? String(fbUser.email).split("@")[0] : ""));
+        if (userData.username === uname && oldLower === newLower) {
+          return Promise.reject(fail("VALIDATION", "That is already your current username."));
+        }
+        if (newLower === oldLower) {
+          return null;
+        }
+        if (!password) {
+          return Promise.reject(fail("VALIDATION", "Enter your current password to change your username."));
+        }
+        return fbDb.collection("usernames").doc(newLower).get().then(function (ns) {
+          if (ns.exists && (ns.data() || {}).uid !== uid) {
+            return Promise.reject(fail("TAKEN", "That username is already taken."));
+          }
+          var curEmail = fbUser.email || accountEmail(oldLower);
+          var cred = firebase.auth.EmailAuthProvider.credential(curEmail, password);
+          return fbUser.reauthenticateWithCredential(cred).then(function () {
+            return fbUser.updateEmail(accountEmail(uname));
+          });
+        });
+      }).then(function () {
+        var batch = fbDb.batch();
+        var userRef = fbDb.collection("users").doc(uid);
+        batch.update(userRef, {
+          username: uname,
+          usernameLower: newLower,
+          lastSeen: Date.now()
+        });
+        if (newLower !== oldLower) {
+          batch.set(fbDb.collection("usernames").doc(newLower), { uid: uid });
+          if (oldLower) batch.delete(fbDb.collection("usernames").doc(oldLower));
+        }
+        return batch.commit();
+      }).then(function () {
+        var passRef = fbDb.collection("pass").doc(uid);
+        return passRef.get().then(function (ps) {
+          if (ps.exists) {
+            return passRef.update({ name: uname, updatedAt: Date.now() }).catch(function () {});
+          }
+        }).catch(function () {});
+      }).then(function () {
+        if (!isAdminUser()) setLinkedUsername(uname);
+        var u = getUnlock() || {};
+        persistUnlock({
+          username: uname,
+          uid: uid,
+          firstName: userData.firstName || u.firstName,
+          lastInitial: userData.lastInitial || u.lastInitial,
+          displayName: userData.displayName || u.displayName || uname,
+          profileComplete: true,
+          at: Date.now()
+        });
+        return { username: uname };
+      }).catch(function (err) {
+        if (err && (err.code === "auth/wrong-password" || err.code === "auth/invalid-credential" || err.code === "auth/invalid-login-credentials")) {
+          return Promise.reject(fail("BAD_PASSWORD", "Incorrect password."));
+        }
+        if (err && err.code === "auth/email-already-in-use") {
+          return Promise.reject(fail("TAKEN", "That username is already taken."));
+        }
+        if (err && err.code === "auth/operation-not-allowed") {
+          return Promise.reject(fail("UNAVAILABLE", "Login email changes are restricted by Firebase settings right now."));
+        }
+        return Promise.reject(mapAuthError(err));
+      });
+    },
+
     // Live list of signed-in players (name + page only). cb(list); returns unsubscribe.
     watchOnline: function (cb) {
       if (!fbRtdb || !fbUser) return function () {};
@@ -1996,6 +2095,361 @@
   }
 
   global.GrokAuth = GrokAuth;
+
+  // ---------- GrokSettings (sound/music volume, theme color, mute message notifications) ----------
+  (function initSettings() {
+    var SETTINGS_KEY = "gg.settings.v1";
+    var DEFAULT_COLOR = "#dc2646";
+    var DEFAULTS = { sfxVolume: 100, musicVolume: 100, themeColor: DEFAULT_COLOR, muteMessages: false };
+    var PRESETS = [
+      { name: "Crimson Night", color: "#dc2646" },
+      { name: "Cyber Blue", color: "#2563eb" },
+      { name: "Emerald", color: "#10b981" },
+      { name: "Royal Purple", color: "#9333ea" },
+      { name: "Solar Gold", color: "#eab308" },
+      { name: "Sunset Orange", color: "#f97316" },
+      { name: "Hot Pink", color: "#ec4899" },
+      { name: "Ice Cyan", color: "#06b6d4" }
+    ];
+    var listeners = [];
+    var audioNodes = [];
+    var mediaEls = typeof Set === "function" ? new Set() : null;
+    var mediaBaseVol = typeof WeakMap === "function" ? new WeakMap() : null;
+    var ctxBuses = typeof WeakMap === "function" ? new WeakMap() : null;
+
+    function clamp(n, lo, hi) {
+      n = Number(n);
+      if (isNaN(n)) return hi;
+      return Math.max(lo, Math.min(hi, Math.round(n)));
+    }
+    function validHex(c) {
+      return typeof c === "string" && /^#[0-9a-fA-F]{6}$/.test(c.trim()) ? c.trim().toLowerCase() : DEFAULT_COLOR;
+    }
+    function load() {
+      try {
+        var raw = localStorage.getItem(SETTINGS_KEY);
+        if (!raw) return { sfxVolume: DEFAULTS.sfxVolume, musicVolume: DEFAULTS.musicVolume, themeColor: DEFAULTS.themeColor, muteMessages: DEFAULTS.muteMessages };
+        var p = JSON.parse(raw) || {};
+        return {
+          sfxVolume: clamp(p.sfxVolume !== undefined ? p.sfxVolume : DEFAULTS.sfxVolume, 0, 100),
+          musicVolume: clamp(p.musicVolume !== undefined ? p.musicVolume : DEFAULTS.musicVolume, 0, 100),
+          themeColor: validHex(p.themeColor || DEFAULT_COLOR),
+          muteMessages: !!p.muteMessages
+        };
+      } catch (e) {
+        return { sfxVolume: DEFAULTS.sfxVolume, musicVolume: DEFAULTS.musicVolume, themeColor: DEFAULTS.themeColor, muteMessages: DEFAULTS.muteMessages };
+      }
+    }
+    var state = load();
+
+    function hexToRgb(hex) {
+      var m = validHex(hex).slice(1);
+      return [parseInt(m.slice(0, 2), 16), parseInt(m.slice(2, 4), 16), parseInt(m.slice(4, 6), 16)];
+    }
+    function rgbToHex(r, g, b) {
+      var f = function (x) { return Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, "0"); };
+      return "#" + f(r) + f(g) + f(b);
+    }
+    function rgbToHsl(r, g, b) {
+      r /= 255; g /= 255; b /= 255;
+      var max = Math.max(r, g, b), min = Math.min(r, g, b), h = 0, s = 0, l = (max + min) / 2;
+      if (max !== min) {
+        var d = max - min;
+        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+        else if (max === g) h = ((b - r) / d + 2) / 6;
+        else h = ((r - g) / d + 4) / 6;
+      }
+      return [h * 360, s, l];
+    }
+    function hslToRgb(h, s, l) {
+      h = ((h % 360) + 360) % 360 / 360;
+      s = Math.max(0, Math.min(1, s));
+      l = Math.max(0, Math.min(1, l));
+      if (s === 0) { var v = l * 255; return [v, v, v]; }
+      var q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+      var p = 2 * l - q;
+      var hue = function (t) {
+        if (t < 0) t += 1;
+        if (t > 1) t -= 1;
+        if (t < 1 / 6) return p + (q - p) * 6 * t;
+        if (t < 1 / 2) return q;
+        if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6;
+        return p;
+      };
+      return [hue(h + 1 / 3) * 255, hue(h) * 255, hue(h - 1 / 3) * 255];
+    }
+    function rgbStr(rgb) { return Math.round(rgb[0]) + "," + Math.round(rgb[1]) + "," + Math.round(rgb[2]); }
+
+    var THEME_VARS = [
+      "--ggt-bg", "--ggt-bg-rgb", "--ggt-panel-a", "--ggt-panel-b", "--ggt-panel-solid", "--ggt-panel-solid-rgb",
+      "--ggt-sub", "--ggt-sub-rgb", "--ggt-surface", "--ggt-hover", "--ggt-input", "--ggt-box-glow",
+      "--ggt-accent", "--ggt-accent-rgb", "--ggt-accent-deep", "--ggt-accent-soft", "--ggt-accent-soft-rgb",
+      "--ggt-accent-tint", "--ggt-pink", "--ggt-pink-rgb", "--ggt-muted", "--ggt-ink"
+    ];
+
+    function applyTheme(hex) {
+      var root = document.documentElement;
+      if (!root) return;
+      hex = validHex(hex);
+      var fp = document.getElementById("gg-first-paint");
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (hex === DEFAULT_COLOR) {
+        for (var i = 0; i < THEME_VARS.length; i++) root.style.removeProperty(THEME_VARS[i]);
+        if (fp) fp.textContent = fp.textContent.replace(/background:#[0-9a-fA-F]{6} !important;/, "background:#100608 !important;");
+        if (meta) meta.setAttribute("content", "#100608");
+        return;
+      }
+      var rgb = hexToRgb(hex);
+      var hsl = rgbToHsl(rgb[0], rgb[1], rgb[2]);
+      var h = hsl[0], s = Math.max(0.35, hsl[1]);
+      var accL = Math.max(0.42, Math.min(0.58, hsl[2]));
+      var accRgb = hslToRgb(h, s, accL);
+      var deepRgb = hslToRgb(h, Math.min(1, s * 1.05), Math.max(0.30, accL - 0.11));
+      var pinkRgb = hslToRgb(h + 8, Math.min(1, s * 1.08), Math.min(0.68, accL + 0.08));
+      var softRgb = hslToRgb(h + 4, Math.min(1, s * 0.95), 0.72);
+      var tintRgb = hslToRgb(h, Math.min(0.85, s * 0.7), 0.90);
+      var bgRgb = hslToRgb(h, Math.min(0.48, s * 0.55), 0.05);
+      var panARgb = hslToRgb(h, Math.min(0.52, s * 0.58), 0.13);
+      var panBRgb = hslToRgb(h, Math.min(0.44, s * 0.5), 0.07);
+      var solidRgb = hslToRgb(h, Math.min(0.46, s * 0.52), 0.09);
+      var subRgb = hslToRgb(h, Math.min(0.46, s * 0.52), 0.11);
+      var surfRgb = hslToRgb(h, Math.min(0.44, s * 0.5), 0.10);
+      var hovRgb = hslToRgb(h, Math.min(0.52, s * 0.58), 0.20);
+      var inpRgb = hslToRgb(h, Math.min(0.42, s * 0.48), 0.08);
+      var glowRgb = hslToRgb(h, Math.min(0.55, s * 0.62), 0.15);
+      var mutRgb = hslToRgb(h, Math.min(0.22, s * 0.25), 0.80);
+
+      var bgHex = rgbToHex(bgRgb[0], bgRgb[1], bgRgb[2]);
+      var map = {
+        "--ggt-bg": bgHex,
+        "--ggt-bg-rgb": rgbStr(bgRgb),
+        "--ggt-panel-a": rgbToHex(panARgb[0], panARgb[1], panARgb[2]),
+        "--ggt-panel-b": rgbToHex(panBRgb[0], panBRgb[1], panBRgb[2]),
+        "--ggt-panel-solid": rgbToHex(solidRgb[0], solidRgb[1], solidRgb[2]),
+        "--ggt-panel-solid-rgb": rgbStr(solidRgb),
+        "--ggt-sub": rgbToHex(subRgb[0], subRgb[1], subRgb[2]),
+        "--ggt-sub-rgb": rgbStr(subRgb),
+        "--ggt-surface": rgbToHex(surfRgb[0], surfRgb[1], surfRgb[2]),
+        "--ggt-hover": rgbToHex(hovRgb[0], hovRgb[1], hovRgb[2]),
+        "--ggt-input": rgbToHex(inpRgb[0], inpRgb[1], inpRgb[2]),
+        "--ggt-box-glow": rgbToHex(glowRgb[0], glowRgb[1], glowRgb[2]),
+        "--ggt-accent": rgbToHex(accRgb[0], accRgb[1], accRgb[2]),
+        "--ggt-accent-rgb": rgbStr(accRgb),
+        "--ggt-accent-deep": rgbToHex(deepRgb[0], deepRgb[1], deepRgb[2]),
+        "--ggt-accent-soft": rgbToHex(softRgb[0], softRgb[1], softRgb[2]),
+        "--ggt-accent-soft-rgb": rgbStr(softRgb),
+        "--ggt-accent-tint": rgbToHex(tintRgb[0], tintRgb[1], tintRgb[2]),
+        "--ggt-pink": rgbToHex(pinkRgb[0], pinkRgb[1], pinkRgb[2]),
+        "--ggt-pink-rgb": rgbStr(pinkRgb),
+        "--ggt-muted": rgbToHex(mutRgb[0], mutRgb[1], mutRgb[2]),
+        "--ggt-ink": "#f8fafc"
+      };
+      Object.keys(map).forEach(function (k) { root.style.setProperty(k, map[k]); });
+      if (fp) fp.textContent = fp.textContent.replace(/background:#[0-9a-fA-F]{6} !important;/, "background:" + bgHex + " !important;");
+      if (meta) meta.setAttribute("content", bgHex);
+    }
+
+    function applyAudio() {
+      var sfx = state.sfxVolume / 100;
+      var mus = state.musicVolume / 100;
+      for (var i = audioNodes.length - 1; i >= 0; i--) {
+        var entry = audioNodes[i];
+        try {
+          if (!entry.ctx || entry.ctx.state === "closed") { audioNodes.splice(i, 1); continue; }
+          entry.sfx.gain.value = sfx;
+          entry.music.gain.value = mus;
+        } catch (e) {}
+      }
+      if (mediaEls) {
+        mediaEls.forEach(function (el) {
+          try {
+            var base = mediaBaseVol && mediaBaseVol.has(el) ? mediaBaseVol.get(el) : 1;
+            var factor = el.loop ? mus : sfx;
+            el.volume = Math.max(0, Math.min(1, base * factor));
+          } catch (e) {}
+        });
+      }
+    }
+
+    function installAudioHooks() {
+      if (global.__ggAudioHooked) return;
+      global.__ggAudioHooked = true;
+      try {
+        if (global.AudioNode && global.AudioNode.prototype && global.AudioNode.prototype.connect) {
+          var origConnect = global.AudioNode.prototype.connect;
+          global.AudioNode.prototype.connect = function (dest) {
+            try {
+              var ctx = this.context;
+              if (ctx && dest === ctx.destination && !this.__ggMasterGain && ctxBuses && typeof ctx.createGain === "function") {
+                var bus = ctxBuses.get(ctx);
+                if (!bus) {
+                  var sfxG = ctx.createGain();
+                  var musG = ctx.createGain();
+                  sfxG.__ggMasterGain = true;
+                  musG.__ggMasterGain = true;
+                  sfxG.gain.value = state.sfxVolume / 100;
+                  musG.gain.value = state.musicVolume / 100;
+                  origConnect.call(sfxG, ctx.destination);
+                  origConnect.call(musG, ctx.destination);
+                  bus = { ctx: ctx, sfx: sfxG, music: musG };
+                  ctxBuses.set(ctx, bus);
+                  audioNodes.push(bus);
+                }
+                var isMusic = this.__ggAudioKind === "music" || (this.mediaElement && this.mediaElement.loop);
+                var args = Array.prototype.slice.call(arguments, 1);
+                args.unshift(isMusic ? bus.music : bus.sfx);
+                return origConnect.apply(this, args);
+              }
+            } catch (e) {}
+            return origConnect.apply(this, arguments);
+          };
+        }
+      } catch (e) {}
+      try {
+        if (global.HTMLMediaElement && global.HTMLMediaElement.prototype && global.HTMLMediaElement.prototype.play) {
+          var origPlay = global.HTMLMediaElement.prototype.play;
+          global.HTMLMediaElement.prototype.play = function () {
+            try {
+              if (mediaEls && !mediaEls.has(this)) {
+                if (mediaBaseVol) mediaBaseVol.set(this, typeof this.volume === "number" ? this.volume : 1);
+                mediaEls.add(this);
+              }
+              var base = mediaBaseVol && mediaBaseVol.has(this) ? mediaBaseVol.get(this) : 1;
+              var factor = this.loop ? (state.musicVolume / 100) : (state.sfxVolume / 100);
+              this.volume = Math.max(0, Math.min(1, base * factor));
+            } catch (e) {}
+            return origPlay.apply(this, arguments);
+          };
+        }
+      } catch (e) {}
+    }
+
+    function applyMuteMessages() {
+      if (!state.muteMessages) return;
+      try {
+        if (presenceState && presenceState.alertQueue) {
+          presenceState.alertQueue = presenceState.alertQueue.filter(function (it) { return !it || it.kind !== "message"; });
+        }
+        var cur = document.getElementById("gg-owner-alert");
+        if (cur && /^msg:/.test(cur.getAttribute("data-alert-id") || "")) {
+          hideOwnerAlert();
+          flushAlertQueue();
+        }
+      } catch (e) {}
+    }
+
+    function applyAll() {
+      applyTheme(state.themeColor);
+      applyAudio();
+      applyMuteMessages();
+    }
+
+    var testCtx = null;
+    function getTestCtx() {
+      if (!testCtx) {
+        var AC = global.AudioContext || global.webkitAudioContext;
+        if (!AC) return null;
+        testCtx = new AC();
+      }
+      if (testCtx.state === "suspended") { try { testCtx.resume(); } catch (e) {} }
+      return testCtx;
+    }
+
+    function testSound() {
+      try {
+        var ctx = getTestCtx();
+        if (!ctx) return;
+        var now = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var g = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(660, now);
+        osc.frequency.exponentialRampToValueAtTime(990, now + 0.09);
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.22, now + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.2);
+      } catch (e) {}
+    }
+
+    function testMusic() {
+      try {
+        var ctx = getTestCtx();
+        if (!ctx) return;
+        var now = ctx.currentTime;
+        var notes = [261.63, 329.63, 392.0, 523.25];
+        var master = ctx.createGain();
+        master.__ggAudioKind = "music";
+        master.gain.setValueAtTime(0.16, now);
+        master.connect(ctx.destination);
+        notes.forEach(function (freq, idx) {
+          var osc = ctx.createOscillator();
+          var g = ctx.createGain();
+          var t = now + idx * 0.11;
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.001, t);
+          g.gain.linearRampToValueAtTime(0.35, t + 0.03);
+          g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+          osc.connect(g);
+          g.connect(master);
+          osc.start(t);
+          osc.stop(t + 0.38);
+        });
+      } catch (e) {}
+    }
+
+    function notify() {
+      var snap = { sfxVolume: state.sfxVolume, musicVolume: state.musicVolume, themeColor: state.themeColor, muteMessages: state.muteMessages };
+      for (var i = 0; i < listeners.length; i++) {
+        try { listeners[i](snap); } catch (e) {}
+      }
+    }
+
+    installAudioHooks();
+    applyAll();
+
+    global.addEventListener("storage", function (ev) {
+      if (ev && ev.key === SETTINGS_KEY) {
+        state = load();
+        applyAll();
+        notify();
+      }
+    });
+
+    var api = {
+      DEFAULTS: DEFAULTS,
+      PRESETS: PRESETS,
+      get: function () {
+        return { sfxVolume: state.sfxVolume, musicVolume: state.musicVolume, themeColor: state.themeColor, muteMessages: state.muteMessages };
+      },
+      set: function (patch) {
+        patch = patch || {};
+        if (patch.sfxVolume !== undefined) state.sfxVolume = clamp(patch.sfxVolume, 0, 100);
+        if (patch.musicVolume !== undefined) state.musicVolume = clamp(patch.musicVolume, 0, 100);
+        if (patch.themeColor !== undefined) state.themeColor = validHex(patch.themeColor);
+        if (patch.muteMessages !== undefined) state.muteMessages = !!patch.muteMessages;
+        try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state)); } catch (e) {}
+        applyAll();
+        notify();
+        return api.get();
+      },
+      onChange: function (fn) {
+        if (typeof fn !== "function") return function () {};
+        listeners.push(fn);
+        return function () { listeners = listeners.filter(function (f) { return f !== fn; }); };
+      },
+      testSound: testSound,
+      testMusic: testMusic
+    };
+    global.GrokSettings = api;
+    GrokAuth.settings = api;
+  })();
+
   startFirebase();
 })(typeof window !== "undefined" ? window : this);
 
@@ -2108,7 +2562,7 @@
 
   // v2.4.18: auto update. Poll /version.json and reload when a newer hub build is live.
   (function () {
-    var LOADED = "2.4.124";
+    var LOADED = "2.4.125";
     if (location.protocol === "file:" || !window.fetch) return;
     var base = "/";
     try {

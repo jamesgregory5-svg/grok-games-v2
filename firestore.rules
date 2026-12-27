@@ -83,8 +83,11 @@ service cloud.firestore {
         && !isAdmin()
         && noPasswordFields(request.resource.data)
         && userDocKeys()
-        && request.resource.data.username == resource.data.username
-        && request.resource.data.usernameLower == resource.data.usernameLower
+        && request.resource.data.username is string
+        && request.resource.data.username.matches('^[A-Za-z][A-Za-z0-9_]{2,19}$')
+        && request.resource.data.usernameLower is string
+        && request.resource.data.usernameLower == request.resource.data.username.lower()
+        && (request.resource.data.usernameLower != "james" || request.auth.uid == adminUid())
         && request.resource.data.createdAt == resource.data.createdAt
         && profileLockedOrNew()
         && (!("firstName" in request.resource.data) || validProfile(request.resource.data))
@@ -102,8 +105,11 @@ service cloud.firestore {
       allow update: if isAdmin() && isSelf(uid)
         && noPasswordFields(request.resource.data)
         && userDocKeys()
-        && request.resource.data.username == resource.data.username
-        && request.resource.data.usernameLower == resource.data.usernameLower
+        && request.resource.data.username is string
+        && request.resource.data.username.matches('^[A-Za-z][A-Za-z0-9_]{2,19}$')
+        && request.resource.data.usernameLower is string
+        && request.resource.data.usernameLower == request.resource.data.username.lower()
+        && (request.resource.data.usernameLower != "james" || request.auth.uid == adminUid())
         && request.resource.data.createdAt == resource.data.createdAt
         && profileLockedOrNew()
         && (!("firstName" in request.resource.data) || validProfile(request.resource.data))
@@ -131,7 +137,8 @@ service cloud.firestore {
         && request.resource.data.uid == request.auth.uid
         && name == name.lower()
         && (name != "james" || request.auth.uid == adminUid());
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
     match /admins/{uid} {
@@ -389,6 +396,11 @@ service cloud.firestore {
         && request.resource.data.dayXp >= 0
         && request.resource.data.xp == request.resource.data.dayXp
         && request.resource.data.top == request.resource.data.xp
+        && request.resource.data.updatedAt is int;
+      // Username rename only: keep all XP/streak/day fields unchanged, update name & updatedAt.
+      allow update: if isSelf(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["name", "updatedAt"])
+        && request.resource.data.name == userName(uid)
         && request.resource.data.updatedAt is int;
       allow update: if isSelf(uid)
         && request.resource.data.keys().hasOnly(passKeys().concat(["daily"]))

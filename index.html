@@ -211,8 +211,8 @@ html:not(.gg-hub-ready) #app{visibility:hidden;}
       .foot { margin-top:clamp(3px,0.6vh,8px); }
     }
   </style>
-<link rel="stylesheet" id="gg-crimson-css" href="v2/crimson.css?v=2.4.122">
-<link rel="stylesheet" href="v2/hub-simple.css?v=2.4.124">
+<link rel="stylesheet" id="gg-crimson-css" href="v2/crimson.css?v=2.4.125">
+<link rel="stylesheet" href="v2/hub-simple.css?v=2.4.125">
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
@@ -339,7 +339,7 @@ html:not(.gg-hub-ready) #app{visibility:hidden;}
        online: true = in the downloaded zip (file://), the tile opens the live
        web.app version instead, so sign-in and online features work.
        Tour Sim stays local in the zip so career saves (localStorage on file://) still show. */
-    const HUB_BUILD = "2.4.124";
+    const HUB_BUILD = "2.4.125";
     const ONLINE_BASE = "https://grok-games-v2.web.app/";
     function tileHref(g) {
       if (g.online && location.protocol === "file:") {
@@ -597,8 +597,7 @@ html:not(.gg-hub-ready) #app{visibility:hidden;}
         a.innerHTML = '<span class="ic" style="background:' + g.accent + '"></span><b>' + g.title + '</b>' + '<i class="brk tl"></i><i class="brk tr"></i><i class="brk bl"></i><i class="brk br"></i>';
         moreEl.appendChild(a);
       });
-      // v2.4.77: Grok sits at the top of the Games list (ordered in v2/console.js)
-      var fg = document.createElement("a");
+      // v2.4.77: Grok sits at the top of the Games list (ordered in v2/console.js?v=2.4.125"a");
       fg.className = "mini"; fg.id = "fake-grok-tile";
       fg.href = tileHref({ href: "games/fake-grok/index.html" });
       fg.setAttribute("data-desc", "Chat back and forth with Grok — a chill offline chat buddy that helps with homework: math with steps, science, essays, history, quizzes, and Spanish/French vocab.");
@@ -928,7 +927,7 @@ html:not(.gg-hub-ready) #app{visibility:hidden;}
   </script>
 
   <script src="v2/progress.js?v=2.4.121"></script>
-<script src="v2/console.js"></script>
+<script src="v2/console.js?v=2.4.125"></script>
 
 <script src="v2/crimson.js?v=2.4.122"></script>
 </body>

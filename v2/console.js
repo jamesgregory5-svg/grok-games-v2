@@ -548,6 +548,180 @@
     S.ready().then(draw);
   }
 
+
+  /* v2.4.124 Settings overlay */
+  function renderSettings(body) {
+    var GS = window.GrokSettings;
+    var GA = window.GrokAuth;
+    if (!GS) {
+      body.innerHTML = '<div class="gg-set" data-ggt-preserve="1"><p class="gg-set-note">Settings are loading, try again in a moment.</p></div>';
+      return;
+    }
+    var st = GS.get();
+    var curUser = (GA && GA.currentUsername && GA.currentUsername()) || "";
+    var signedIn = !!(GA && GA.usesOnlineAccounts && GA.usesOnlineAccounts() && GA.isSignedIn && GA.isSignedIn());
+
+    var swatches = GS.PRESETS.map(function (p) {
+      var on = st.themeColor === p.color.toLowerCase();
+      return '<button type="button" class="gg-swatch' + (on ? " on" : "") + '" data-color="' + esc(p.color) + '" title="' + esc(p.name) + '">' +
+        '<i style="background:' + esc(p.color) + '"></i><span>' + esc(p.name) + '</span></button>';
+    }).join("");
+
+    body.innerHTML =
+      '<div class="gg-set">' +
+        '<div class="gg-set-head"><h2>Settings</h2><p>Saved automatically for your browser.</p></div>' +
+        '<div class="gg-set-grid">' +
+
+          '<section class="gg-set-card">' +
+            '<h3>Sound &amp; Music Volume</h3>' +
+            '<p class="gg-set-sub">Controls volume across the hub and games.</p>' +
+            '<div class="gg-vol-row">' +
+              '<div class="gg-vol-top"><label for="gg-set-sfx">Sound Effects</label><strong id="gg-set-sfx-val">' + st.sfxVolume + '%</strong></div>' +
+              '<div class="gg-vol-ctrl">' +
+                '<input id="gg-set-sfx" type="range" min="0" max="100" step="1" value="' + st.sfxVolume + '">' +
+                '<button type="button" class="gg-set-btn" id="gg-set-sfx-mute">' + (st.sfxVolume === 0 ? "Unmute" : "Mute") + '</button>' +
+                '<button type="button" class="gg-set-btn" id="gg-set-sfx-test">Test</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="gg-vol-row">' +
+              '<div class="gg-vol-top"><label for="gg-set-mus">Music</label><strong id="gg-set-mus-val">' + st.musicVolume + '%</strong></div>' +
+              '<div class="gg-vol-ctrl">' +
+                '<input id="gg-set-mus" type="range" min="0" max="100" step="1" value="' + st.musicVolume + '">' +
+                '<button type="button" class="gg-set-btn" id="gg-set-mus-mute">' + (st.musicVolume === 0 ? "Unmute" : "Mute") + '</button>' +
+                '<button type="button" class="gg-set-btn" id="gg-set-mus-test">Test</button>' +
+              '</div>' +
+            '</div>' +
+          '</section>' +
+
+          '<section class="gg-set-card">' +
+            '<h3>Theme Color</h3>' +
+            '<p class="gg-set-sub">Pick a preset or choose any custom accent color.</p>' +
+            '<div class="gg-swatches" id="gg-set-swatches">' + swatches + '</div>' +
+            '<div class="gg-color-custom">' +
+              '<label for="gg-set-color">Custom color</label>' +
+              '<input id="gg-set-color" type="color" value="' + esc(st.themeColor) + '">' +
+              '<span class="gg-color-hex" id="gg-set-hex">' + esc(st.themeColor.toUpperCase()) + '</span>' +
+              '<button type="button" class="gg-set-btn" id="gg-set-color-reset">Reset</button>' +
+            '</div>' +
+          '</section>' +
+
+          '<section class="gg-set-card">' +
+            '<h3>Change Username</h3>' +
+            '<p class="gg-set-sub">Your XP, friends, messages, and shop items stay on your account.</p>' +
+            (signedIn
+              ? '<div class="gg-user-cur">Current username: <strong id="gg-set-cur-user">' + esc(curUser || "Player") + '</strong></div>' +
+                '<form class="gg-user-form" id="gg-set-user-form">' +
+                  '<input type="text" id="gg-set-new-user" autocomplete="username" maxlength="20" placeholder="New username (3-20 letters, numbers, _)" required>' +
+                  '<input type="password" id="gg-set-user-pass" autocomplete="current-password" placeholder="Current password (to confirm)" required>' +
+                  '<div class="gg-user-actions">' +
+                    '<button type="submit" class="gg-set-primary" id="gg-set-user-save">Save username</button>' +
+                    '<span class="gg-set-status" id="gg-set-user-msg" role="status" aria-live="polite"></span>' +
+                  '</div>' +
+                '</form>'
+              : '<p class="gg-set-note">Sign in to an online account to change your username.</p>') +
+          '</section>' +
+
+          '<section class="gg-set-card">' +
+            '<h3>Message Notifications</h3>' +
+            '<p class="gg-set-sub">Stop new message popups on the hub and in games. You can still read messages in the Messages tab.</p>' +
+            '<label class="gg-toggle">' +
+              '<input type="checkbox" id="gg-set-mute-msg"' + (st.muteMessages ? " checked" : "") + '>' +
+              '<span class="gg-toggle-track"><i></i></span>' +
+              '<span class="gg-toggle-txt">Mute message notifications</span>' +
+            '</label>' +
+          '</section>' +
+
+        '</div>' +
+      '</div>';
+
+    var sfxIn = body.querySelector("#gg-set-sfx");
+    var sfxVal = body.querySelector("#gg-set-sfx-val");
+    var sfxMute = body.querySelector("#gg-set-sfx-mute");
+    var sfxTest = body.querySelector("#gg-set-sfx-test");
+    var musIn = body.querySelector("#gg-set-mus");
+    var musVal = body.querySelector("#gg-set-mus-val");
+    var musMute = body.querySelector("#gg-set-mus-mute");
+    var musTest = body.querySelector("#gg-set-mus-test");
+    var lastSfx = st.sfxVolume || 100;
+    var lastMus = st.musicVolume || 100;
+
+    function syncAudioUi(s) {
+      sfxIn.value = String(s.sfxVolume);
+      sfxVal.textContent = s.sfxVolume + "%";
+      sfxMute.textContent = s.sfxVolume === 0 ? "Unmute" : "Mute";
+      if (s.sfxVolume > 0) lastSfx = s.sfxVolume;
+      musIn.value = String(s.musicVolume);
+      musVal.textContent = s.musicVolume + "%";
+      musMute.textContent = s.musicVolume === 0 ? "Unmute" : "Mute";
+      if (s.musicVolume > 0) lastMus = s.musicVolume;
+    }
+    sfxIn.addEventListener("input", function () { syncAudioUi(GS.set({ sfxVolume: Number(sfxIn.value) })); });
+    musIn.addEventListener("input", function () { syncAudioUi(GS.set({ musicVolume: Number(musIn.value) })); });
+    sfxMute.addEventListener("click", function () {
+      var cur = GS.get().sfxVolume;
+      syncAudioUi(GS.set({ sfxVolume: cur === 0 ? (lastSfx || 100) : 0 }));
+    });
+    musMute.addEventListener("click", function () {
+      var cur = GS.get().musicVolume;
+      syncAudioUi(GS.set({ musicVolume: cur === 0 ? (lastMus || 100) : 0 }));
+    });
+    sfxTest.addEventListener("click", function () { GS.testSound(); });
+    musTest.addEventListener("click", function () { GS.testMusic(); });
+
+    var swatchesEl = body.querySelector("#gg-set-swatches");
+    var colorIn = body.querySelector("#gg-set-color");
+    var hexEl = body.querySelector("#gg-set-hex");
+    var resetBtn = body.querySelector("#gg-set-color-reset");
+    function syncColorUi(hex) {
+      colorIn.value = hex;
+      hexEl.textContent = hex.toUpperCase();
+      swatchesEl.querySelectorAll(".gg-swatch").forEach(function (btn) {
+        btn.classList.toggle("on", (btn.getAttribute("data-color") || "").toLowerCase() === hex.toLowerCase());
+      });
+    }
+    swatchesEl.addEventListener("click", function (e) {
+      var btn = e.target.closest(".gg-swatch");
+      if (!btn) return;
+      var c = btn.getAttribute("data-color");
+      if (c) syncColorUi(GS.set({ themeColor: c }).themeColor);
+    });
+    colorIn.addEventListener("input", function () { syncColorUi(GS.set({ themeColor: colorIn.value }).themeColor); });
+    resetBtn.addEventListener("click", function () { syncColorUi(GS.set({ themeColor: GS.DEFAULTS.themeColor }).themeColor); });
+
+    var muteMsgIn = body.querySelector("#gg-set-mute-msg");
+    muteMsgIn.addEventListener("change", function () { GS.set({ muteMessages: muteMsgIn.checked }); });
+
+    var userForm = body.querySelector("#gg-set-user-form");
+    if (userForm) {
+      var newUserIn = body.querySelector("#gg-set-new-user");
+      var passIn = body.querySelector("#gg-set-user-pass");
+      var saveBtn = body.querySelector("#gg-set-user-save");
+      var msgEl = body.querySelector("#gg-set-user-msg");
+      var curUserEl = body.querySelector("#gg-set-cur-user");
+      userForm.addEventListener("submit", function (e) {
+        e.preventDefault();
+        msgEl.className = "gg-set-status";
+        msgEl.textContent = "";
+        saveBtn.disabled = true;
+        saveBtn.textContent = "Saving...";
+        GA.changeUsername(newUserIn.value, passIn.value).then(function (res) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Save username";
+          curUserEl.textContent = res.username;
+          newUserIn.value = "";
+          passIn.value = "";
+          msgEl.className = "gg-set-status ok";
+          msgEl.textContent = "Username updated to " + res.username + ".";
+        }).catch(function (err) {
+          saveBtn.disabled = false;
+          saveBtn.textContent = "Save username";
+          msgEl.className = "gg-set-status err";
+          msgEl.textContent = (err && err.message) ? err.message : "Could not change username.";
+        });
+      });
+    }
+  }
+
   var ov;
   function setupNav() {
     ov = document.createElement("div"); ov.className = "cd-ov"; ov.hidden = true;
@@ -557,7 +731,7 @@
     ov.querySelector(".x").onclick = closeOv;
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !ov.hidden) closeOv(); });
     var nav = document.getElementById("navlinks");
-    var tabs = [["Games", "games"], ["Season Pass", "games/pass/index.html"], ["Leaderboard", "games/leaderboard/index.html"], ["Online", "online"], ["Friends", "games/friends/index.html"], ["Messages", "games/messages/index.html"], ["Shop", "shop"]];
+    var tabs = [["Games", "games"], ["Season Pass", "games/pass/index.html"], ["Leaderboard", "games/leaderboard/index.html"], ["Online", "online"], ["Friends", "games/friends/index.html"], ["Messages", "games/messages/index.html"], ["Shop", "shop"], ["Settings", "settings"]];
     var GA = window.GrokAuth, uid = GA && GA.currentUid && GA.currentUid();
     var email = ""; try { email = (firebase.auth().currentUser || {}).email || ""; } catch (e) {}
     nav.innerHTML = tabs.map(function (t, i) { return '<button type="button" data-tab="' + esc(t[1]) + '"' + (i === 0 ? ' class="on"' : "") + '>' + t[0] + "</button>"; }).join("");
@@ -602,6 +776,7 @@
     ov.classList.remove("cd-show");
     setTimeout(function () { if (!ov.hidden) ov.classList.add("cd-show"); }, 120);
     if (k === "shop") { full.hidden = true; renderShop(body); }
+    else if (k === "settings") { full.hidden = true; renderSettings(body); }
     else if (k === "online") {
       full.hidden = true;
       if (panel) { panel.classList.add("cd-in-ov"); body.appendChild(panel); }
