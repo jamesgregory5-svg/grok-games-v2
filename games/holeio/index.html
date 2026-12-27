@@ -592,7 +592,9 @@ function drawHole(g, h) {
   var cosmetic=h===me?shopCosmetic('holeskin'):null;
   if(cosmetic){
     g.save();
-    if(cosmetic==='ho-donut'){
+    var customHole={"ho-crimson":["#f43f5e","#fda4af"],"ho-ice":["#38bdf8","#e0f2fe"],"ho-emerald":["#10b981","#a7f3d0"],"ho-gold":["#eab308","#fef08a"]}[cosmetic];
+    if(customHole){g.strokeStyle=customHole[0];g.shadowColor=customHole[0];g.shadowBlur=12;g.lineWidth=Math.max(4,r*.2);g.beginPath();g.arc(h.x,h.y,r*1.05,0,TAU);g.stroke();g.fillStyle=customHole[1];for(var hi2=0;hi2<8;hi2++){var ha2=time+hi2*TAU/8;g.beginPath();g.arc(h.x+Math.cos(ha2)*r*1.08,h.y+Math.sin(ha2)*r*1.08,Math.max(2,r*.1),0,TAU);g.fill();}}
+    else if(cosmetic==='ho-donut'){
       g.strokeStyle='#c98242';g.lineWidth=Math.max(6,r*.32);g.beginPath();g.arc(h.x,h.y,r*1.08,0,TAU);g.stroke();
       g.strokeStyle='#f472b6';g.lineWidth=Math.max(4,r*.22);g.beginPath();g.arc(h.x,h.y,r*1.08,0,TAU);g.stroke();
       for(var di=0;di<12;di++){var da=di*TAU/12;g.strokeStyle=['#fff','#fde047','#67e8f9'][di%3];g.lineWidth=Math.max(1.5,r*.05);g.beginPath();g.moveTo(h.x+Math.cos(da)*r*1.03,h.y+Math.sin(da)*r*1.03);g.lineTo(h.x+Math.cos(da+.08)*r*1.14,h.y+Math.sin(da+.08)*r*1.14);g.stroke();}

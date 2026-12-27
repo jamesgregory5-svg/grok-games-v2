@@ -243,7 +243,9 @@ h1{font-size:28px;letter-spacing:.14em;margin:0 0 8px}
     var cosmeticFood=shopCosmetic('snakefood');
     if(cosmeticFood){
       ctx.save();ctx.translate(cx,cy);
-      if(cosmeticFood==='sf-donut'){
+      var customFood={"sf-cherry":"🍒","sf-strawberry":"🍓","sf-cookie":"🍪","sf-gem":"💎"}[cosmeticFood];
+      if(customFood){GrokShop.emoji(ctx,customFood,0,0,cell*.9);}
+      else if(cosmeticFood==='sf-donut'){
         ctx.fillStyle='#c98242';ctx.beginPath();ctx.arc(0,0,cell*.38,0,Math.PI*2);ctx.fill();
         ctx.fillStyle='#f472b6';ctx.beginPath();ctx.arc(0,-cell*.03,cell*.32,0,Math.PI*2);ctx.fill();
         ctx.fillStyle=shopCosmetic('snakeboard')==='sb-desert'?'#e7c88f':shopCosmetic('snakeboard')==='sb-night'?'#1e293b':'#97c85a';
@@ -289,8 +291,9 @@ h1{font-size:28px;letter-spacing:.14em;margin:0 0 8px}
 
   function drawSnake(L,p,grow){
     var cosmeticSnake=shopCosmetic('snakeskin');
-    var SNAKE=cosmeticSnake==='sn-caterpillar'?'#a3e635':cosmeticSnake==='sn-robot'?'#cbd5e1':'#3a86ff';
-    var SNAKE_EDGE=cosmeticSnake==='sn-caterpillar'?'#3f6212':cosmeticSnake==='sn-robot'?'#475569':'#1f64d0';
+    var customSnake={"sn-crimson":["#f43f5e","#881337"],"sn-gold":["#facc15","#a16207"],"sn-ice":["#7dd3fc","#0369a1"],"sn-purple":["#c084fc","#6b21a8"]}[cosmeticSnake];
+    var SNAKE=customSnake?customSnake[0]:cosmeticSnake==='sn-caterpillar'?'#a3e635':cosmeticSnake==='sn-robot'?'#cbd5e1':'#3a86ff';
+    var SNAKE_EDGE=customSnake?customSnake[1]:cosmeticSnake==='sn-caterpillar'?'#3f6212':cosmeticSnake==='sn-robot'?'#475569':'#1f64d0';
     const pts=visPoints(p,grow).map(q=>cellCenter(q.x,q.y,L));
     if(!pts.length)return;
     const width=L.cell*0.86;
@@ -355,10 +358,11 @@ h1{font-size:28px;letter-spacing:.14em;margin:0 0 8px}
 
   function drawBoard(L){
     var cosmeticBoard=shopCosmetic('snakeboard');
-    var GRASS_A=cosmeticBoard==='sb-desert'?'#e7c88f':cosmeticBoard==='sb-night'?'#1e293b':'#97c85a';
-    var GRASS_B=cosmeticBoard==='sb-desert'?'#dcb97c':cosmeticBoard==='sb-night'?'#172033':'#87b84e';
-    var WALL=cosmeticBoard==='sb-desert'?'#a16207':cosmeticBoard==='sb-night'?'#4338ca':'#4a7a32';
-    var WALL_IN=cosmeticBoard==='sb-desert'?'#854d0e':cosmeticBoard==='sb-night'?'#312e81':'#3e6a2a';
+    var customBoard={"sb-crimson":["#4c0519","#3f0414","#be123c","#881337"],"sb-ice":["#bae6fd","#7dd3fc","#0369a1","#0c4a6e"],"sb-candy":["#fbcfe8","#f9a8d4","#a21caf","#86198f"]}[cosmeticBoard];
+    var GRASS_A=customBoard?customBoard[0]:cosmeticBoard==='sb-desert'?'#e7c88f':cosmeticBoard==='sb-night'?'#1e293b':'#97c85a';
+    var GRASS_B=customBoard?customBoard[1]:cosmeticBoard==='sb-desert'?'#dcb97c':cosmeticBoard==='sb-night'?'#172033':'#87b84e';
+    var WALL=customBoard?customBoard[2]:cosmeticBoard==='sb-desert'?'#a16207':cosmeticBoard==='sb-night'?'#4338ca':'#4a7a32';
+    var WALL_IN=customBoard?customBoard[3]:cosmeticBoard==='sb-desert'?'#854d0e':cosmeticBoard==='sb-night'?'#312e81':'#3e6a2a';
     const {w,pad,cell}=L;
     ctx.fillStyle=WALL;
     ctx.fillRect(0,0,w,w);

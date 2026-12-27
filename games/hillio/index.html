@@ -666,8 +666,8 @@ const meatMat = new THREE.MeshStandardMaterial({ color: 0x7a0a12, roughness: 0.4
 const boneMat = new THREE.MeshStandardMaterial({ color: 0xefe6d0, roughness: 0.6 });
 const particles = [], gibs = [];
 // v2.4.29 XP Shop: fighter aura ring and KO burst color (visual only)
-const SHOP_AURA = { "ha-gold": 0xf5c542, "ha-crimson": 0xef3b4c, "ha-purple": 0xb026ff };
-const SHOP_KO = { "hk-gold": 0xf5c542, "hk-plasma": 0x22e6ff };
+const SHOP_AURA = { "ha-emerald": 0x22c55e, "ha-ice": 0x67e8f9, "ha-orange": 0xf97316, "ha-pink": 0xf472b6,  "ha-gold": 0xf5c542, "ha-crimson": 0xef3b4c, "ha-purple": 0xb026ff };
+const SHOP_KO = { "hk-crimson": 0xf43f5e, "hk-emerald": 0x34d399, "hk-purple": 0xc084fc,  "hk-gold": 0xf5c542, "hk-plasma": 0x22e6ff };
 function shopEq(slot) { try { return window.GrokShop ? GrokShop.equippedId(slot) : null; } catch (e) { return null; } }
 let auraMesh = null;
 function shopAura() {

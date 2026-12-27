@@ -1115,7 +1115,12 @@ function drawAnimalShaded(g, a, t) {
   if (cosmeticSkin) {
     artCx.save(); artCx.globalCompositeOperation='source-atop';
     var cr=a.r; artCx.translate(px/2,px/2);
-    if(cosmeticSkin==='dp-zebra'){
+    var customDeep={"dp-crimson":{"a":"#e11d48","b":"#881337","d":"#fecdd3","pat":"dots"},"dp-tiger":{"a":"#f97316","b":"#c2410c","d":"#1c1917","pat":"stripe"},"dp-ice":{"a":"#bae6fd","b":"#0284c7","d":"#f0f9ff","pat":"dots"},"dp-emerald":{"a":"#34d399","b":"#065f46","d":"#a7f3d0","pat":"stripe"},"dp-coral":{"a":"#fb7185","b":"#f97316","d":"#fff7ed","pat":"dots"}}[cosmeticSkin];
+    if(customDeep){
+      artCx.globalAlpha=.78;var customGrad=artCx.createLinearGradient(0,-cr,0,cr);customGrad.addColorStop(0,customDeep.a);customGrad.addColorStop(1,customDeep.b);
+      artCx.fillStyle=customGrad;artCx.fillRect(-px/2,-px/2,px,px);artCx.fillStyle=customDeep.d;
+      for(var di2=-3;di2<=3;di2++){if(customDeep.pat==='stripe'){artCx.fillRect(di2*cr*.5,-cr*2,cr*.16,cr*4);}else{for(var dj2=-1;dj2<=1;dj2++){artCx.beginPath();artCx.arc(di2*cr*.45+(dj2%2)*cr*.2,dj2*cr*.45,Math.max(1,cr*.1),0,TAU);artCx.fill();}}}
+    }else if(cosmeticSkin==='dp-zebra'){
       artCx.fillStyle='rgba(250,250,250,.65)';artCx.fillRect(-px/2,-px/2,px,px);
       artCx.fillStyle='#18181b';
       for(var zi=-4;zi<=4;zi++){artCx.beginPath();artCx.moveTo(zi*cr*.48-cr*.12,-cr*2);artCx.lineTo(zi*cr*.48+cr*.12,-cr*2);artCx.lineTo(zi*cr*.48+cr*.35,cr*2);artCx.lineTo(zi*cr*.48+cr*.1,cr*2);artCx.closePath();artCx.fill();}
@@ -1464,7 +1469,9 @@ function drawAnimals() {
     if(a.isMe && shopCosmetic('deephat')){
       var dh=shopCosmetic('deephat'),dr=a.r;
       ctx.save();ctx.translate(dr*.1,-dr*.85);
-      if(dh==='dph-top'){
+      var customHat={"dph-crown":"👑","dph-gem":"💎","dph-star":"⭐","dph-shell":"🐚"}[dh];
+      if(customHat){GrokShop.emoji(ctx,customHat,0,-dr*.3,dr*.95);}
+      else if(dh==='dph-top'){
         ctx.fillStyle='#18181b';ctx.strokeStyle='#e5e7eb';ctx.lineWidth=Math.max(1,dr*.06);
         ctx.fillRect(-dr*.35,-dr*.7,dr*.7,dr*.7);ctx.strokeRect(-dr*.35,-dr*.7,dr*.7,dr*.7);
         ctx.fillStyle='#dc2626';ctx.fillRect(-dr*.35,-dr*.2,dr*.7,dr*.13);

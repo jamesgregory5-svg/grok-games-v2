@@ -3028,7 +3028,7 @@ function custC(){return G.cust||(G.cust=custGet())}
 function custBallRGB(){return BALL_COLS[custC().ball]||[1,1,1]}
 function custTrailOn(){return !!custC().trail}
 function custTrailLen(){return TRAIL_LEN[custC().tlen]||1e9}
-const SHOP_TRAIL={"tr-cyan":[.13,.9,1],"tr-gold":[.96,.77,.26],"tr-green":[.22,1,.08],"tr-magenta":[1,.17,.84]};/* v2.4.29 XP Shop trail colors */
+const SHOP_TRAIL={"tr-crimson":[0.96,0.25,0.37],"tr-orange":[0.98,0.57,0.24],"tr-purple":[0.65,0.55,0.98],"tr-white":[0.97,0.98,0.99],"tr-pink":[0.98,0.66,0.83],"tr-cyan":[.13,.9,1],"tr-gold":[.96,.77,.26],"tr-green":[.22,1,.08],"tr-magenta":[1,.17,.84]};/* v2.4.29 XP Shop trail colors */
 function custTrailRGB(){try{const id=window.GrokShop&&GrokShop.equippedId("tourtrail");if(id&&SHOP_TRAIL[id])return SHOP_TRAIL[id]}catch(e){}return TRAIL_COLS[custC().tcol]||[1,.55,.15]}
 function showCustom(){const o=custC();const sw=(id,list,cur,fn)=>`<div class="seg" id="${id}" style="flex-wrap:wrap">${list.map(k=>`<button style="flex:1 1 22%" data-v="${k}" class="${k===cur?'sel':''}">${fn?fn(k):k[0].toUpperCase()+k.slice(1)}</button>`).join('')}</div>`;
   const dot=(c)=>{const v=BALL_COLS[c];return `<span style="display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px;border:1px solid #888;background:rgb(${v.map(x=>Math.round(x*255)).join(',')})"></span>${c[0].toUpperCase()+c.slice(1)}`};

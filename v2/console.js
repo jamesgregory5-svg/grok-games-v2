@@ -514,7 +514,7 @@
         return '<div class="gs-catgroup"><span>' + esc(sec[0]) + '</span>' + sec[1].map(function (c) {
           var count = S.ITEMS.filter(function (it) {
             if (c[0] === "all") return true;
-            if (c[0] === "new") return !!it.extra;
+            if (c[0] === "new") return !!it.latest;
             if (c[0] === "owned") return S.owns(it.id);
             return it.cat === c[0];
           }).length;
@@ -528,7 +528,7 @@
         if (ownedOnly.checked && !S.owns(it.id)) return false;
         if (q) return (it.name + " " + (it.desc || "") + " " + (names[it.cat] || "") + " " + (slotNames[it.slot] || it.slot)).toLowerCase().indexOf(q) >= 0;
         if (shopCat === "all") return true;
-        if (shopCat === "new") return !!it.extra;
+        if (shopCat === "new") return !!it.latest;
         if (shopCat === "owned") return S.owns(it.id);
         return it.cat === shopCat;
       });

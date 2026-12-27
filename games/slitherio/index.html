@@ -724,7 +724,7 @@ function drawSnake(g, s, vx0, vy0, vx1, vy1) {
     var ox = s.x + ex * r * 0.35 + px * r * 0.5 * e, oy = s.y + ey * r * 0.35 + py * r * 0.5 * e;
     g.save(); g.translate(ox, oy); g.rotate(s.a); g.drawImage(eyeSprite, -es, -es, es * 2, es * 2); g.restore();
   }
-  if (s === me && shopCosmetic('slitherhat')) { var hatId=shopCosmetic('slitherhat'); GrokShop.emoji(g, hatId==='slh-party' ? '🎉' : hatId==='slh-halo' ? '💫' : '👑', s.x, s.y-r*1.65, r*1.8); }
+  if (s === me && shopCosmetic('slitherhat')) { var hatId=shopCosmetic('slitherhat'); GrokShop.emoji(g, ({"slh-fire":"🔥","slh-flower":"🌹","slh-star":"⭐","slh-wizard":"🧙"})[hatId] || (hatId==='slh-party' ? '🎉' : hatId==='slh-halo' ? '💫' : '👑'), s.x, s.y-r*1.65, r*1.8); }
   if (dying) { g.restore(); return; }
   // name
   if (s !== me) { g.fillStyle = "rgba(255,255,255,.75)"; g.font = "bold " + Math.round(13 / cam.z + 4) + "px sans-serif"; g.textAlign = "center"; g.fillText(s.name, s.x, s.y - r - 10); }

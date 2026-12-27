@@ -660,8 +660,8 @@ input,select,textarea{background:#0b1220!important;color:#f1f5f9!important;borde
 
 /* v2.4.29 XP Shop: table felt and card back cosmetics */
 (function () {
-  var FELT = { "cf-navy": ["#142a55", "#0d1d3d", "#071024"], "cf-crimson": ["#6e1424", "#4c0d19", "#2a060d"], "cf-gold": ["#7a5a16", "#57400e", "#2e2106"] };
-  var BACK = { "cb-gold": "repeating-linear-gradient(45deg,#c9a13b 0 6px,#8a6a1c 6px 12px)", "cb-synth": "repeating-linear-gradient(45deg,#b026ff 0 6px,#22e6ff 6px 12px)" };
+  var FELT = { "cf-purple": ["#581c87","#3e145f","#230b36"], "cf-ocean": ["#115e59","#0c423e","#072624"], "cf-black": ["#333333","#242424","#141414"], "cf-forest": ["#365314","#263a0e","#162108"],  "cf-navy": ["#142a55", "#0d1d3d", "#071024"], "cf-crimson": ["#6e1424", "#4c0d19", "#2a060d"], "cf-gold": ["#7a5a16", "#57400e", "#2e2106"] };
+  var BACK = { "cb-crimson": "repeating-linear-gradient(45deg,#9f1239 0 6px,#4c0519 6px 12px)", "cb-emerald": "repeating-linear-gradient(45deg,#047857 0 6px,#064e3b 6px 12px)", "cb-ice": "repeating-linear-gradient(45deg,#0284c7 0 6px,#0c4a6e 6px 12px)", "cb-sunset": "repeating-linear-gradient(45deg,#c2410c 0 6px,#9d174d 6px 12px)",  "cb-gold": "repeating-linear-gradient(45deg,#c9a13b 0 6px,#8a6a1c 6px 12px)", "cb-synth": "repeating-linear-gradient(45deg,#b026ff 0 6px,#22e6ff 6px 12px)" };
   function apply() {
     var S = window.GrokShop; if (!S) return;
     var f = S.equippedId("felt"), b = S.equippedId("back"), st = document.getElementById("gs-casino-css");
