@@ -4,6 +4,7 @@
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
 <script src="../../bot-chat.js"></script>
+<script src="../../bot-lines.js"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Grok Casino</title>
@@ -1633,8 +1634,17 @@ function selfTest() {
 
   function aiDecide(p) {
     const hs = handStrength(p.hole, board);
-    const st = STYLE_MOD[p.style] || STYLE_MOD.loose;
-    const strength = Math.max(0.01, Math.min(0.99, hs + (rand() - 0.5) * 0.1));
+    const st0 = STYLE_MOD[p.style] || STYLE_MOD.loose;
+    const diff = pkDiff();
+    const pers = pkPers(p);
+    const st = { play: st0.play, agg: st0.agg, bluff: st0.bluff };
+    let noise = 0.1;
+    if (diff === "easy") { noise = 0.34; st.play -= 0.12; }
+    if (diff === "hard") { noise = 0.04; st.play += 0.04; }
+    if (pers === "dumbass") { noise += 0.22; st.play -= 0.08; }
+    if (pers === "asshole") { st.agg = Math.min(0.95, st.agg + 0.28); st.bluff = Math.min(0.55, st.bluff + 0.12); }
+    if (pers === "goodboy") { st.agg = Math.max(0.15, st.agg - 0.08); }
+    const strength = Math.max(0.01, Math.min(0.99, hs + (rand() - 0.5) * noise));
     const callAmt = toCall(p);
     const pot = potSize();
     const callOdds = callAmt <= 0 ? 0 : callAmt / (pot + callAmt);
@@ -1665,6 +1675,23 @@ function selfTest() {
     }
     if (p.stack <= callAmt) return { type: "allin", target: maxRaiseTo(p) };
     return { type: "call" };
+  }
+
+
+  function pkMaybeMistake(p, act) {
+    const diff = pkDiff();
+    const pers = pkPers(p);
+    let chance = diff === "easy" ? 0.22 : diff === "hard" ? 0.03 : 0.08;
+    if (pers === "dumbass") chance += 0.18;
+    if (pers === "asshole") chance *= 0.7;
+    if (Math.random() > chance) return act;
+    const l = legalFor(p);
+    const opts = [];
+    if (l.check) opts.push({ type: "check" });
+    if (l.call) opts.push({ type: "call" });
+    if (l.fold) opts.push({ type: "fold" });
+    if (!opts.length) return act;
+    return opts[randInt(opts.length)];
   }
 
   function legalFor(p) {
@@ -1711,7 +1738,7 @@ function selfTest() {
     else if (p.remote) act = await waitRemote(p);
     else {
       await delay(PACE.aiMin + randInt(PACE.aiMax - PACE.aiMin));
-      act = aiDecide(p);
+      act = pkMaybeMistake(p, aiDecide(p));
     }
     act = sanitizeAct(p, act);
     applyAction(p, act);
@@ -1792,6 +1819,7 @@ function selfTest() {
     currentBet = Math.max(...players.map((p) => p.streetBet));
     minRaise = bb;
     log("Hand " + handNo + " — blinds " + money(sb) + "/" + money(bb) + ".");
+    pkMaybeOpener();
     render();
     await delay(600);
     for (let r = 0; r < 2; r++) {
@@ -1856,6 +1884,7 @@ function selfTest() {
       lastWinners = [w];
       handResult = { kind: "fold", pot, winners: [w], pots: [{ amount: pot, winners: [w], name: null, details: [], folded: true }] };
       log(w.name + " wins " + money(pot) + ", everyone folded.");
+      pkEventChat(pkIsBot(w) ? "win" : "lose", pkIsBot(w) ? w : null);
     } else {
       revealed = true;
       render();
@@ -1872,6 +1901,7 @@ function selfTest() {
       lastWinners = awarded.results.reduce((a, r) => a.concat(r.winners), []);
       handResult = { kind: "showdown", pot, pots: awarded.results, returned: awarded.returned };
       log(resultText);
+      { const wb = (lastWinners || []).find(pkIsBot); pkEventChat(wb ? "win" : "lose", wb || null); }
     }
     updatePeak();
     if (human && !online) Casino.set(human.stack);
@@ -1946,6 +1976,7 @@ function selfTest() {
         <div class="brand-row"><span class="mark" aria-hidden="true"></span><h1>HOLD'EM</h1></div>
         <p class="lead">Play against CPUs, or open an online table for 2–6 friends.</p>
         <div class="pk-modes">
+          <div class="pk-diff" id="pk-diff" style="display:flex;gap:6px;justify-content:center;align-items:center;flex-wrap:wrap"><span class="fine">CPU difficulty</span><button type="button" class="btn" data-d="easy">Easy</button><button type="button" class="btn" data-d="normal">Normal</button><button type="button" class="btn" data-d="hard">Hard</button></div>
           <button class="btn primary" id="pk-cpu">Play vs CPUs</button>
           <button class="btn" id="pk-create">Create online table</button>
           <div class="pk-err" id="pk-err">${pkEsc(err || "")}</div>
@@ -1953,6 +1984,12 @@ function selfTest() {
         <p class="fine">Each player brings their own XP to the table. Wins and losses change your Season XP.</p>
       </div>`;
     el("pk-cpu").onclick = () => playRun();
+    (function () {
+      const box = el("pk-diff"); if (!box) return;
+      const paint = () => { const d = window.GrokBotLines ? GrokBotLines.getDiff("gg.diff.poker") : "normal"; box.querySelectorAll("button").forEach((b) => { b.style.outline = b.getAttribute("data-d") === d ? "2px solid #4FC3F7" : ""; }); };
+      box.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (window.GrokBotLines) GrokBotLines.setDiff("gg.diff.poker", b.getAttribute("data-d")); paint(); };
+      paint();
+    })();
     el("pk-create").onclick = () => onlineCreate().catch((e) => renderModes(e.message || String(e)));
     pkAutoJoin();
   }
@@ -2307,50 +2344,94 @@ function selfTest() {
     clearTimeout(pkBotReplyTimer);
     pkBotReplyTimer = setTimeout(() => {
       if (screen !== "playing" || !players.includes(bot)) return;
-      pkChatShow(bot.id, pkBotReply(text, bot));
+      const said = pkBotReply(text, bot);
+      pkChatShow(bot.id, said);
       const others = players.filter((p) => pkIsBot(p) && p !== bot);
-      if (others.length && Math.random() < 0.35) {
+      if (others.length && window.GrokBotLines && Math.random() < 0.4) {
         const b2 = others[randInt(others.length)];
-        setTimeout(() => { if (screen === "playing" && players.includes(b2)) pkChatShow(b2.id, pkBotReply2(text)); }, 1600);
+        setTimeout(() => {
+          if (screen !== "playing" || !players.includes(b2)) return;
+          const said2 = Math.random() < 0.7 ? GrokBotLines.followUp("poker", said, pkPers(b2)) : pkBotReply2(text);
+          pkChatShow(b2.id, said2);
+          const third = others.filter((x) => x !== b2);
+          if (third.length && Math.random() < 0.3) {
+            const b3 = third[randInt(third.length)];
+            setTimeout(() => { if (screen === "playing" && players.includes(b3)) pkChatShow(b3.id, GrokBotLines.followUp("poker", said2, pkPers(b3))); }, 1700 + Math.random() * 900);
+          }
+        }, 1600 + Math.random() * 700);
       }
     }, 900 + Math.random() * 900);
   }
   function pkPick(a) { return a[randInt(a.length)]; }
   function pkStreetWord() { return handOver ? "showdown" : street; }
+  function pkBotIds() { return players.filter(pkIsBot).map((b) => b.id); }
+  function pkPers(bot) { const L = window.GrokBotLines; return L ? L.persona("poker", bot.id, pkBotIds()) : "average"; }
+  function pkDiff() { return window.GrokBotLines ? GrokBotLines.getDiff("gg.diff.poker") : "normal"; }
   function pkBotReply(text, bot) {
-    const low = text.toLowerCase();
-    const pot = money(potSize());
-    const st = pkStreetWord();
-    const myStack = human ? money(human.stack) : "";
-    const bStack = money(bot.stack);
     const BC = window.GrokBotChat;
-    if (BC && BC.isCurse(text)) return BC.clapback("poker", { me: "kid", pot, street: st });
-    if (/\b(bluff\w*|cap|lying|liar|fake)\b/.test(low)) return pkPick(["bluff? call me and find out", "maybe I'm bluffing, maybe I'm not. pay to see", "you think I'm bluffing with " + bStack + " behind? cute", "if it's a bluff, why haven't you called?"]);
-    if (/\b(fold|scared|chicken|coward)\b/.test(low)) return bot.folded ? "I folded, you got me that time" : pkPick(["fold? not with " + bStack + " in front of me", "I'm not folding this one", "you fold first"]);
-    if (/\b(all.?in|shove|jam)\b/.test(low)) return pkPick(["all in? bold. I've got " + bStack, "go all in then, I'll be here", "careful, the " + pot + " pot is getting spicy"]);
-    if (/\b(raise|bet big|rerais)\b/.test(low)) return pkPick(["raise then, let's see it", "a raise on the " + st + "? interesting", "I'll think about your raise"]);
-    if (/\bcall\b/.test(low)) return pkPick(["call if you dare", "calling station vibes lol", "go ahead and call"]);
-    if (/\b(nuts|full house|flush|straight|trips|quads|pair)\b/.test(low)) return pkPick(["the nuts? prove it at showdown", "sure you have it", "we'll see on the river"]);
-    if (/\b(bad beat|rigged|luck\w*|unlucky|cheat\w*|hax|hacks?|bs)\b/.test(low)) return pkPick(["bad beat? that's poker", "not luck, just reads", "the deck doesn't care about your feelings"]);
-    if (/\b(pot|chips|stack|broke|rich)\b/.test(low)) return "pot's " + pot + " right now. you've got " + myStack + ", I've got " + bStack;
-    if (/\b(flop|turn|river|preflop|board)\b/.test(low)) return "we're on the " + st + ", pot's " + pot + ". what's your move?";
-    if (/\b(hi|hey|hello|yo|sup)\b/.test(low)) return pkPick(["hey! good luck at the table", "yo, ready to lose some chips?", "sup. shuffle up and deal"]);
-    if (/\b(gg|nice hand|good hand|well played|wp)\b/.test(low)) return pkPick(["gg! nice hand", "good one, run it back", "thanks, you too"]);
-    if (/\b(noob|easy|trash|bad|weak|terrible)\b/.test(low)) return pkPick(["easy? then take the " + pot + " pot", "talk is cheap, chips aren't", "we'll see who's bad at showdown"]);
-    if (/\?/.test(low)) {
-      if (/\bwho\b/.test(low)) return "I'm " + bot.name + ". remember the name when I take your chips";
-      if (/\bwhat\b/.test(low)) return "what's happening? pot's " + pot + " on the " + st;
-      if (/\bwhy\b/.test(low)) return "why? because that's poker";
-      return pkPick(["hmm, good question", "I'm not telling you my cards", "ask me after the hand"]);
-    }
-    if (/\b(lol|lmao|haha)\b/.test(low)) return pkPick(["lol enjoy it while it lasts", "laugh now"]);
-    return pkPick(["we'll see on the " + st, "interesting. pot's " + pot, "keep talking, I'm watching the board", "mhm. your move"]);
+    if (BC && BC.isCurse(text)) return BC.clapback("poker", { me: "kid", pot: money(potSize()), street: pkStreetWord() });
+    const L = window.GrokBotLines;
+    if (!L) return "lol";
+    const low = text.toLowerCase();
+    let sit = null;
+    if (/\bfold/.test(low)) sit = "fold";
+    else if (/all.?in|shove/.test(low)) sit = "allin";
+    else if (/\braise|bet\b/.test(low)) sit = "raise";
+    return L.reply("poker", text, pkPers(bot), { sit: sit });
   }
   function pkBotReply2(text) {
-    const BC = window.GrokBotChat;
-    if (BC && BC.isCurse(text)) return BC.clapback("poker", { pot: money(potSize()), street: pkStreetWord() });
-    return pkPick(["lol agreed", "drama at the table", "can we just play cards?", "🍿"]);
+    const L = window.GrokBotLines;
+    const bots = players.filter(pkIsBot);
+    const b = bots.length ? bots[randInt(bots.length)] : { id: "x" };
+    if (!L) return "lol";
+    return L.reply("poker", text, pkPers(b), {});
   }
+  let pkLastOpener = 0;
+  function pkMaybeOpener() {
+    if (online && !online.host) return;
+    const bots = players.filter(pkIsBot);
+    if (!bots.length || screen !== "playing") return;
+    if (Date.now() - pkLastOpener < 45000) return;
+    if (Math.random() > 0.28) return;
+    const L = window.GrokBotLines;
+    if (!L) return;
+    pkLastOpener = Date.now();
+    const b = bots[randInt(bots.length)];
+    setTimeout(() => {
+      if (screen !== "playing" || !players.includes(b)) return;
+      pkChatShow(b.id, L.opener("poker", pkPers(b)));
+      const others = bots.filter((x) => x !== b && players.includes(x));
+      if (others.length && Math.random() < 0.45) {
+        const b2 = others[randInt(others.length)];
+        setTimeout(() => {
+          if (screen !== "playing" || !players.includes(b2)) return;
+          const a2 = L.answerOpener(pkPers(b2));
+          pkChatShow(b2.id, a2);
+          const third = others.filter((x) => x !== b2);
+          const b3 = third.length && Math.random() < 0.5 ? third[randInt(third.length)] : (Math.random() < 0.35 ? b : null);
+          if (b3) setTimeout(() => { if (screen === "playing" && players.includes(b3)) pkChatShow(b3.id, L.followUp("poker", a2, pkPers(b3))); }, 1700 + Math.random() * 900);
+        }, 1800 + Math.random() * 1200);
+      }
+    }, 2500 + Math.random() * 4000);
+  }
+  function pkEventChat(sit, who) {
+    const bots = players.filter(pkIsBot);
+    if (!bots.length || Math.random() > 0.32) return;
+    const L = window.GrokBotLines;
+    if (!L) return;
+    const b = who && pkIsBot(who) ? who : bots[randInt(bots.length)];
+    setTimeout(() => {
+      if (!players.includes(b)) return;
+      const said = L.say("poker", sit, pkPers(b), {});
+      pkChatShow(b.id, said);
+      const others = bots.filter((x) => x !== b && players.includes(x));
+      if (others.length && Math.random() < 0.35) {
+        const b2 = others[randInt(others.length)];
+        setTimeout(() => { if (screen === "playing" && players.includes(b2)) pkChatShow(b2.id, L.followUp("poker", said, pkPers(b2))); }, 1700 + Math.random() * 900);
+      }
+    }, 700 + Math.random() * 900);
+  }
+
   setInterval(() => {
     const now = Date.now();
     document.querySelectorAll(".seat .chatbub[data-until]").forEach((b) => { if (+b.getAttribute("data-until") < now) b.remove(); });

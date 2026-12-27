@@ -4,6 +4,7 @@
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
 <script src="../../bot-chat.js"></script>
+<script src="../../bot-lines.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b1a14">
@@ -4246,9 +4247,12 @@ function rvStart(rv){const C=crLoad();if(!C)return;const V=rvVenue(C);const cid=
     C.rvm=C.rvm||{n:0,rec:{}};C.rvm.last=cid;crSave(C);toast('Match vs '+rv,CID[cid].name.replace(/ \(.*\)$/,'')+' · '+crMoney(G.round.rvm.stake)+' on the line',3000)}}
 {const _tl=tnLoad;tnLoad=function(){const r=G.round;if(r&&r.rvm)return null;return _tl()}}
 {const _fr=finishRound;finishRound=function(){const r=G.round;if(!(r&&r.rvm))return _fr.apply(this,arguments);const C=crLoad();const m=r.rvm;const c=CID[r.cid];const par=cpar(c,r.tee).slice(r.start,r.start+r.n).reduce((a,b)=>a+b,0);const tot=r.sc.reduce((a,b)=>a+b,0);
-  const R=tnRng(m.seed);const mu=(CR_BASE[C?C.lvl:0]||0)+CR_TIERS[C?C.tier:0].mu-1.5;const rtp=Math.round(mu+tnGauss(R)*2.6);const mtp=tot-par;const res=mtp<rtp?'W':mtp>rtp?'L':'H';
+  const R=tnRng(m.seed);const mu=(CR_BASE[C?C.lvl:0]||0)+CR_TIERS[C?C.tier:0].mu-1.5;let dAdj=0;try{const di=diffI();dAdj=di<=1?2.2:di===2?0:di<=4?-1.4:-2.4;const BL=window.GrokBotLines;if(BL){const pers=BL.persona('golf',m.rv,CR_RIVALS);if(pers==='dumbass')dAdj+=1.8;if(pers==='asshole')dAdj-=0.8;}}catch(e){}
+  const rtp=Math.round(mu+dAdj+tnGauss(R)*2.6);const mtp=tot-par;const res=mtp<rtp?'W':mtp>rtp?'L':'H';
   if(C){C.rvm=C.rvm||{n:0,rec:{}};C.rvm.n++;const k=C.rvm.rec[m.rv]=C.rvm.rec[m.rv]||[0,0,0];k[res==='W'?0:res==='L'?1:2]++;if(res==='W'){C.cash+=m.stake;C.earn+=m.stake}else if(res==='L')C.cash=Math.max(0,C.cash-Math.round(m.stake/2));
-    rvSend(C,m.rv,rvFmt(res==='W'?rvPick(RV_WIN,m.seed):res==='L'?rvPick(RV_LOSE,m.seed):'A tie? Rematch. Soon.',C,r.cid));crSave(C)}
+    let postMsg=rvFmt(res==='W'?rvPick(RV_WIN,m.seed):res==='L'?rvPick(RV_LOSE,m.seed):'A tie? Rematch. Soon.',C,r.cid);
+    try{const BL=window.GrokBotLines;if(BL&&res!=='H'){const pers=BL.persona('golf',m.rv,CR_RIVALS);postMsg=BL.say('golf',res==='W'?'lose':'win',pers,{});}}catch(e){}
+    rvSend(C,m.rv,postMsg);crSave(C)}
   store('ts.round',null);G.round=null;G.mode='summary';try{$('hud').classList.remove('on');$('next').style.display='none'}catch(e){}
   show('scSetup',`<div class="pn"><div class="hdr"><h2>Match result</h2></div><div style="text-align:center;font:900 26px/1.2 system-ui,sans-serif;color:${res==='W'?'#3fe0b0':res==='L'?'#ff7a6a':'#ffd24a'}">${res==='W'?'You beat '+esc(m.rv)+'!':res==='L'?esc(m.rv)+' wins':'All square'}</div>
   <table style="width:100%;font-size:15px;margin:12px 0"><tr><td>${esc(C?C.name:'You')}</td><td style="text-align:right"><b>${tnFmt(mtp)}</b> (${tot})</td></tr><tr><td>${esc(m.rv)}</td><td style="text-align:right"><b>${tnFmt(rtp)}</b> (${par+rtp})</td></tr></table>
@@ -4489,6 +4493,14 @@ function rvSendMe(C,to,text){const t=String(text||'').trim().slice(0,160);if(!t|
   M.push({f:to,t:reply,d:crDay(),r:0,re:1});while(M.length>80)M.shift();crSave(C);return reply}
 /* v2.4.78: rivals read what you typed and answer it with career context (rank, cash, next course); curse-back */
 function rvSmartReply(C,rv,t,cid){
+  try{
+    const BL=window.GrokBotLines;
+    if(BL && !(window.GrokBotChat && GrokBotChat.isCurse(t))){
+      const intent=BL.intentOf(t);
+      const pers=BL.persona('golf',rv,CR_RIVALS);
+      if(intent && !/\b(rank|ranking|standings|course|money|cash)\b/.test(String(t).toLowerCase())) return BL.reply('golf',t,pers,{});
+    }
+  }catch(e){}
   const s=String(t||'').toLowerCase(), me=C.name||'champ';
   const cn=cid&&typeof CID!=='undefined'&&CID[cid]?CID[cid].name.replace(/ \(.*\)$/,''):'the next event';
   let myPos='',rvPos='';try{const L=crRank(C);const a=L.find(x=>x.me),b=L.find(x=>x.n===rv);if(a)myPos=crOrd(a.pos);if(b)rvPos=crOrd(b.pos)}catch(e){}
@@ -4530,6 +4542,8 @@ function showInbox(){const C=crLoad();if(!C){showCareer();return}
   $('ibB').onclick=showCareer;$('ibCh').onclick=showRivals;
   document.querySelectorAll('.rvTh').forEach(b=>b.onclick=()=>showChat(b.dataset.rv))}
 function showChat(rv){const C=crLoad();if(!C||!CR_RIVALS.includes(rv)){showInbox();return}
+  try{const BL=window.GrokBotLines;const T0=rvThread(C,rv);const last=T0[T0.length-1];const key='gg.golf.open.'+rv;const prev=+(sessionStorage.getItem(key)||0);
+    if(BL&&Date.now()-prev>120000&&Math.random()<0.25&&(!last||last.me)){sessionStorage.setItem(key,String(Date.now()));const pers=BL.persona('golf',rv,CR_RIVALS);rvSend(C,rv,BL.opener('golf',pers));crSave(C);}}catch(e){}
   const T=rvThread(C,rv);T.forEach(m=>{if(!m.me)m.r=1});crSave(C);
   const bubbles=T.length?T.map(m=>`<div style="display:flex;justify-content:${m.me?'flex-end':'flex-start'};margin:6px 0">
     <div style="max-width:82%;background:${m.me?'#1a3a32':'#1b1410'};border:${m.me?'1px solid #2a6a55':'1px solid #5a3a28'};border-radius:12px;padding:8px 10px">

@@ -4,6 +4,7 @@
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
 <script src="../../bot-chat.js"></script>
+<script src="../../bot-lines.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Uno · Grok Games</title>
@@ -177,6 +178,7 @@ input.code{text-transform:uppercase;width:120px;letter-spacing:4px;font-weight:8
       <h2>⚡ Quick Play vs Bots</h2>
       <p>Jump straight into a table with smart bot opponents.</p>
       <div class="row"><span class="muted">Players</span><div class="seg" id="qpCount"><button data-v="2">2</button><button data-v="3">3</button><button data-v="4" class="on">4</button></div></div>
+      <div class="row"><span class="muted">Bot difficulty</span><div class="seg" id="qpDiff"><button data-d="easy">Easy</button><button data-d="normal">Normal</button><button data-d="hard">Hard</button></div></div>
       <div class="opts" id="qpRules"></div>
       <div class="row"><button class="btn pri" id="btnQuick" style="width:100%;padding:12px;font-size:17px">PLAY NOW</button></div>
     </div>
@@ -442,12 +444,58 @@ function apply(g, pi, a, now) {
 }
 
 /* ======================= BOT AI ======================= */
+function botDecideDiff(g, pi) {
+  var p = g.players[pi], list = playableList(g, pi);
+  var diff = unoDiff(), pers = unoPers(pi);
+  var sloppy = diff === "easy" ? 0.45 : diff === "hard" ? 0.04 : 0.15;
+  if (pers === "dumbass") sloppy += 0.3;
+  if (pers === "goodboy") sloppy += 0.03;
+  var forgetUno = diff === "easy" ? 0.3 : diff === "hard" ? 0 : 0.08;
+  if (pers === "dumbass") forgetUno += 0.25;
+  var callUno = p.hand.length === 2 && Math.random() >= forgetUno;
+  if (g.pending > 0 && !list.length) return { t: "draw" };
+  if (!list.length) return (g.drawn && !g.rules.drawUntil) ? { t: "pass" } : { t: "draw" };
+  if (Math.random() < sloppy) {
+    var rc = list[Math.floor(Math.random() * list.length)];
+    var col = isWild(rc) ? (Math.random() < 0.5 ? COLORS[Math.floor(Math.random() * 4)] : bestColor(p, rc.id)) : undefined;
+    return { t: "play", id: rc.id, color: col, uno: callUno };
+  }
+  var base = botDecideCore(g, pi);
+  if (diff === "hard" || pers === "asshole") {
+    var nextI = nextIdx(g, pi, 1), nextP = g.players[nextI];
+    // hard: save wilds while a colored card works, and hit the next player hard if they are close to winning
+    var colored = list.filter(function (c) { return !isWild(c); });
+    if (base.t === "play" && colored.length) {
+      var chosen = list.filter(function (c) { return c.id === base.id; })[0];
+      if (chosen && isWild(chosen) && p.hand.length > 2 && !(nextP.hand.length <= 2)) {
+        var alt = colored.slice().sort(function (a, b) { return cardPoints(b) - cardPoints(a); })[0];
+        base = { t: "play", id: alt.id };
+      }
+    }
+    if (nextP.hand.length <= 2 && g.pending === 0) {
+      var atk = list.filter(function (c) { return c.v === "W4" || c.v === "D" || c.v === "S" || c.v === "R"; });
+      if (atk.length) { var ac = atk.filter(function (c) { return c.v === "W4"; })[0] || atk[0]; base = { t: "play", id: ac.id, color: isWild(ac) ? bestColor(p, ac.id) : undefined }; }
+    }
+    if (pers === "asshole" && g.pending === 0) {
+      var hit = list.filter(function (c) { return c.v === "D" || c.v === "S"; });
+      if (hit.length && Math.random() < 0.45) base = { t: "play", id: hit[0].id };
+    }
+  }
+  base.uno = callUno;
+  return base;
+}
+function botDecideCore(g, pi) {
+  var save = mode; mode = "online";
+  try { return botDecide(g, pi); } finally { mode = save; }
+}
+
 function bestColor(p, excludeId) {
   var cnt = { R: 0, Y: 0, G: 0, B: 0 };
   p.hand.forEach(function (c) { if (c.id !== excludeId && cnt[c.c] != null) cnt[c.c]++; });
   return COLORS.slice().sort(function (a, b) { return cnt[b] - cnt[a]; })[0];
 }
 function botDecide(g, pi) {
+  if (typeof mode !== "undefined" && mode === "local" && g.players[pi].bot) return botDecideDiff(g, pi);
   var p = g.players[pi], list = playableList(g, pi);
   if (g.pending > 0) {
     if (!list.length) return { t: "draw" };
@@ -722,6 +770,7 @@ function localAct(pi, a) {
   var r = apply(G, pi, a, Date.now());
   if (!r.ok && G.v === snap.v) return r;
   diffFx(snap, G); render(); afterChange();
+  try { unoEventChat(snap, G); } catch (e) {}
   return r;
 }
 function afterChange() {
@@ -731,9 +780,10 @@ function afterChange() {
   G.players.forEach(function (q, i) {
     if (q.hand.length === 1 && !q.uno) {
       var catchers = G.players.map(function (x, j) { return j; }).filter(function (j) { return j !== i && G.players[j].bot; });
-      if (catchers.length && Math.random() < 0.7) later(function () { if (G && G.players[i].hand.length === 1 && !G.players[i].uno) localAct(catchers[Math.floor(Math.random() * catchers.length)], { t: "catch", i: i }); }, 1800 + Math.random() * 1800);
+      if (catchers.length && Math.random() < (unoDiff() === "easy" ? 0.3 : unoDiff() === "hard" ? 0.95 : 0.7)) later(function () { if (G && G.players[i].hand.length === 1 && !G.players[i].uno) localAct(catchers[Math.floor(Math.random() * catchers.length)], { t: "catch", i: i }); }, 1800 + Math.random() * 1800);
     }
   });
+  try { unoMaybeOpener(); } catch (e) {}
   if (p.bot) {
     var delay = (G.pending > 0 && !playableList(G, t).length) ? 550 : (G.drawn ? 450 : (800 + Math.random() * 500));
     later(function () {
@@ -804,6 +854,64 @@ function leaveGame() {
   if (ONLINE) listenTables();
 }
 
+
+/* ---- bot personalities + difficulty (prewritten lines) ---- */
+function unoBotIdx() { if (!G) return []; return G.players.map(function (p, i) { return i; }).filter(function (i) { return G.players[i].bot; }); }
+function unoPers(i) { var L = window.GrokBotLines; if (!L || !G) return "average"; return L.persona("uno", G.players[i].id, unoBotIdx().map(function (j) { return G.players[j].id; })); }
+function unoDiff() { return window.GrokBotLines ? GrokBotLines.getDiff("gg.diff.uno") : "normal"; }
+var unoLastBotChat = 0, unoLastOpener = 0;
+function unoBotSay(i, text) { if (!G || !G.players[i]) return; addChat(G.players[i].name, text); bubble(i, text); unoLastBotChat = Date.now(); }
+function unoEventChat(a, b) {
+  if (mode !== "local" || !a || !b || b.round !== a.round) return;
+  var L = window.GrokBotLines; if (!L) return;
+  var bots = unoBotIdx(); if (!bots.length) return;
+  if (Date.now() - unoLastBotChat < 6000) return;
+  var sit = null, who = null;
+  if (b.over && !a.over) { sit = G.players[b.winner].bot ? "win" : "lose"; who = G.players[b.winner].bot ? b.winner : bots[Math.floor(Math.random() * bots.length)]; }
+  else {
+    var t0 = top(a), t1 = top(b);
+    if (t1 && t0 && t1.id !== t0.id) {
+      var actor = -1; b.players.forEach(function (p, i) { if (a.players[i] && p.hand.length < a.players[i].hand.length) actor = i; });
+      if (t1.v === "D" || t1.v === "W4") sit = "plus";
+      else if (t1.v === "S" || t1.v === "R") sit = "skip";
+      var unoNow = b.players.some(function (p, i) { return p.hand.length === 1 && p.uno && !(a.players[i] && a.players[i].uno); });
+      if (unoNow) sit = "uno";
+      var cands = bots.filter(function (i) { return i !== actor; });
+      if (sit === "plus" && actor >= 0) { var nx = nextIdx(b, actor, 1); if (b.players[nx] && b.players[nx].bot) cands = [actor]; }
+      who = cands.length ? cands[Math.floor(Math.random() * cands.length)] : null;
+    }
+    b.players.forEach(function (p, i) { if (p.bot && a.players[i] && p.hand.length >= a.players[i].hand.length + 2 && p.hand.length >= 8) { sit = "stacked"; who = i; } });
+  }
+  if (!sit || who == null) return;
+  if (!(b.over && !a.over) && Math.random() > 0.3) return;
+  var line = L.say("uno", sit, unoPers(who), {});
+  setTimeout(function () {
+    if (!G || !G.players[who]) return;
+    unoBotSay(who, line);
+    var others = unoBotIdx().filter(function (i) { return i !== who; });
+    if (others.length && Math.random() < 0.35) { var b2 = others[Math.floor(Math.random() * others.length)]; setTimeout(function () { if (G && G.players[b2]) unoBotSay(b2, L.followUp("uno", line, unoPers(b2))); }, 1700 + Math.random() * 900); }
+  }, 900 + Math.random() * 800);
+}
+function unoMaybeOpener() {
+  if (mode !== "local" || !G || G.over) return;
+  var L = window.GrokBotLines; if (!L) return;
+  var bots = unoBotIdx(); if (!bots.length) return;
+  if (Date.now() - unoLastOpener < 50000 || Date.now() - unoLastBotChat < 8000) return;
+  if (Math.random() > 0.12) return;
+  unoLastOpener = Date.now();
+  var bi = bots[Math.floor(Math.random() * bots.length)];
+  unoBotSay(bi, L.opener("uno", unoPers(bi)));
+  var others = bots.filter(function (i) { return i !== bi; });
+  if (others.length && Math.random() < 0.45) { var b2 = others[Math.floor(Math.random() * others.length)]; setTimeout(function () {
+    if (!G || !G.players[b2]) return;
+    var a2 = L.answerOpener(unoPers(b2)); unoBotSay(b2, a2);
+    var third = others.filter(function (i) { return i !== b2; });
+    var b3 = third.length && Math.random() < 0.5 ? third[0] : (Math.random() < 0.35 ? bi : null);
+    if (b3 != null) setTimeout(function () { if (G && G.players[b3]) unoBotSay(b3, L.followUp("uno", a2, unoPers(b3))); }, 1700 + Math.random() * 900);
+  }, 1700 + Math.random() * 1200); }
+}
+
+(function () { var box = $("qpDiff"); if (!box) return; function paint() { var d = unoDiff(); box.querySelectorAll("button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-d") === d); }); } box.onclick = function (e) { var b = e.target.closest("button"); if (!b) return; if (window.GrokBotLines) GrokBotLines.setDiff("gg.diff.uno", b.getAttribute("data-d")); paint(); }; paint(); })();
 /* ======================= CHAT ======================= */
 var REACTS = ["Nice!", "Nooo!", "UNO!", "+4 💀", "GG"];
 $("reacts").innerHTML = REACTS.map(function (r) { return '<button data-t="' + esc(r) + '">' + esc(r) + "</button>"; }).join("");
@@ -823,16 +931,29 @@ function sendChat(text) {
       var myI = myIndex(), myCards = myI >= 0 ? G.players[myI].hand.length : 0;
       var rep;
       var BC = window.GrokBotChat;
+      var L = window.GrokBotLines;
       if (BC && BC.isCurse(text)) rep = [BC.clapback("uno", { me: meName, mine: myCards, bcards: bCards })];
-      else if (/\+4|\+2|draw|stack/.test(low)) rep = ["sorry not sorry 💀", "had to hit you with it lol", "stack it back if you dare!"];
-      else if (/uno/.test(low)) rep = [myCards <= 2 ? "uh oh don't let " + meName + " win!" : "watching your card count 👀", "I'm ready to hit CATCH if you forget!"];
-      else if (/nooo|why|bruh|bro|stop|mean|rigged|cheat|luck/.test(low)) rep = ["haha all skill no luck 😤", "don't hate the player " + meName, "you'd do the same to me lol"];
-      else if (/gg|nice|good|rematch|again/.test(low)) rep = ["gg " + meName + "!", "good play!", "I'm down for another round"];
-      else if (/skip|reverse/.test(low)) rep = ["Uno reverse card energy ⇄", "skipped! 😂"];
-      else if (/hi|hey|yo|sup/.test(low)) rep = ["yo " + meName + "!", "hey! ready to lose? 😏"];
-      else if (/\?/.test(low)) rep = [bCards <= 2 ? "I'm about to win, that's what!" : "just trying to stay alive with " + bCards + " cards", "focus on the cards " + meName + " lol"];
-      else rep = ["haha facts " + meName, "we'll see who wins 👀", bCards <= 3 ? "watch out, I only have " + bCards + " left!" : "bold talk with " + myCards + " cards left lol"];
-      setTimeout(function () { if (!G || !G.players[bi]) return; var r = rep[Math.floor(Math.random() * rep.length)]; addChat(G.players[bi].name, r); bubble(bi, r); }, 800 + Math.random() * 700);
+      else if (L) {
+        var sit = null;
+        if (/\+4|\+2|draw|stack/.test(low)) sit = bCards >= 6 ? "stacked" : "plus";
+        else if (/uno/.test(low)) sit = "uno";
+        else if (/skip|reverse/.test(low)) sit = "skip";
+        rep = [L.reply("uno", text, unoPers(bi), { sit: sit })];
+      } else rep = ["lol"];
+      setTimeout(function () {
+        if (!G || !G.players[bi]) return;
+        var r = rep[Math.floor(Math.random() * rep.length)]; unoBotSay(bi, r);
+        var others = unoBotIdx().filter(function (i) { return i !== bi; });
+        if (others.length && window.GrokBotLines && Math.random() < 0.4) {
+          var b2 = others[Math.floor(Math.random() * others.length)];
+          setTimeout(function () {
+            if (!G || !G.players[b2]) return;
+            var r2 = GrokBotLines.followUp("uno", r, unoPers(b2)); unoBotSay(b2, r2);
+            var third = others.filter(function (i) { return i !== b2; });
+            if (third.length && Math.random() < 0.3) { var b3 = third[Math.floor(Math.random() * third.length)]; setTimeout(function () { if (G && G.players[b3]) unoBotSay(b3, GrokBotLines.followUp("uno", r2, unoPers(b3))); }, 1700 + Math.random() * 900); }
+          }, 1600 + Math.random() * 700);
+        }
+      }, 800 + Math.random() * 700);
     }
   }
 }

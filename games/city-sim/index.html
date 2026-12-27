@@ -4,6 +4,7 @@
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
 <script src="../../bot-chat.js"></script>
+<script src="../../bot-lines.js"></script>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
 <title>CITY SIM</title>
@@ -42628,6 +42629,13 @@ void main() {
     DUEL.endAt = performance.now() + 3200;
     const done = DUEL.wins[winnerIdx] >= DUEL.need;
     duelBanner((winnerIdx === 0 ? "You win" : DUEL.names[1] + " wins") + " round " + DUEL.round, DUEL.wins[0] + " \u2013 " + DUEL.wins[1]);
+    try {
+      const L = window.GrokBotLines;
+      if (L && DUEL.bot && !NET && Math.random() < 0.55) {
+        const sit = winnerIdx === 1 ? "winround" : "loseround";
+        setTimeout(() => { if (duelActive()) duelChatAdd(1, L.say("duel", sit, duelCpuPers(), {})); }, 900);
+      }
+    } catch (e) {}
     if (done) DUEL.over = true;
     try { updateHud(); } catch (e) {}
   }
@@ -42764,6 +42772,10 @@ void main() {
     DUEL.round = n;
     DUEL.phase = "spin";
     DUEL.downAt = [0, 0];
+    try {
+      const L = window.GrokBotLines;
+      if (L && DUEL.bot && !NET && Math.random() < 0.3) setTimeout(() => { if (duelActive() && DUEL.phase === "spin") duelChatAdd(1, L.opener("duel", duelCpuPers(), {})); }, 2200 + Math.random() * 1500);
+    } catch (e) {}
     DUEL.dkoT = false;
     const plan = duelRoundPlan(n);
     const mine = NET && !NET.host ? 1 : 0;
@@ -43850,7 +43862,20 @@ void main() {
   var DUEL_TAUNTS = ["GG", "Nice shot!", "You got lucky.", "Bring it.", "Too easy.", "Watch this round."];
   var DUEL_CPU_LINES = ["Beep boop. You're going down.", "Lucky shot.", "GG, human.", "Calculating your defeat\u2026", "Not bad.", "Again!"];
   // v2.4.78: CPU opponent reads what you typed and answers it, using the duel state
+  function duelCpuPers() { const L = window.GrokBotLines; const nm = (DUEL.names && DUEL.names[1]) || "CPU"; return L ? L.persona("duel", nm, [nm]) : "average"; }
+  function duelDiff() { return window.GrokBotLines ? GrokBotLines.getDiff("gg.diff.duel") : "normal"; }
+  function duelSkillNow() {
+    const d = duelDiff(), pers = duelCpuPers();
+    let k = d === "easy" ? 0.55 : d === "hard" ? 1.7 : 1;
+    if (pers === "dumbass") k *= 0.65;
+    if (pers === "asshole") k *= 1.15;
+    if (pers === "goodboy") k *= 0.95;
+    return k;
+  }
   function duelCpuReply(text) {
+    const BC0 = window.GrokBotChat;
+    const L = window.GrokBotLines;
+    if (L && !(BC0 && BC0.isCurse(text))) return L.reply("duel", text, duelCpuPers(), {});
     const low = String(text || "").toLowerCase();
     const pickL = (a) => a[Math.floor(Math.random() * a.length)];
     const myW = DUEL.weapon && DUEL.weapon.name ? DUEL.weapon.name : "weapon";
@@ -43918,7 +43943,7 @@ void main() {
     return { x: t.x, z: t.z, car: false };
   }
   function duelCpuControls(dt) {
-    return duelBrain(dt, player2, player, duelCpuLook, duelCpu, 1);
+    return duelBrain(dt, player2, player, duelCpuLook, duelCpu, duelSkillNow());
   }
   function duelBrain(dt, p, t, lookObj, C, skill) {
     const out = { fwd: 0, str: 0, sprint: false };
@@ -45749,6 +45774,7 @@ void main() {
     <div><h3>Choose your character</h3><div id="duelCast"></div>
     </div>
   </div>
+  <div id="duelDiff" style="display:flex;gap:6px;justify-content:center;align-items:center;margin:6px 0;font-size:13px"><span>CPU difficulty</span><button type="button" data-d="easy">Easy</button><button type="button" data-d="normal">Normal</button><button type="button" data-d="hard">Hard</button></div>
   <div class="pfoot"><span class="duel-rd" id="duelReadyMe"></span><button type="button" id="duelReadyBtn" disabled>READY</button><span class="duel-rd" id="duelReadyOpp"></span></div>
 </div></div>
 <div id="duelHud">
@@ -45800,6 +45826,13 @@ void main() {
       inp.value = "";
     });
     $("duelChatIn").addEventListener("keydown", (ev) => ev.stopPropagation());
+    (function () {
+      const box = $("duelDiff"); if (!box) return;
+      const paint = () => { const d = duelDiff(); box.querySelectorAll("button").forEach((b) => { b.style.outline = b.getAttribute("data-d") === d ? "2px solid #9df29b" : ""; }); box.style.display = DUEL.bot && !NET ? "flex" : "none"; };
+      box.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (window.GrokBotLines) GrokBotLines.setDiff("gg.diff.duel", b.getAttribute("data-d")); paint(); });
+      const pre = $("duelPre"); if (pre) new MutationObserver(paint).observe(pre, { attributes: true, attributeFilter: ["class"] });
+      paint();
+    })();
     $("duelChatIn").addEventListener("keyup", (ev) => ev.stopPropagation());
     $("duelAccept").addEventListener("click", () => duelAnswer(true));
     $("duelDecline").addEventListener("click", () => duelAnswer(false));

@@ -4,6 +4,7 @@
 <script src="../../auth.js"></script>
 <script>GrokAuth.requireSession();</script>
 <script src="../../bot-chat.js"></script>
+<script src="../../bot-lines.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Impostor · Grok Games</title>
@@ -193,6 +194,7 @@ select{background:#0a0e20;border:1px solid var(--line);border-radius:9px;padding
       <div class="card menucard">
         <h3>🤖 Solo vs AI Bots</h3>
         <div class="desc">Instant 5-player game: you + 4 smart bots. No waiting.</div>
+        <div class="imp-diff" id="impDiff" style="display:flex;gap:6px;justify-content:center;align-items:center;margin:6px 0"><span class="muted" style="font-size:13px">Bot difficulty</span><button class="btn sm" data-d="easy">Easy</button><button class="btn sm" data-d="normal">Normal</button><button class="btn sm" data-d="hard">Hard</button></div>
         <button class="btn pri big" id="soloBtn">▶ PLAY SOLO</button>
         <hr style="border:0;border-top:1px solid var(--line);width:100%;margin:10px 0">
         <h3>🌐 Play Online</h3>
@@ -275,15 +277,15 @@ select{background:#0a0e20;border:1px solid var(--line);border-radius:9px;padding
 /* ======================= WORD BANK ======================= */
 /* "Word|clue1,clue2,clue3,clue4,clue5" */
 const BANK = {
-  "Sports": ["Basketball|hoops,dribble,court,dunk,orange,nba,lebron,bounce", "Soccer|goal,kick,pitch,cleats,world cup,fifa,messi,striker", "Baseball|bat,pitcher,diamond,home run,innings,mlb,catcher,bases", "Football|touchdown,helmet,quarterback,tackle,super bowl,nfl,field goal,end zone", "Hockey|ice,puck,stick,rink,goalie,nhl,skates,slap shot", "Tennis|racket,serve,net,wimbledon,court,ace,deuce,grand slam", "Golf|clubs,caddie,birdie,tee,green,hole in one,putter,fairway", "Swimming|pool,laps,goggles,stroke,chlorine,freestyle,diving,olympics", "Volleyball|net,spike,sand,serve,bump,olympics,court,team", "Bowling|pins,lane,strike,ball,shoes,spare,gutter,alley", "Boxing|gloves,ring,punch,knockout,rounds,heavyweight,referee,jab", "Skateboarding|tricks,ramp,wheels,ollie,deck,halfpipe,kickflip,park", "Skiing|snow,slopes,poles,lift,mountain,snowboard,cold,winter", "Surfing|waves,board,ocean,barrel,beach,tide,hawaii,wipeout", "Wrestling|mat,pin,grapple,singlet,takedown,wwe,olympics,ring", "Gymnastics|flip,beam,balance,leotard,bars,olympics,vault,routine", "Lacrosse|stick,net,cradle,helmet,field,college,goal,canada", "Karate|belt,kick,dojo,chop,martial,black belt,japan,sensei"],
-  "Food & Drink": ["Pizza|cheese,slice,pepperoni,italy,crust,delivery,oven,box", "Hamburger|bun,patty,grill,fries,fast food,mcdonalds,lettuce,cheese", "Sushi|rice,raw,japan,seaweed,chopsticks,soy sauce,roll,fish", "Taco|shell,mexican,salsa,tuesday,tortilla,cheese,spicy,bell", "Ice Cream|cold,cone,scoop,sundae,dessert,brain freeze,vanilla,truck", "Pancakes|syrup,breakfast,stack,batter,flat,fluffy,brunch,butter", "Popcorn|movie,butter,kernel,theater,snack,crunchy,bucket,movie night", "Chocolate|sweet,cocoa,bar,brown,candy,valentine,hershey,milk", "Spaghetti|pasta,noodles,meatballs,italy,sauce,italian,fork,marinara", "Hot Dog|bun,mustard,ballpark,sausage,ketchup,relish,cookout,baseball", "Donut|hole,glazed,sprinkles,coffee,ring,breakfast,bakery,dunkin", "Watermelon|seeds,green,red,summer,picnic,fruit,seeds,slice", "Lemonade|sour,yellow,summer,stand,sugar,cold,drink,pitcher", "Coffee|beans,morning,caffeine,mug,brew,starbucks,latte,espresso", "French Fries|potato,salt,ketchup,fast food,crispy,mcdonalds,greasy,side", "Sandwich|bread,lunch,ham,layers,picnic,deli,turkey,sub", "Birthday Cake|candles,frosting,party,wish,slice,party,sweet,candles", "Smoothie|blender,fruit,straw,healthy,thick,shake,banana,drink"],
-  "Movies & TV": ["Star Wars|jedi,space,lightsaber,vader,force,death star,yoda,skywalker", "Harry Potter|wizard,hogwarts,magic,wand,scar,quidditch,dumbledore,snape", "Titanic|ship,iceberg,ocean,romance,sink,leonardo,jack,rose", "SpongeBob|pineapple,underwater,yellow,squarepants,patrick,krabby patty,bikini bottom,nickelodeon", "The Simpsons|yellow,springfield,donut,cartoon,homer,bart,lisa,springfield", "Jurassic Park|dinosaurs,island,fossils,trex,amber,spielberg,raptor,scientists", "Batman|gotham,cape,cave,joker,dark knight,bruce wayne,superhero,robin", "Spider-Man|web,swing,bite,marvel,peter,superhero,tom holland,goblin", "Frozen|snow,sisters,elsa,snowman,let it go,disney,anna,olaf", "Stranger Things|upside down,eighties,demogorgon,hawkins,netflix,eleven,millie,monsters", "The Office|paper,dunder,sitcom,scranton,michael,jim,pam,dwight", "Shrek|ogre,swamp,donkey,green,fairy tale,fiona,dreamworks,onion", "Finding Nemo|clownfish,ocean,lost,dad,reef,dory,pixar,shark", "Toy Story|cowboy,space ranger,andy,pixar,toys,woody,buzz,pixar", "Super Mario Bros|plumber,mushroom,princess,nintendo,bowser,luigi,peach,movie", "The Lion King|africa,simba,pride,hyenas,king,mufasa,disney,hakuna", "Avatar|blue,pandora,aliens,navi,movie,james cameron,3d,jake", "Game of Thrones|dragons,throne,winter,kingdom,hbo,westeros,jonsnow,stark"],
-  "Video Games": ["Minecraft|blocks,creeper,mining,crafting,steve,diamonds,zombies,survival", "Fortnite|battle royale,building,dance,victory royale,island,skins,epic,shooter", "Roblox|obby,blocks,avatar,kids,robux,games,online,builder", "Among Us|crewmate,sus,spaceship,vent,tasks,vote,kill,aliens", "Mario Kart|racing,shells,drifting,kart,nintendo,luigi,banana peel,cups", "Pac-Man|maze,ghosts,dots,yellow,arcade,cherry,eat,1980", "Tetris|blocks,lines,falling,russia,puzzle,rotate,game boy,shapes", "Zelda|link,sword,triforce,hyrule,princess,nintendo,adventure,ganondorf", "Pokémon|pikachu,catch,trainer,pokeball,evolve,ash,nintendo,gym", "Call of Duty|shooter,war,multiplayer,soldiers,zombies,cod,guns,warzone", "Grand Theft Auto|cars,city,crime,heist,open world,gta,driving,los santos", "Sonic|hedgehog,rings,blue,speed,sega,tails,running,loops", "Angry Birds|slingshot,pigs,mobile,red,launch,birds,physics,mobile", "Subway Surfers|train,run,endless,graffiti,tracks,phone,coins,inspector", "Rocket League|cars,soccer,boost,aerial,goals,multiplayer,driving,esports", "Animal Crossing|island,villagers,tom nook,cute,nintendo,fishing,museum,switch", "Geometry Dash|cube,spikes,rhythm,jump,levels,hard,music,icons", "Clash Royale|towers,cards,elixir,king,mobile,supercell,battle,arena"],
-  "Animals": ["Elephant|trunk,gray,big,tusks,africa,zoo,memory,trunk", "Penguin|antarctica,tuxedo,waddle,ice,bird,swim,cold,colony", "Giraffe|neck,tall,spots,africa,leaves,zoo,leaves,tall", "Kangaroo|hop,australia,pouch,joey,outback,boxing,pouch,marsupial", "Dolphin|ocean,smart,flipper,jump,mammal,echolocation,friendly,sea", "Lion|mane,roar,king,safari,pride,africa,cub,jungle", "Shark|teeth,fin,ocean,jaws,predator,bite,great white,blood", "Owl|night,hoot,wise,tree,bird,feathers,prey,nocturnal", "Panda|bamboo,black,china,bear,white,zoo,endangered,bamboo", "Frog|hop,pond,lily pad,croak,green,tadpole,swamp,leap", "Octopus|tentacles,eight,ink,ocean,suction,sea,smart,legs", "Horse|gallop,saddle,stable,mane,ride,farm,cowboy,racing", "Snake|slither,scales,hiss,venom,reptile,python,bite,cobra", "Monkey|banana,swing,jungle,tail,climb,zoo,funny,primate", "Turtle|shell,slow,ocean,reptile,hide,slow,shell,ninja", "Wolf|howl,pack,moon,forest,dog,lone,fangs,howl", "Bee|honey,sting,buzz,hive,yellow,pollen,flowers,queen", "Cat|meow,whiskers,purr,kitten,pet,dog,fur,scratch"],
-  "Places": ["Paris|eiffel,france,romance,tower,louvre,croissant,seine,fashion", "New York City|times square,statue,manhattan,big apple,skyscrapers,broadway,empire state,brooklyn", "Egypt|pyramids,nile,desert,pharaoh,sphinx,mummy,cairo,ancient", "Hawaii|islands,volcano,aloha,pacific,luau,surfing,tropical,honolulu", "Disney World|orlando,mickey,castle,rides,florida,mickey mouse,vacation,theme park", "Grand Canyon|arizona,river,cliffs,big,hike,rocks,colorado,national park", "Japan|tokyo,sushi,anime,islands,samurai,mount fuji,nintendo,cherry blossom", "The Moon|astronaut,crater,night,apollo,orbit,space,gravity,rocket", "Beach|sand,waves,towel,sun,ocean,surf,sunscreen,swim", "Airport|planes,luggage,security,terminal,flight,passport,boarding,pilot", "Library|books,quiet,shelves,study,borrow,read,librarian,silence", "Hospital|doctors,nurses,ambulance,sick,emergency,surgery,patient,medicine", "Mall|shops,food court,stores,shopping,escalator,clothes,shopping,food court", "Zoo|animals,cages,visit,lion,tickets,giraffe,elephant,animals", "Antarctica|penguins,cold,ice,south pole,frozen,coldest,icebergs,expedition", "Las Vegas|casino,lights,nevada,cards,strip,gambling,poker,shows", "Mount Everest|highest,climb,himalayas,snow,summit,nepal,oxygen,peak", "Hollywood|movies,sign,stars,california,actors,los angeles,celebrities,fame"],
-  "Celebrities": ["Taylor Swift|singer,eras,swifties,blonde,shake it off,love story,travis,albums", "LeBron James|basketball,lakers,king,nba,23,cavaliers,goat,dunk", "Cristiano Ronaldo|soccer,portugal,siuu,goat,7,real madrid,alnassr,soccer", "Lionel Messi|soccer,argentina,barcelona,goat,world cup,inter miami,world cup,dribble", "MrBeast|youtube,money,challenges,giveaway,philanthropy,subscribers,feastables,viral", "Beyoncé|singer,queen,lemonade,jay z,renaissance,destiny's child,singer,crazy in love", "Dwayne Johnson|rock,wrestling,actor,muscles,eyebrow,jumanji,hollywood,fast", "Michael Jackson|moonwalk,thriller,king of pop,glove,singer,billie jean,singer,neverland", "Tom Holland|spider-man,actor,british,marvel,zendaya,marvel,actor,peter parker", "Patrick Mahomes|quarterback,chiefs,nfl,super bowl,15,kansas city,touchdown,nfl", "Stephen Curry|three pointer,warriors,nba,chef,30,splash,shooter,golden state", "Ariana Grande|singer,ponytail,wicked,high notes,thank u next,7 rings,broadway,singer", "Elon Musk|tesla,spacex,twitter,billionaire,rockets,x,mars,billionaire", "Albert Einstein|genius,relativity,hair,physics,e=mc2,scientist,genius,nobel", "Keanu Reeves|john wick,matrix,actor,nice,neo,speed,actor,excellent", "Billie Eilish|green hair,singer,brother,bad guy,whisper,ocean eyes,singer,brother", "Drake|rapper,toronto,owl,hotline bling,canada,rapper,hotline,champagne", "Michael Jordan|bulls,23,dunk,chicago,goat,space jam,nba,bulls"],
-  "Everyday Objects": ["Toothbrush|teeth,bathroom,paste,morning,bristles,dentist,hygiene,electric", "Umbrella|rain,open,handle,wet,canopy,storm,portable,cover", "Backpack|school,straps,zipper,carry,books,straps,travel,laptop", "Pillow|sleep,soft,bed,head,feathers,nap,fluffy,bedtime", "Mirror|reflection,glass,look,bathroom,vanity,reflection,selfie,glass", "Alarm Clock|morning,ring,wake,snooze,time,beep,digital,schedule", "Sunglasses|sun,eyes,shades,cool,beach,uv,shades,summer", "Key|lock,door,metal,unlock,ring,car,chain,lock", "Candle|flame,wax,wick,scent,birthday,romantic,light,birthday", "Scissors|cut,paper,blades,sharp,craft,paper,cut,hair", "Refrigerator|cold,kitchen,food,freezer,magnet,fridge,milk,appliance", "Lamp|light,shade,desk,bulb,night,bedroom,switch,bright", "Wallet|money,cards,pocket,leather,cash,id,cash,bifold", "Headphones|music,ears,sound,wireless,listen,airpods,beats,audio", "Pencil|write,eraser,lead,sharpen,yellow,school,draw,graphite", "Remote Control|tv,buttons,channels,couch,batteries,netflix,couch,volume", "Bicycle|pedals,wheels,ride,helmet,chain,bike,pedal,cycling", "Sock|feet,pair,laundry,drawer,shoe,wool,ankle,laundry"],
-  "School": ["Homework|night,assignments,due,teacher,sheets,school,study,math", "Cafeteria|lunch,trays,tables,food,line,lunch lady,pizza,school", "Recess|playground,break,outside,kids,swings,friends,slides,outside", "Detention|trouble,after school,punishment,sit,office,punishment,teacher,quiet", "Locker|combination,hallway,books,metal,lock,hallway,books,combination", "Chalkboard|teacher,write,dust,green,classroom,eraser,white board,lesson", "Principal|office,boss,school,discipline,rules,office,school,authority", "Report Card|grades,parents,marks,quarter,results,a plus,parents,grades", "Calculator|math,buttons,numbers,graphing,test,math,ti-84,add", "Field Trip|bus,permission slip,museum,class,outing,bus,museum,class", "Gym Class|dodgeball,coach,laps,sneakers,fitness,coach,basketball,running", "Bus|yellow,driver,ride,stops,morning,school,ride,driver", "Yearbook|photos,signatures,memories,seniors,pages,photos,classmates,memories", "Pop Quiz|surprise,test,study,grades,questions,test,surprise,teacher", "Graduation|cap,gown,diploma,ceremony,seniors,diploma,cap,ceremony", "Pencil Sharpener|blade,point,wall,crank,shavings,pencil,point,classroom", "Prom|dance,dress,date,night,tux,dance,corsage,date", "Science Fair|project,experiment,volcano,poster,judges,experiment,project,judges"]
+  "Sports": ["Basketball|hoops,dribble,court,dunk,orange,nba,lebron,bounce", "Soccer|goal,kick,pitch,cleats,world cup,fifa,messi,striker", "Baseball|bat,pitcher,diamond,home run,innings,mlb,catcher,bases", "Football|touchdown,helmet,quarterback,tackle,super bowl,nfl,field goal,end zone", "Hockey|ice,puck,stick,rink,goalie,nhl,skates,slap shot", "Tennis|racket,serve,net,wimbledon,court,ace,deuce,grand slam", "Golf|clubs,caddie,birdie,tee,green,hole in one,putter,fairway", "Swimming|pool,laps,goggles,stroke,chlorine,freestyle,diving,olympics", "Volleyball|net,spike,sand,serve,bump,olympics,court,team", "Bowling|pins,lane,strike,ball,shoes,spare,gutter,alley", "Boxing|gloves,ring,punch,knockout,rounds,heavyweight,referee,jab", "Skateboarding|tricks,ramp,wheels,ollie,deck,halfpipe,kickflip,park", "Skiing|snow,slopes,poles,lift,mountain,snowboard,cold,winter", "Surfing|waves,board,ocean,barrel,beach,tide,hawaii,wipeout", "Wrestling|mat,pin,grapple,singlet,takedown,wwe,olympics,ring", "Gymnastics|flip,beam,balance,leotard,bars,olympics,vault,routine", "Lacrosse|stick,net,cradle,helmet,field,college,goal,canada", "Karate|belt,kick,dojo,chop,martial,black belt,japan,sensei", "Archery|bow,arrow,target,bullseye,quiver,aim,string,range", "Track|running,sprint,relay,hurdles,laps,finish line,baton,race", "Snowboarding|snow,board,halfpipe,mountain,tricks,boots,slope,winter", "Table Tennis|paddle,ping pong,small ball,table,net,spin,serve,rally", "Badminton|shuttlecock,racket,net,birdie,court,smash,serve,feather", "Cricket|bat,wicket,bowler,pitch,innings,pads,runs,stumps", "Rugby|oval ball,scrum,tackle,try,pitch,kick,scrum,posts", "Fencing|sword,mask,lunge,piste,foil,touch,duel,blade", "Rowing|boat,oars,river,crew,stroke,shell,race,water", "Climbing|wall,holds,rope,harness,boulder,chalk,height,grip", "Cheerleading|pom poms,stunts,pyramid,chant,megaphone,tumbling,squad,spirit", "Dodgeball|throw,dodge,gym,balls,teams,catch,out,rubber", "Kickball|kick,bases,playground,pitch,red ball,run,teams,recess", "Softball|bat,pitch,underhand,bases,glove,diamond,fastpitch,yellow ball", "Diving|board,pool,flip,splash,platform,entry,tuck,water", "Figure Skating|ice,spins,jumps,skates,rink,routine,costume,axel", "Cross Country|running,trail,race,endurance,course,mud,team,finish", "Ultimate Frisbee|disc,throw,catch,field,end zone,team,layout,spirit", "Bowling Alley|lanes,pins,shoes,arcade,birthday,rental,gutter,night", "Skate Park|ramps,boards,helmets,tricks,concrete,halfpipe,wheels,teen", "Marathon|26 miles,running,race,long,finish,water station,medal,endurance", "Triathlon|swim,bike,run,race,endurance,transition,three,athlete", "Olympics|medals,countries,rings,every four years,torch,athletes,gold,games", "Super Bowl|football,halftime,commercials,championship,nfl,trophy,sunday,snacks", "World Cup|soccer,countries,trophy,fifa,every four years,final,fans,tournament", "Ping Pong|table,paddle,small ball,net,basement,rally,serve,spin", "Rock Climbing|wall,holds,harness,rope,chalk,boulder,height,grip", "Ice Skating|rink,blades,cold,spin,winter,glide,figure,frozen", "Horse Racing|track,jockey,derby,horses,betting,finish,gallop,kentucky", "Snowboarding Park|halfpipe,snow,board,tricks,mountain,winter,boots,jumps", "Dodgeball Game|rubber balls,gym,throw,teams,catch,out,dodge,pe"],
+  "Food & Drink": ["Pizza|cheese,slice,pepperoni,italy,crust,delivery,oven,box", "Hamburger|bun,patty,grill,fries,fast food,mcdonalds,lettuce,cheese", "Sushi|rice,raw,japan,seaweed,chopsticks,soy sauce,roll,fish", "Taco|shell,mexican,salsa,tuesday,tortilla,cheese,spicy,bell", "Ice Cream|cold,cone,scoop,sundae,dessert,brain freeze,vanilla,truck", "Pancakes|syrup,breakfast,stack,batter,flat,fluffy,brunch,butter", "Popcorn|movie,butter,kernel,theater,snack,crunchy,bucket,movie night", "Chocolate|sweet,cocoa,bar,brown,candy,valentine,hershey,milk", "Spaghetti|pasta,noodles,meatballs,italy,sauce,italian,fork,marinara", "Hot Dog|bun,mustard,ballpark,sausage,ketchup,relish,cookout,baseball", "Donut|hole,glazed,sprinkles,coffee,ring,breakfast,bakery,dunkin", "Watermelon|seeds,green,red,summer,picnic,fruit,seeds,slice", "Lemonade|sour,yellow,summer,stand,sugar,cold,drink,pitcher", "Coffee|beans,morning,caffeine,mug,brew,starbucks,latte,espresso", "French Fries|potato,salt,ketchup,fast food,crispy,mcdonalds,greasy,side", "Sandwich|bread,lunch,ham,layers,picnic,deli,turkey,sub", "Birthday Cake|candles,frosting,party,wish,slice,party,sweet,candles", "Smoothie|blender,fruit,straw,healthy,thick,shake,banana,drink", "Burger|bun,patty,grill,fries,fast food,lettuce,cheese,ketchup", "Tacos|shell,salsa,mexico,tortilla,beef,cheese,tuesday,filling", "Waffles|syrup,breakfast,squares,iron,crispy,butter,belgian,batter", "Burrito|tortilla,beans,rice,wrapped,mexico,cheese,filling,foil", "Nachos|chips,cheese,jalapeno,salsa,snack,melted,tortilla,dip", "Pretzel|twist,salt,snack,dough,soft,mustard,knot,mall", "Bagel|cream cheese,breakfast,hole,toasted,new york,dough,round,lox", "Cereal|milk,breakfast,bowl,spoon,crunch,box,morning,flakes", "Steak|beef,grill,medium,knife,dinner,juicy,rare,restaurant", "Salad|lettuce,healthy,dressing,vegetables,bowl,croutons,tomato,greens", "Soup|bowl,spoon,hot,broth,chicken noodle,winter,ladle,sick", "Cookies|oven,chips,milk,dough,baking,sweet,tray,dessert", "Brownie|chocolate,square,fudge,dessert,baking,nuts,sweet,pan", "Cupcake|frosting,birthday,small,sprinkles,wrapper,sweet,candle,baking", "Milkshake|straw,ice cream,thick,diner,cold,blender,cherry,glass", "Orange Juice|breakfast,citrus,pulp,glass,morning,vitamin,squeeze,drink", "Tea|hot,bag,kettle,leaves,cup,honey,green,steep", "Mac and Cheese|pasta,cheese,orange,comfort,box,creamy,noodles,kids", "Grilled Cheese|bread,cheese,butter,melted,soup,sandwich,pan,golden", "Quesadilla|tortilla,cheese,folded,mexico,grill,chicken,salsa,triangle", "Apple Pie|dessert,crust,cinnamon,american,slice,oven,fruit,thanksgiving", "Cotton Candy|fair,pink,sugar,fluffy,stick,carnival,sweet,spun", "Ramen|noodles,broth,japan,bowl,chopsticks,instant,egg,soup", "Taco Bell|fast food,mexican,bell,crunchwrap,drive thru,sauce,late night,purple", "Cheeseburger|bun,patty,cheese,grill,fries,ketchup,fast food,lettuce", "Hot Chocolate|cocoa,marshmallows,winter,mug,warm,milk,sweet,cold day", "Milk|cow,white,cereal,calcium,glass,dairy,carton,drink", "Apple|red,fruit,teacher,pie,crunch,orchard,green,core", "Banana|yellow,peel,monkey,fruit,potassium,bunch,smoothie,slip", "Strawberry|red,seeds,fruit,sweet,jam,shortcake,berry,summer", "Watermelon Slice|seeds,summer,red,picnic,rind,juicy,fruit,green", "Peanut Butter|jelly,sandwich,nuts,spread,sticky,jar,bread,lunch", "Jelly|grape,peanut butter,sweet,jar,toast,fruit,spread,sandwich", "Ketchup|tomato,red,fries,burger,squeeze,bottle,condiment,sauce", "Mustard|yellow,hot dog,condiment,spicy,squeeze,sandwich,bottle,sauce", "Maple Syrup|pancakes,canada,tree,sweet,breakfast,bottle,waffle,sap", "Pop Tart|toaster,frosting,breakfast,pastry,sprinkles,snack,filling,box", "Chicken Nuggets|fast food,dipping sauce,kids,fried,box,chicken,shapes,lunch"],
+  "Movies & TV": ["Star Wars|jedi,space,lightsaber,vader,force,death star,yoda,skywalker", "Harry Potter|wizard,hogwarts,magic,wand,scar,quidditch,dumbledore,snape", "Titanic|ship,iceberg,ocean,romance,sink,leonardo,jack,rose", "SpongeBob|pineapple,underwater,yellow,squarepants,patrick,krabby patty,bikini bottom,nickelodeon", "The Simpsons|yellow,springfield,donut,cartoon,homer,bart,lisa,springfield", "Jurassic Park|dinosaurs,island,fossils,trex,amber,spielberg,raptor,scientists", "Batman|gotham,cape,cave,joker,dark knight,bruce wayne,superhero,robin", "Spider-Man|web,swing,bite,marvel,peter,superhero,tom holland,goblin", "Frozen|snow,sisters,elsa,snowman,let it go,disney,anna,olaf", "Stranger Things|upside down,eighties,demogorgon,hawkins,netflix,eleven,millie,monsters", "The Office|paper,dunder,sitcom,scranton,michael,jim,pam,dwight", "Shrek|ogre,swamp,donkey,green,fairy tale,fiona,dreamworks,onion", "Finding Nemo|clownfish,ocean,lost,dad,reef,dory,pixar,shark", "Toy Story|cowboy,space ranger,andy,pixar,toys,woody,buzz,pixar", "Super Mario Bros|plumber,mushroom,princess,nintendo,bowser,luigi,peach,movie", "The Lion King|africa,simba,pride,hyenas,king,mufasa,disney,hakuna", "Avatar|blue,pandora,aliens,navi,movie,james cameron,3d,jake", "Game of Thrones|dragons,throne,winter,kingdom,hbo,westeros,jonsnow,stark", "Minions|yellow,goggles,gru,banana,despicable,overalls,small,funny", "Despicable Me|gru,minions,moon,villain,girls,animated,banana,heist", "The Avengers|marvel,iron man,hulk,thor,team,heroes,captain america,loki", "Iron Man|tony stark,suit,marvel,arc reactor,genius,flying,armor,billionaire", "Black Panther|wakanda,marvel,suit,king,vibranium,africa,claws,hero", "Moana|ocean,maui,boat,island,disney,wayfinding,pig,heart", "Coco|music,mexico,skeletons,family,guitar,remember,disney,afterlife", "Inside Out|emotions,joy,sadness,mind,pixar,memory,anger,feelings", "The Incredibles|superhero family,pixar,suits,baby,villain,powers,masks,elastic", "Cars|lightning mcqueen,race,pixar,tow mater,radiator springs,tires,piston cup,road", "Up|balloons,house,pixar,old man,flying,dog,adventure,wilderness", "WALL-E|robot,trash,space,pixar,eve,earth,lonely,plant", "Wednesday|addams,netflix,gothic,dance,school,braids,dark,thing", "Squid Game|korea,netflix,games,red light,green light,prize,tracksuit,doll", "Friends|sitcom,coffee shop,ross,rachel,new york,couch,90s,sitcom", "SpongeBob SquarePants|pineapple,patrick,krabby patty,cartoon,ocean,square,jellyfish,bikini bottom", "How to Train Your Dragon|viking,hiccup,toothless,flying,dragon,island,animated,night fury", "The Mandalorian|baby yoda,grogu,star wars,helmet,bounty hunter,disney,armor,this is the way", "Wednesday Addams|gothic,netflix,dance,braids,school,dark,thing,addams", "SpongeBob Movie|sponge,ocean,patrick,cartoon,pineapple,bikini bottom,krabby patty,spongebob", "Kung Fu Panda|po,panda,noodles,martial arts,dragon warrior,animated,china,master shifu", "Madagascar|zoo,lion,zebra,giraffe,island,alex,animated,escape", "Ice Age|mammoth,sloth,squirrel,acorn,sid,manny,animated,ice", "Megamind|blue,villain,hero,animated,brain,metro man,funny,supervillain", "The Hunger Games|katniss,districts,bow,arena,tributes,capitol,mockingjay,survival", "Percy Jackson|greek,demigod,poseidon,camp,lightning,books,monsters,sea", "Twilight|vampires,werewolves,bella,edward,sparkle,romance,forks,team", "Jumanji|board game,jungle,robin williams,game,adventure,dice,animals,movie", "Home Alone|kevin,christmas,burglars,house,traps,alone,holiday,scream", "Elf|buddy,christmas,north pole,will ferrell,spaghetti,holiday,santa,new york", "The Grinch|green,christmas,whoville,heart,cindy lou,steal,holiday,max", "Shrek 2|ogre,donkey,swamp,fiona,green,fairy godmother,puss,sequel", "SpongeBob SquarePants Movie|sponge,ocean,crown,patrick,cartoon,neptune,bikini bottom,adventure"],
+  "Video Games": ["Minecraft|blocks,creeper,mining,crafting,steve,diamonds,zombies,survival", "Fortnite|battle royale,building,dance,victory royale,island,skins,epic,shooter", "Roblox|obby,blocks,avatar,kids,robux,games,online,builder", "Among Us|crewmate,sus,spaceship,vent,tasks,vote,kill,aliens", "Mario Kart|racing,shells,drifting,kart,nintendo,luigi,banana peel,cups", "Pac-Man|maze,ghosts,dots,yellow,arcade,cherry,eat,1980", "Tetris|blocks,lines,falling,russia,puzzle,rotate,game boy,shapes", "Zelda|link,sword,triforce,hyrule,princess,nintendo,adventure,ganondorf", "Pokémon|pikachu,catch,trainer,pokeball,evolve,ash,nintendo,gym", "Call of Duty|shooter,war,multiplayer,soldiers,zombies,cod,guns,warzone", "Grand Theft Auto|cars,city,crime,heist,open world,gta,driving,los santos", "Sonic|hedgehog,rings,blue,speed,sega,tails,running,loops", "Angry Birds|slingshot,pigs,mobile,red,launch,birds,physics,mobile", "Subway Surfers|train,run,endless,graffiti,tracks,phone,coins,inspector", "Rocket League|cars,soccer,boost,aerial,goals,multiplayer,driving,esports", "Animal Crossing|island,villagers,tom nook,cute,nintendo,fishing,museum,switch", "Geometry Dash|cube,spikes,rhythm,jump,levels,hard,music,icons", "Clash Royale|towers,cards,elixir,king,mobile,supercell,battle,arena", "Pokemon|pikachu,catch,gym,pokeball,evolve,trainers,battle,nintendo", "Fall Guys|beans,obstacles,crown,race,elimination,colorful,rounds,party", "Brawl Stars|mobile,brawlers,gems,showdown,supercell,arena,shooter,team", "Stardew Valley|farm,crops,village,fishing,pixel,mining,seasons,cozy", "Terraria|2d,mining,bosses,building,pixel,crafting,underground,adventure", "Undertale|sans,papyrus,pixel,choices,monsters,indie,music,pacifist", "Five Nights at Freddy's|animatronics,night,security,freddy,cameras,horror,pizzeria,jump scare", "Halo|master chief,spartans,aliens,xbox,ring,shooter,covenant,armor", "Super Smash Bros|fighting,nintendo,characters,stage,knockout,items,crossover,controller", "Splatoon|ink,squids,nintendo,turf,shooter,colors,splat,teams", "Candy Crush|candy,match,levels,mobile,swap,colors,puzzle,lives", "Wordle|word,guess,green,letters,daily,puzzle,yellow,five", "Chess.com|board,online,pieces,checkmate,puzzle,rating,strategy,clock", "Just Dance|dancing,music,moves,score,songs,controller,party,rhythm", "Wii Sports|bowling,tennis,remote,nintendo,boxing,golf,mii,motion", "Overcooked|cooking,kitchen,chaos,co-op,orders,fire,chefs,timer", "Cuphead|cartoon,bosses,1930s,run and gun,difficult,mug,indie,parry", "Lethal Company|monsters,scrap,quota,ship,co-op,horror,moon,flashlight", "Roblox Obby|obstacle,course,jump,stages,roblox,checkpoint,lava,parkour", "Fortnite Battle Royale|island,bus,storm,building,victory,skins,last one,shooter", "Minecraft Survival|blocks,creeper,night,hunger,mining,crafting,shelter,diamonds", "Pokemon Go|phone,catch,walk,ar,pokestop,pikachu,map,outside", "Clash of Clans|village,troops,builders,clan,mobile,raid,gold,elixir", "Candy Crush Saga|candy,match three,levels,mobile,lives,swap,puzzle,saga", "Temple Run|running,endless,temple,turn,coins,monkey,chase,mobile", "Fruit Ninja|slice,fruit,sword,bomb,arcade,mobile,combo,ninja", "Plants vs Zombies|plants,zombies,lawn,sun,tower defense,pea,brains,garden", "Among Us Impostor|vent,sabotage,kill,sus,spaceship,vote,eject,crew", "Rocket League Cars|boost,soccer,cars,goals,aerial,flip,arena,ball", "Super Mario Odyssey|hat,cappy,kingdoms,nintendo,jump,moon,mario,travel", "Mario Party|minigames,board,stars,nintendo,dice,sitcom,party,coins", "Just Dance Game|dancing,songs,moves,score,party,rhythm,controller,music", "Wii Sports Resort|swordplay,frisbee,island,nintendo,motion,bowling,resort,wii", "Guitar Hero|guitar,notes,music,rhythm,controller,songs,rock,strum"],
+  "Animals": ["Elephant|trunk,gray,big,tusks,africa,zoo,memory,trunk", "Penguin|antarctica,tuxedo,waddle,ice,bird,swim,cold,colony", "Giraffe|neck,tall,spots,africa,leaves,zoo,leaves,tall", "Kangaroo|hop,australia,pouch,joey,outback,boxing,pouch,marsupial", "Dolphin|ocean,smart,flipper,jump,mammal,echolocation,friendly,sea", "Lion|mane,roar,king,safari,pride,africa,cub,jungle", "Shark|teeth,fin,ocean,jaws,predator,bite,great white,blood", "Owl|night,hoot,wise,tree,bird,feathers,prey,nocturnal", "Panda|bamboo,black,china,bear,white,zoo,endangered,bamboo", "Frog|hop,pond,lily pad,croak,green,tadpole,swamp,leap", "Octopus|tentacles,eight,ink,ocean,suction,sea,smart,legs", "Horse|gallop,saddle,stable,mane,ride,farm,cowboy,racing", "Snake|slither,scales,hiss,venom,reptile,python,bite,cobra", "Monkey|banana,swing,jungle,tail,climb,zoo,funny,primate", "Turtle|shell,slow,ocean,reptile,hide,slow,shell,ninja", "Wolf|howl,pack,moon,forest,dog,lone,fangs,howl", "Bee|honey,sting,buzz,hive,yellow,pollen,flowers,queen", "Cat|meow,whiskers,purr,kitten,pet,dog,fur,scratch", "Dog|bark,fetch,leash,puppy,loyal,tail,bone,pet", "Tiger|stripes,orange,jungle,roar,big cat,india,hunt,fierce", "Zebra|stripes,black,white,africa,horse,savanna,herd,zoo", "Koala|australia,eucalyptus,tree,cute,sleep,marsupial,gray,climb", "Sloth|slow,tree,hang,lazy,claws,rainforest,sleep,cute", "Flamingo|pink,one leg,bird,pink bird,tropical,feathers,flock,long neck", "Peacock|feathers,tail,colorful,bird,display,blue,proud,fan", "Eagle|bird,bald,america,fly,talons,nest,predator,freedom", "Whale|ocean,big,blowhole,blue,mammal,song,deep,tail", "Crab|claws,sideways,beach,shell,pinch,ocean,legs,sand", "Butterfly|wings,caterpillar,flower,colorful,flutter,cocoon,insect,garden", "Spider|web,eight legs,insect,crawl,silk,scary,legs,arachnid", "Rabbit|hop,ears,carrot,bunny,burrow,fluffy,easter,tail", "Hamster|wheel,cage,small,cheeks,pet,rodent,run,cute", "Goldfish|bowl,orange,pet,swim,tank,memory,fins,water", "Crocodile|teeth,river,reptile,snap,swamp,jaws,scales,danger", "Camel|hump,desert,sand,water,ride,dry,middle east,caravan", "Parrot|talk,colorful,bird,pirate,feathers,mimic,tropical,perch", "Dog Puppy|bark,small,cute,pet,paws,play,leash,young", "Kitten|meow,small,cat,cute,yarn,paws,play,young", "Lion Cub|mane,small,pride,africa,roar,young,cat,play", "Polar Bear|white,arctic,ice,cold,big,swim,snow,bear", "Grizzly Bear|brown,forest,salmon,claws,hibernation,big,woods,bear", "Red Fox|orange,bushy tail,clever,forest,sneaky,wild,red,den", "Deer|antlers,forest,bambie,spots,woods,gentle,buck,hooves", "Moose|antlers,canada,big,forest,alaska,tall,woods,animal", "Raccoon|trash,mask,night,striped tail,bandit,hands,clever,garbage", "Skunk|smell,black,white stripe,spray,stink,night,animal,tail", "Hedgehog|spikes,small,curl,cute,sonic,nocturnal,snout,ball", "Squirrel|nuts,tree,tail,acorn,park,climb,bushy,gather", "Chipmunk|cheeks,nuts,stripes,small,tree,alvin,cute,burrow", "Beaver|dam,teeth,wood,river,tail,lodge,chew,animal", "Otter|river,playful,swim,fur,hold hands,cute,water,slide", "Seal|ocean,bark,flippers,fish,beach,swim,whiskers,ball"],
+  "Places": ["Paris|eiffel,france,romance,tower,louvre,croissant,seine,fashion", "New York City|times square,statue,manhattan,big apple,skyscrapers,broadway,empire state,brooklyn", "Egypt|pyramids,nile,desert,pharaoh,sphinx,mummy,cairo,ancient", "Hawaii|islands,volcano,aloha,pacific,luau,surfing,tropical,honolulu", "Disney World|orlando,mickey,castle,rides,florida,mickey mouse,vacation,theme park", "Grand Canyon|arizona,river,cliffs,big,hike,rocks,colorado,national park", "Japan|tokyo,sushi,anime,islands,samurai,mount fuji,nintendo,cherry blossom", "The Moon|astronaut,crater,night,apollo,orbit,space,gravity,rocket", "Beach|sand,waves,towel,sun,ocean,surf,sunscreen,swim", "Airport|planes,luggage,security,terminal,flight,passport,boarding,pilot", "Library|books,quiet,shelves,study,borrow,read,librarian,silence", "Hospital|doctors,nurses,ambulance,sick,emergency,surgery,patient,medicine", "Mall|shops,food court,stores,shopping,escalator,clothes,shopping,food court", "Zoo|animals,cages,visit,lion,tickets,giraffe,elephant,animals", "Antarctica|penguins,cold,ice,south pole,frozen,coldest,icebergs,expedition", "Las Vegas|casino,lights,nevada,cards,strip,gambling,poker,shows", "Mount Everest|highest,climb,himalayas,snow,summit,nepal,oxygen,peak", "Hollywood|movies,sign,stars,california,actors,los angeles,celebrities,fame", "London|england,big ben,queen,thames,double decker,tea,bridge,rain", "Rome|italy,colosseum,pasta,ancient,vatican,gladiators,ruins,pizza", "China|great wall,beijing,pandas,asia,rice,dragon,population,tea", "Australia|kangaroos,outback,sydney opera house,continent,koalas,down under,reef,boomerang", "Canada|maple,hockey,cold,toronto,moose,north,syrup,snow", "Mexico|tacos,spanish,cancun,south,fiesta,desert,beach,sombrero", "Brazil|rio,soccer,amazon,carnival,rainforest,south america,beach,samba", "Italy|pizza,rome,pasta,boot,venice,gondola,fashion,europe", "Statue of Liberty|torch,new york,green,freedom,island,crown,france,monument", "Grand Central|train,station,new york,clock,commute,terminal,tracks,ceiling", "Museum|art,exhibits,history,quiet,paintings,dinosaur,tour,display", "Gym|weights,workout,treadmill,exercise,sweat,muscles,membership,fitness", "Park|grass,playground,trees,picnic,bench,walk,dogs,outside", "Restaurant|menu,waiter,food,dinner,tip,table,order,chef", "Grocery Store|cart,aisles,food,checkout,milk,shopping,produce,cashier", "Movie Theater|popcorn,screen,tickets,seats,dark,film,previews,snacks", "Swimming Pool|water,lanes,chlorine,dive,lifeguard,swim,summer,float", "Farm|cows,barn,tractor,crops,chickens,fields,animals,country", "Tokyo|japan,city,neon,sushi,anime,shibuya,asia,crowded", "Sydney|opera house,australia,harbor,bridge,beach,city,koalas,down under", "Dubai|tallest building,desert,uae,luxury,burj,mall,hot,skyscraper", "Venice|canals,gondola,italy,bridges,water,masks,boats,city", "Amsterdam|bikes,canals,netherlands,tulips,windmills,city,europe,canals", "Berlin|germany,wall,city,europe,history,gate,capital,cold war", "Toronto|canada,cn tower,hockey,city,maple,ontario,cold,raptors", "Chicago|windy city,deep dish,bean,illinois,bulls,lake,city,pizza", "Los Angeles|hollywood,california,traffic,beaches,lakers,city,sunny,movies", "Miami|florida,beach,heat,south beach,palm trees,city,ocean,vice", "Boston|massachusetts,red sox,harbor,history,tea party,city,new england,beans", "Philadelphia|liberty bell,cheesesteak,pennsylvania,rocky,city,history,eagles,independence", "Washington DC|white house,capital,monuments,president,mall,museum,politics,cherry blossoms", "Grand Canyon Skywalk|arizona,glass,view,canyon,bridge,tourist,height,rocks", "Niagara Falls|waterfall,canada,new york,mist,boat,honeymoon,border,water", "Yellowstone|geyser,old faithful,national park,bison,wyoming,hot spring,wildlife,park"],
+  "Celebrities": ["Taylor Swift|singer,eras,swifties,blonde,shake it off,love story,travis,albums", "LeBron James|basketball,lakers,king,nba,23,cavaliers,goat,dunk", "Cristiano Ronaldo|soccer,portugal,siuu,goat,7,real madrid,alnassr,soccer", "Lionel Messi|soccer,argentina,barcelona,goat,world cup,inter miami,world cup,dribble", "MrBeast|youtube,money,challenges,giveaway,philanthropy,subscribers,feastables,viral", "Beyoncé|singer,queen,lemonade,jay z,renaissance,destiny's child,singer,crazy in love", "Dwayne Johnson|rock,wrestling,actor,muscles,eyebrow,jumanji,hollywood,fast", "Michael Jackson|moonwalk,thriller,king of pop,glove,singer,billie jean,singer,neverland", "Tom Holland|spider-man,actor,british,marvel,zendaya,marvel,actor,peter parker", "Patrick Mahomes|quarterback,chiefs,nfl,super bowl,15,kansas city,touchdown,nfl", "Stephen Curry|three pointer,warriors,nba,chef,30,splash,shooter,golden state", "Ariana Grande|singer,ponytail,wicked,high notes,thank u next,7 rings,broadway,singer", "Elon Musk|tesla,spacex,twitter,billionaire,rockets,x,mars,billionaire", "Albert Einstein|genius,relativity,hair,physics,e=mc2,scientist,genius,nobel", "Keanu Reeves|john wick,matrix,actor,nice,neo,speed,actor,excellent", "Billie Eilish|green hair,singer,brother,bad guy,whisper,ocean eyes,singer,brother", "Drake|rapper,toronto,owl,hotline bling,canada,rapper,hotline,champagne", "Michael Jordan|bulls,23,dunk,chicago,goat,space jam,nba,bulls", "Beyonce|singer,queen,lemonade,destiny,concert,renaissance,vocals,performer", "Selena Gomez|singer,actress,wizards,rare,disney,music,makeup,pop", "Zendaya|actress,euphoria,spider-man,singer,fashion,mj,movies,star", "Tom Brady|football,quarterback,patriots,super bowl,nfl,buccaneers,goat,rings", "Serena Williams|tennis,champion,serve,sister,grand slam,athlete,racket,goat", "Simone Biles|gymnastics,olympics,flip,goat,medals,beam,athlete,vault", "Usain Bolt|sprint,fast,jamaica,olympics,100 meters,runner,lightning,records", "Oprah|talk show,tv,billionaire,host,famous,interview,media,generous", "Walt Disney|mickey,animation,theme park,cartoons,studio,mouse,creator,movies", "Bad Bunny|reggaeton,puerto rico,singer,spanish,music,latin,concert,bunny", "Post Malone|rapper,singer,tattoos,circles,rockstar,music,face tattoos,concert", "Olivia Rodrigo|singer,drivers license,sour,guts,pop,actress,songs,disney", "Kanye West|rapper,ye,fashion,music,chicago,albums,producer,famous", "Rihanna|singer,barbados,umbrella,fenty,music,diamonds,fashion,pop", "Justin Bieber|singer,baby,canada,pop,beliebers,music,sorry,concert", "Lady Gaga|singer,poker face,fashion,meat dress,pop,actress,music,star", "Eminem|rapper,slim shady,detroit,lose yourself,rap,music,lyrics,marshall", "Shaquille O'Neal|basketball,shaq,big,nba,lakers,dunk,center,funny", "MrBeast Burger|youtube,food,beast,delivery,creator,viral,restaurant,videos", "Charli D'Amelio|tiktok,dance,famous,social media,videos,creator,teen,viral", "Khaby Lame|tiktok,silent,hands,famous,reaction,creator,viral,italy", "Addison Rae|tiktok,dance,famous,social media,creator,videos,viral,influencer", "Sabrina Carpenter|singer,espresso,short n sweet,pop,blonde,music,concert,actress", "Chappell Roan|singer,pink pony club,red hair,pop,music,midwest,concert,drag", "Travis Kelce|football,chiefs,tight end,nfl,kansas city,super bowl,athlete,taylor", "Caitlin Clark|basketball,iowa,wnba,shooting,three pointer,records,athlete,fever", "Shohei Ohtani|baseball,pitcher,hitter,japan,dodgers,two way,mlb,athlete", "Lionel Messi Inter|soccer,argentina,miami,goals,world cup,dribble,athlete,barcelona"],
+  "Everyday Objects": ["Toothbrush|teeth,bathroom,paste,morning,bristles,dentist,hygiene,electric", "Umbrella|rain,open,handle,wet,canopy,storm,portable,cover", "Backpack|school,straps,zipper,carry,books,straps,travel,laptop", "Pillow|sleep,soft,bed,head,feathers,nap,fluffy,bedtime", "Mirror|reflection,glass,look,bathroom,vanity,reflection,selfie,glass", "Alarm Clock|morning,ring,wake,snooze,time,beep,digital,schedule", "Sunglasses|sun,eyes,shades,cool,beach,uv,shades,summer", "Key|lock,door,metal,unlock,ring,car,chain,lock", "Candle|flame,wax,wick,scent,birthday,romantic,light,birthday", "Scissors|cut,paper,blades,sharp,craft,paper,cut,hair", "Refrigerator|cold,kitchen,food,freezer,magnet,fridge,milk,appliance", "Lamp|light,shade,desk,bulb,night,bedroom,switch,bright", "Wallet|money,cards,pocket,leather,cash,id,cash,bifold", "Headphones|music,ears,sound,wireless,listen,airpods,beats,audio", "Pencil|write,eraser,lead,sharpen,yellow,school,draw,graphite", "Remote Control|tv,buttons,channels,couch,batteries,netflix,couch,volume", "Bicycle|pedals,wheels,ride,helmet,chain,bike,pedal,cycling", "Sock|feet,pair,laundry,drawer,shoe,wool,ankle,laundry", "Phone|call,screen,apps,text,charge,pocket,camera,mobile", "Laptop|computer,keyboard,screen,school,portable,charge,typing,work", "Chair|sit,legs,seat,desk,back,furniture,classroom,wood", "Table|flat,legs,dinner,furniture,desk,surface,wood,eat", "Door|open,handle,knock,room,hinge,close,lock,entrance", "Window|glass,view,open,curtain,light,outside,pane,wall", "Clock|time,hands,wall,hour,minute,tick,numbers,watch", "Shoes|feet,laces,sneakers,pair,walk,sole,closet,wear", "Blanket|warm,bed,cozy,cover,soft,cold,sleep,fleece", "Towel|dry,shower,bath,cloth,beach,hang,wet,bathroom", "Soap|wash,bubbles,hands,clean,bar,bathroom,lather,hygiene", "Spoon|eat,soup,utensil,scoop,kitchen,cereal,metal,stir", "Fork|eat,prongs,utensil,stab,kitchen,dinner,metal,pasta", "Plate|dish,food,round,dinner,ceramic,table,eat,kitchen", "Cup|drink,handle,mug,water,glass,kitchen,sip,coffee", "Broom|sweep,floor,clean,handle,dust,bristles,chores,dustpan", "Trash Can|garbage,bin,throw away,lid,kitchen,waste,bag,dump", "Charger|plug,battery,phone,cable,outlet,power,cord,electric", "Water Bottle|drink,plastic,lid,reusable,water,carry,sports,sip", "Lunchbox|lunch,school,food,carry,container,sandwich,bag,noon", "Umbrella Stand|rain,holder,door,wet,entry,stand,drips,home", "Flashlight|dark,light,batteries,beam,camping,night,handheld,power", "Batteries|power,aa,remote,charge,energy,plus,minus,device", "Stapler|staples,paper,office,press,desk,attach,metal,school", "Tape|sticky,roll,wrap,scotch,seal,clear,dispenser,craft", "Glue Stick|sticky,school,craft,twist,paper,dry,purple,art", "Notebook Paper|lines,write,holes,school,binder,sheets,notes,white", "Binder|rings,school,papers,folders,organize,cover,class,holes", "Folder|papers,school,pocket,organize,class,cover,hold,plastic", "Keyboard|typing,keys,computer,letters,desk,click,laptop,spacebar", "Computer Mouse|click,cursor,computer,scroll,desk,wireless,pad,pointer", "Monitor|screen,computer,display,desk,video,pixels,stand,watch", "Television|screen,remote,shows,couch,watch,channels,living room,tv", "Couch|sit,living room,cushions,sofa,tv,relax,furniture,nap", "Bed|sleep,pillow,blanket,night,mattress,bedroom,rest,sheets"],
+  "School": ["Homework|night,assignments,due,teacher,sheets,school,study,math", "Cafeteria|lunch,trays,tables,food,line,lunch lady,pizza,school", "Recess|playground,break,outside,kids,swings,sitcom,slides,outside", "Detention|trouble,after school,punishment,sit,office,punishment,teacher,quiet", "Locker|combination,hallway,books,metal,lock,hallway,books,combination", "Chalkboard|teacher,write,dust,green,classroom,eraser,white board,lesson", "Principal|office,boss,school,discipline,rules,office,school,authority", "Report Card|grades,parents,marks,quarter,results,a plus,parents,grades", "Calculator|math,buttons,numbers,graphing,test,math,ti-84,add", "Field Trip|bus,permission slip,museum,class,outing,bus,museum,class", "Gym Class|dodgeball,coach,laps,sneakers,fitness,coach,basketball,running", "Bus|yellow,driver,ride,stops,morning,school,ride,driver", "Yearbook|photos,signatures,memories,seniors,pages,photos,classmates,memories", "Pop Quiz|surprise,test,study,grades,questions,test,surprise,teacher", "Graduation|cap,gown,diploma,ceremony,seniors,diploma,cap,ceremony", "Pencil Sharpener|blade,point,wall,crank,shavings,pencil,point,classroom", "Prom|dance,dress,date,night,tux,dance,corsage,date", "Science Fair|project,experiment,volcano,poster,judges,experiment,project,judges", "School Bus|yellow,driver,ride,stops,seats,morning,route,kids", "Teacher|class,grades,lesson,desk,homework,explain,school,adult", "Classroom|desks,board,students,teacher,posters,school,chairs,lesson", "Textbook|chapters,heavy,reading,pages,subject,school,cover,study", "Notebook|paper,notes,spiral,write,class,lines,cover,school", "Eraser|pencil,mistakes,pink,rub,clean,school,rubber,marks", "Ruler|measure,inches,straight,line,plastic,math,length,school", "Glue|stick,sticky,craft,paper,bottle,art,dry,school", "Crayon|color,wax,draw,box,kids,art,coloring,paper", "Marker|color,draw,smell,cap,whiteboard,art,ink,dry erase", "Whiteboard|markers,classroom,erase,teacher,write,board,dry,wall", "Hall Pass|bathroom,permission,hallway,teacher,leave,class,card,walk", "Substitute|teacher,movie,absent,class,temporary,sub,lesson,day", "Lunch|food,cafeteria,break,tray,noon,eat,period,school", "Bell|ring,period,start,end,class,schedule,sound,hallway", "Desk|sit,chair,classroom,storage,write,student,wood,school", "Exam|test,final,study,grades,questions,stress,paper,semester", "Locker Combination|numbers,spin,lock,remember,locker,dial,code,hallway", "Hallway|lockers,walk,between classes,passing,crowd,school,bell,pass", "Cafeteria Tray|lunch,food,carry,plastic,line,cafeteria,return,school", "Gym Locker Room|change,pe,lockers,clothes,smell,school,benches,gym", "Science Lab|experiments,goggles,beakers,tables,class,chemicals,sinks,school", "Art Class|paint,draw,teacher,projects,brushes,creative,school,canvas", "Music Class|sing,instruments,notes,teacher,choir,band,school,songs", "Band|instruments,marching,music,practice,concert,school,brass,drums", "Choir|sing,voices,music,concert,harmony,school,songs,director", "Detention Room|after school,quiet,trouble,teacher,punishment,stay,rules,school", "Study Hall|quiet,homework,period,study,teacher,school,work,silent", "Report Card Day|grades,parents,quarter,nervous,marks,school,results,signature", "School Picture Day|photos,smile,background,yearbook,dress up,camera,school,retake", "Fire Drill|alarm,outside,line up,practice,exit,school,safety,bell", "Snow Day|closed,snow,no school,sled,cancel,winter,happy,weather", "Summer Break|vacation,no school,june,fun,pool,free,months,camp"],
 };
 const CATS = Object.keys(BANK);
 const ALL_CATS = CATS.concat(["Random Mix"]);
@@ -379,6 +381,9 @@ let roomRef = null, listeners = [], hostTimer = null, uiTimer = null;
 let roomsListRef = null, latestLobbies = [];
 let lastTurnKey = "", lastPhase = "", lastClueCount = 0, lastVoteCount = 0, xpAwardedFor = 0, revealedRound = 0;
 let holdReveal = false, chatSeen = 0;
+window.addEventListener("pointerup", () => { if (holdRole) { holdRole = false; if (S) renderMyRole(); } });
+window.addEventListener("pointercancel", () => { if (holdRole) { holdRole = false; if (S) renderMyRole(); } });
+window.addEventListener("blur", () => { if (holdRole) { holdRole = false; if (S) renderMyRole(); } });
 
 const DEFAULT_SETTINGS = { impostors: 1, rounds: 2, timer: 30, hint: "category", lastChance: true, category: "Random Mix" };
 
@@ -405,6 +410,29 @@ function addChat(name, text, sys) {
   S.chat = S.chat || [];
   S.chat.push({ name: name || "", text: String(text).slice(0, 160), sys: !!sys, at: now() });
   if (S.chat.length > 80) S.chat = S.chat.slice(-80);
+  try { if (!sys && name && isHost) impBotFollow(name, String(text)); } catch (e) {}
+}
+// bot-to-bot: another bot sometimes answers a bot's message, occasionally a third line follows
+let impChain = 0, impChainAt = 0, impFollowAt = 0;
+function impBotFollow(name, text) {
+  const L = window.GrokBotLines; if (!L || !S) return;
+  const speaker = plist().find(p => p.bot && p.name === name);
+  if (!speaker) return;
+  const t = now();
+  if (t - impChainAt > 12000) impChain = 0;
+  if (impChain >= 2) return;
+  if (t - impFollowAt < 2500) return;
+  if (Math.random() > (impChain === 0 ? 0.38 : 0.3)) return;
+  const pool = (S.status === "playing" ? alive() : plist().map(p => p.id)).filter(id => P(id).bot && id !== speaker.id);
+  if (!pool.length) return;
+  const b = pick(pool);
+  impChain++; impChainAt = t; impFollowAt = t;
+  const round = S.round;
+  botPlan["follow" + Math.random().toString(36).slice(2, 7)] = { at: t + 1600 + Math.random() * 1200, fn: () => {
+    if (!S || !S.players[b] || S.round !== round) return;
+    addChat(P(b).name, L.followUp("impostor", text, impPers(b)));
+    publish();
+  } };
 }
 function setPhase(ph, secs) {
   S.phase = ph; S.phaseLen = secs || 0; S.endsAt = secs ? now() + secs * 1000 : 0; botPlan = {};
@@ -463,7 +491,7 @@ function beginDiscussion() {
   addChat("", "Discussion & voting time! Who is the Impostor?", true);
   alive().forEach(id => { const p = S.players[id]; if (p.bot) botPlan[id] = { at: now() + 9000 + Math.random() * 14000, fn: () => botVote(id) }; });
   // bots chat sometimes
-  alive().forEach(id => { const p = S.players[id]; if (p.bot && Math.random() < 0.7) botPlan["chat" + id] = { at: now() + 2500 + Math.random() * 6000, fn: () => botChat(id) }; });
+  alive().forEach(id => { const p = S.players[id]; if (p.bot && Math.random() < 0.5) botPlan["chat" + id] = { at: now() + 2500 + Math.random() * 6000, fn: () => botChat(id) }; });
 }
 function submitClue(id, text) {
   if (S.phase !== "clue" || currentTurnId() !== id) return "Not your turn.";
@@ -539,6 +567,7 @@ function endGame(winner, reason) {
   S.status = "over";
   setPhase("over", 0);
   addChat("", winner === "crew" ? "Crewmates win!" : "Impostors win!", true);
+  try { impEndChat(); } catch (e) {}
   publish();
 }
 function backToLobby() {
@@ -547,24 +576,76 @@ function backToLobby() {
   publish();
 }
 
+
+/* ---- bot personalities + difficulty (prewritten lines, no API) ---- */
+function impBotIds() { return plist().filter(p => p.bot).map(p => p.id); }
+function impPers(id) { const L = window.GrokBotLines; return L ? L.persona("impostor", id, impBotIds()) : "average"; }
+function impDiff() { return window.GrokBotLines ? GrokBotLines.getDiff("gg.diff.impostor") : "normal"; }
+let impLastOpener = 0, impLastBotChat = 0;
+function impMaybeOpener() {
+  if (!isHost || !S || S.status !== "playing") return;
+  const L = window.GrokBotLines; if (!L) return;
+  const bots = alive().filter(id => P(id).bot);
+  if (!bots.length) return;
+  const t = now();
+  if (t - impLastOpener < 55000 || t - impLastBotChat < 7000) return;
+  if (Math.random() > 0.1) return;
+  impLastOpener = t;
+  const b = pick(bots);
+  addChat(P(b).name, L.opener("impostor", impPers(b)));
+  publish();
+  const others = bots.filter(x => x !== b);
+  if (others.length && Math.random() < 0.45) {
+    const b2 = pick(others);
+    botPlan["openans" + Math.random().toString(36).slice(2, 6)] = { at: t + 1800 + Math.random() * 1200, fn: () => { if (!S || !S.players[b2]) return; addChat(P(b2).name, L.answerOpener(impPers(b2))); publish(); } };
+  }
+}
+function impEndChat() {
+  const L = window.GrokBotLines; if (!L || !S || !S.result) return;
+  const bots = plist().filter(p => p.bot);
+  if (!bots.length || Math.random() > 0.6) return;
+  const b = pick(bots);
+  const sit = S.result.winner === "crew" ? "crewwin" : "impwin";
+  botPlan["endchat" + Math.random().toString(36).slice(2, 6)] = { at: now() + 1200, fn: () => { if (!S || !S.players[b.id]) return; addChat(b.name, L.say("impostor", sit, impPers(b.id), {})); publish(); } };
+}
+
 /* ---- bots ---- */
 function wordInfo() { return WORDS.find(w => w.w === S.word) || { clues: [], cat: S.cat }; }
 function usedClues() { return (S.clues || []).map(c => norm(c.text)); }
 function botClue(id) {
   if (S.phase !== "clue" || currentTurnId() !== id) return;
   const info = wordInfo(), used = usedClues();
-  let cands;
+  const d = impDiff(), pers = impPers(id);
+  const real = info.clues.filter(c => !used.includes(norm(c)) && !mentionsWord(c, S.word));
+  let text;
   if (isImp(id)) {
-    // impostor: vague, category-flavored, or mimics earlier clues loosely
-    cands = (CAT_VAGUE[S.cat] || GENERIC).concat(GENERIC);
-    const earlier = (S.clues || []).filter(c => !c.skip).map(c => c.text);
-    if (earlier.length && Math.random() < 0.35) cands = cands.concat(["related", "similar", "same vibe", "like that"]);
+    // impostor doesn't know the word: plausible category-flavored hints, sometimes echoing earlier clues loosely
+    let cands = (CAT_VAGUE[S.cat] || GENERIC).slice();
+    const earlier = (S.clues || []).filter(c => !c.skip && !isImp(c.by)).map(c => norm(c.text));
+    if (d !== "easy" && pers !== "dumbass" && earlier.length) {
+      // blend in: pick a category-level word, or a broad word shared by several words in this category
+      const shared = {};
+      WORDS.filter(w => w.cat === S.cat).forEach(w => w.clues.forEach(c => { const k = norm(c); shared[k] = (shared[k] || 0) + 1; }));
+      cands = cands.concat(Object.keys(shared).filter(k => shared[k] >= 2));
+    }
+    if (pers === "dumbass" && Math.random() < 0.35) cands = cands.concat(["um", "thingy", "idk something"]);
+    cands = cands.filter(c => !used.includes(norm(c)) && !mentionsWord(c, S.word));
+    text = cands.length ? pick(cands) : "related";
   } else {
-    cands = info.clues.slice();
-    if (S.clueRound > 1) cands = cands.slice().reverse(); // later rounds: less obvious clues
+    // crewmate knows the word: give a real hint from the word's own clue list
+    let pool = real.slice();
+    if (S.clueRound > 1 && pool.length > 3) pool = pool.slice(2); // later rounds: less obvious, still related
+    if (d === "hard" && pers !== "dumbass" && pool.length > 2) pool = pool.slice(1); // harder crew gives less obvious real hints
+    text = pool.length ? pick(pool) : (real.length ? pick(real) : "");
+    if (pers === "dumbass" && Math.random() < 0.4) {
+      // dumbass crew: sillier but still about the word
+      const base = text || pick(info.clues) || "thing";
+      text = pick([base + " lol", "uh " + base, base + "??", "i think " + base]);
+    } else if (d === "easy" && pers !== "dumbass" && Math.random() < 0.12 && real.length) {
+      text = pick(real);
+    }
+    if (!text) text = pick(info.clues) || (CAT_VAGUE[S.cat] || GENERIC)[0];
   }
-  cands = cands.filter(c => !used.includes(norm(c)) && !mentionsWord(c, S.word));
-  const text = cands.length ? (isImp(id) ? pick(cands) : cands[Math.floor(Math.random() * Math.min(3, cands.length))]) : pick(GENERIC.filter(g => !used.includes(g))) || "hmm";
   submitClue(id, text);
 }
 let clueIndex = null; // norm clue -> Set of word names that list it
@@ -683,7 +764,10 @@ function botVote(id) {
   let target;
   const sc = suspicion(id);
   // v2.4.95: weighted by clue-quality suspicion, with human-ish noise
-  const noisy = others.map(o => ({ o, v: (sc[o] || 0) + (Math.random() - 0.5) * 1.1 }));
+  const dVote = impDiff(), persVote = impPers(id);
+  let noiseAmt = dVote === "easy" ? 2.6 : dVote === "hard" ? 0.35 : 1.1;
+  if (persVote === "dumbass") noiseAmt += 1.6;
+  const noisy = others.map(o => ({ o, v: (sc[o] || 0) + (Math.random() - 0.5) * noiseAmt }));
   noisy.sort((a, b) => b.v - a.v);
   const top = noisy[0];
   if (isImp(id)) {
@@ -734,6 +818,30 @@ function scheduleBotReplies(senderId, rawText) {
     return nm && low.includes(nm);
   });
   const mentionedBot = mentioned.find(id => P(id).bot);
+  // intent matching: answer what the player actually said
+  {
+    const L = window.GrokBotLines;
+    const intent = L ? L.intentOf(rawText) : null;
+    if (intent && intent !== "accuse") {
+      const named = bots.find(id => (P(id).name || "").length > 1 && low.includes(P(id).name.toLowerCase()));
+      const b = named || pick(bots);
+      const msg = intent === "whoimp" ? L.say("impostor", "whoimp", impPers(b), {}) : L.reply("impostor", rawText, impPers(b), {});
+      const key = "chat_" + b + "_in" + Math.random().toString(36).slice(2, 6);
+      botPlan[key] = { at: tNow + 800 + Math.random() * 700, fn: () => { if (!S || !S.players[b]) return; addChat(P(b).name, msg); publish(); } };
+      impLastBotChat = tNow;
+      return;
+    }
+    if (intent === "accuse") {
+      const named = mentionedBot;
+      if (named) {
+        const key = "chat_" + named + "_ac" + Math.random().toString(36).slice(2, 6);
+        const msg = L.say("impostor", "accuse", impPers(named), {});
+        botPlan[key] = { at: tNow + 800 + Math.random() * 700, fn: () => { if (!S || !S.players[named]) return; addChat(P(named).name, msg); publish(); } };
+        impLastBotChat = tNow;
+        return;
+      }
+    }
+  }
   const mentionedTarget = mentioned.find(id => id !== senderId) || null;
 
   // Find mentioned clue from clue board
@@ -933,6 +1041,9 @@ function botChat(id) {
   } else {
     msg = callout ? callout : (top && sc[top] > 0.5 ? pick([P(top).name + "'s clue was pretty vague 🤨", "sus clue from " + P(top).name, "idk about " + P(top).name]) : pick(["everyone's clues fit", "tricky round", "who gave it away?", "let's think about the vague ones"]));
   }
+  const L = window.GrokBotLines;
+  if (L && !callout && Math.random() < 0.5) msg = L.say("impostor", "badclue", impPers(id), {});
+  impLastBotChat = now();
   addChat(p.name, msg); publish();
 }
 function botGuess(id) {
@@ -941,7 +1052,10 @@ function botGuess(id) {
   const heard = (S.clues || []).filter(c => !isImp(c.by) && !c.skip).map(c => norm(c.text));
   const pool = WORDS.filter(w => w.cat === S.cat);
   let best = null, bs = -1;
-  pool.forEach(w => { const s = w.clues.map(norm).filter(c => heard.includes(c)).length + Math.random() * 0.9; if (s > bs) { bs = s; best = w; } });
+  const dG = impDiff(), pG = impPers(id);
+  let rnd = dG === "easy" ? 2.2 : dG === "hard" ? 0.25 : 0.9;
+  if (pG === "dumbass") rnd += 1.2;
+  pool.forEach(w => { const s = w.clues.map(norm).filter(c => heard.includes(c)).length + Math.random() * rnd; if (s > bs) { bs = s; best = w; } });
   submitGuess(id, best ? best.w : pick(pool).w);
 }
 
@@ -973,6 +1087,7 @@ function hostTick() {
   } else if (S.phase === "guessResult") {
     if (S.endsAt && t >= S.endsAt) { checkWinOrContinue(); return; }
   }
+  try { if (S.phase === "vote" || S.phase === "clue") impMaybeOpener(); } catch (e) {}
   if (changed) publish();
 }
 
@@ -1356,12 +1471,32 @@ function renderStrip() {
     return '<div class="pc' + (id === turnId ? " turn" : "") + (out ? " out" : "") + '">' + avatar(p) + '<div style="min-width:0"><div class="nm">' + esc(p.name) + (id === ME ? ' <span class="muted">(you)</span>' : "") + (p.bot ? " 🤖" : "") + '</div><div class="sub">' + esc(sub) + "</div></div>" + st + "</div>";
   }).join("");
 }
+let holdRole = false;
+function bindRoleHold(btn) {
+  if (!btn) return;
+  const show = (e) => { if (e) e.preventDefault(); holdRole = true; renderMyRole(); };
+  const hide = () => { if (!holdRole) return; holdRole = false; renderMyRole(); };
+  btn.addEventListener("pointerdown", show);
+  btn.addEventListener("pointerup", hide);
+  btn.addEventListener("pointercancel", hide);
+  btn.addEventListener("lostpointercapture", hide);
+  btn.addEventListener("contextmenu", (e) => e.preventDefault());
+}
 function renderMyRole() {
   const el = $("myRole");
   if (!S.players[ME]) { el.className = "myrole"; el.innerHTML = '<span class="muted">Spectating</span>'; return; }
-  if (S.phase === "reveal" && !holdReveal && !P(ME).ready) { el.className = "myrole"; el.innerHTML = '<span class="muted">🔒 Your role is hidden</span>'; return; }
+  const peeking = holdReveal || holdRole;
+  if (S.status === "playing" && S.phase !== "over" && !peeking) {
+    el.className = "myrole";
+    el.innerHTML = '<button type="button" class="btn" id="roleHoldBtn" style="width:100%;touch-action:none;user-select:none">🔒 Hold to see your role</button><div class="muted" style="font-size:12px;margin-top:4px">Press and hold. It hides when you let go.</div>';
+    bindRoleHold(el.querySelector("#roleHoldBtn"));
+    return;
+  }
   const imp = isImp(ME), out = (S.eliminated || []).includes(ME);
   el.className = "myrole " + (imp ? "imp" : "crew");
+  if (holdRole && S.status === "playing") {
+    el.onpointerleave = () => { holdRole = false; renderMyRole(); };
+  } else el.onpointerleave = null;
   el.innerHTML = '<div class="r" style="color:' + (imp ? "var(--imp)" : "var(--crew)") + '">' + (imp ? "🔪 IMPOSTOR" : "🛡 CREWMATE") + (out ? ' <span class="muted">(out)</span>' : "") + "</div>" +
     (imp ? '<div>Hint: <b>' + (S.settings.hint === "none" ? "None" : esc(S.cat)) + "</b></div>" : '<div>Word: <b>' + esc(S.word) + "</b></div><div class=\"muted\">" + esc(S.cat) + "</div>");
 }
@@ -1384,7 +1519,7 @@ function renderGame() {
   if (ph !== lastPhase) {
     if (ph === "elim") SFX.reveal();
     if (ph === "over" && S.result) { const imp = isImp(ME); const won = (S.result.winner === "imp") === imp; (won ? SFX.win : SFX.lose)(); }
-    if (ph === "reveal") { holdReveal = false; }
+    if (ph === "reveal") { holdReveal = false; holdRole = false; }
     lastPhase = ph;
   }
   const cc = (S.clues || []).length; if (cc > lastClueCount && lastClueCount >= 0 && ph !== "reveal") SFX.clue(); lastClueCount = cc;
@@ -1407,7 +1542,7 @@ function renderGame() {
         '<button class="btn ' + (P(ME).ready ? "" : "pri") + '" id="readyBtn"' + (P(ME).ready ? " disabled" : "") + ">" + (P(ME).ready ? "Waiting for others…" : "I'M READY") + "</button>";
       const fc = $("flipCard");
       const on = (e) => { e.preventDefault(); if (!holdReveal) SFX.flip(); holdReveal = true; fc.classList.add("show"); renderMyRole(); };
-      const off = () => { holdReveal = false; fc.classList.remove("show"); };
+      const off = () => { holdReveal = false; fc.classList.remove("show"); renderMyRole(); };
       fc.addEventListener("pointerdown", on); fc.addEventListener("pointerup", off); fc.addEventListener("pointerleave", off); fc.addEventListener("pointercancel", off);
       $("readyBtn").onclick = () => sendAction({ type: "ready" });
     }
@@ -1570,6 +1705,7 @@ const _render = render;
 render = function () { if (MODE === "soloLobby") { renderSoloLobby(); return; } _render(); };
 
 $("soloBtn").onclick = () => { ac(); startSolo(); };
+(function () { const box = $("impDiff"); if (!box) return; const paint = () => { const d = impDiff(); box.querySelectorAll("button").forEach(b => { b.style.outline = b.getAttribute("data-d") === d ? "2px solid #a78bfa" : ""; }); }; box.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (window.GrokBotLines) GrokBotLines.setDiff("gg.diff.impostor", b.getAttribute("data-d")); paint(); }; paint(); })();
 $("createBtn").onclick = () => { ac(); createRoom(); };
 let matchBusy = false;
 async function playOnline() {
