@@ -1162,14 +1162,6 @@
 
     signoutBtn.addEventListener("click", function () { goSignOut(); });
     document.getElementById("reload").addEventListener("click", function () { loadUsers().catch(function () {}); });
-    auth.onAuthStateChanged(function (user) { afterAuth(user); });
-    }
-    function startBoss() {
-      const ready = (window.GrokAuth && GrokAuth.whenReady) ? GrokAuth.whenReady() : Promise.resolve();
-      const timeout = new Promise(function (resolve) { setTimeout(resolve, 8000); });
-      Promise.race([ready, timeout]).then(bootBoss).catch(function () { bootBoss(); });
-    }
-
     // ---- v2.4.144: Premium approvals. Only the owner account (James G) can approve, grant, or revoke. ----
     (function () {
       const tab = document.getElementById("tab-premium");
@@ -1254,6 +1246,14 @@
       });
       auth.onAuthStateChanged(function () { setTimeout(renderPremium, 1500); });
     })();
+    auth.onAuthStateChanged(function (user) { afterAuth(user); });
+    }
+    function startBoss() {
+      const ready = (window.GrokAuth && GrokAuth.whenReady) ? GrokAuth.whenReady() : Promise.resolve();
+      const timeout = new Promise(function (resolve) { setTimeout(resolve, 8000); });
+      Promise.race([ready, timeout]).then(bootBoss).catch(function () { bootBoss(); });
+    }
+
     startBoss();
   </script>
 </body>
